@@ -6,6 +6,7 @@ import type { ChiTietDeXuat, LoaiDeXuat } from '@/types/deXuat'
 import { LOAI_DE_XUAT_LABELS, laDongVuotKhung } from '@/types/deXuat'
 import type { VienChuc } from '@/types/vienChuc'
 import { CHUC_VU_LABELS } from '@/types/vienChuc'
+import { themGhiChuNghiHuu } from '@/utils/nghiHuuTrongKy'
 import type { ChucDanhNgheNghiep } from '@/types/danhMuc'
 import { formatDate } from '@/utils/helpers'
 import { tenDonViIn } from '@/utils/helpers'
@@ -40,6 +41,8 @@ const thangNam = (ym?: string) => (ym ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : 
 const chucDanhCua = (vc?: VienChuc, cd?: ChucDanhNgheNghiep) =>
   (vc?.chucVu && CHUC_VU_LABELS[vc.chucVu]) || (cd?.nhom === 'GIAO_VIEN' ? 'Giáo viên' : cd?.nhom === 'QUAN_LY' ? 'Cán bộ quản lý' : 'Nhân viên')
 const ghep = (...ds: (string | undefined)[]) => ds.filter(Boolean).join('\n')
+/** Ghi chú của dòng, kèm "Nghỉ hưu từ ..." với người nghỉ hưu sau mốc hưởng (cả phiếu lập trước khi có quy tắc) */
+const gc = (c: ChiTietDeXuat, vc?: VienChuc) => (vc && c.ngayHieuLuc ? themGhiChuNghiHuu(c.ghiChu, vc, c.ngayHieuLuc) : c.ghiChu)
 
 function cacCot(loai: LoaiDeXuat): Cot[] {
   const dau: Cot[] = [
@@ -53,7 +56,7 @@ function cacCot(loai: LoaiDeXuat): Cot[] {
       { nhom: cu, ten: 'Mốc hưởng', rong: 12, giua: true, lay: (_, vc) => ngay(vc?.mocHuongPctn) },
       { nhom: 'Đề nghị', ten: 'Mức (%)', rong: 9, giua: true, lay: (c) => c.pctnMoi ?? 0 },
       { nhom: 'Đề nghị', ten: 'Mốc hưởng mới', rong: 12, giua: true, lay: (c) => ngay(c.ngayHieuLuc) },
-      { ten: 'Lý do / ghi chú', rong: 34, lay: (c) => ghep(c.lyDo, c.ghiChu) },
+      { ten: 'Lý do / ghi chú', rong: 34, lay: (c, vc) => ghep(c.lyDo, gc(c, vc)) },
     ]
   }
   if (loai === 'PCTN_LAN_DAU') {
@@ -67,7 +70,7 @@ function cacCot(loai: LoaiDeXuat): Cot[] {
       { ten: 'Ngày đủ 5 năm', rong: 12, giua: true, lay: (c) => ngay(c.lanDau ? ngayDu5Nam(c.lanDau) : undefined) },
       { ten: 'Quá trình hưởng (mức - mốc xét - hưởng từ)', rong: 34, lay: (c) => (c.lanDau?.quaTrinh ?? []).map((q) => `${q.tyLe}% - ${ngay(q.mocXet)} - ${ngay(q.thoiGianHuong)}`).join('\n') },
       { ten: 'Mức đề nghị (%)', rong: 10, giua: true, lay: (c) => c.pctnMoi ?? '' },
-      { ten: 'Ghi chú', rong: 22, lay: (c) => ghep(c.lanDau?.lyDoKhongTinh, c.ghiChu) },
+      { ten: 'Ghi chú', rong: 22, lay: (c, vc) => ghep(c.lanDau?.lyDoKhongTinh, gc(c, vc)) },
     ]
   }
   // Nâng bậc lương thường xuyên (người ở bậc cuối giữ bậc, hưởng phụ cấp thâm niên vượt khung)
@@ -83,7 +86,7 @@ function cacCot(loai: LoaiDeXuat): Cot[] {
     { nhom: moi, ten: 'Hệ số', rong: 8, giua: true, heSo: true, lay: (c) => c.heSoMoi },
     { nhom: moi, ten: 'PC TNVK (%)', rong: 8, giua: true, lay: (c) => (laDongVuotKhung(c) ? c.tnvkMoi ?? '' : '') },
     { nhom: moi, ten: 'Mốc hưởng mới', rong: 11, giua: true, lay: (c) => ngay(c.ngayHieuLuc) },
-    { ten: 'Lý do / ghi chú', rong: 26, lay: (c) => ghep(c.lyDo, c.ghiChu) },
+    { ten: 'Lý do / ghi chú', rong: 26, lay: (c, vc) => ghep(c.lyDo, gc(c, vc)) },
   ]
 }
 

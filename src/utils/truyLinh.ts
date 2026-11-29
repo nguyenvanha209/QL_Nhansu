@@ -9,6 +9,7 @@ import { chonBanDangHuong } from '@/utils/phuCapDangHuong'
 import { pccvThucHuong } from '@/utils/baoLuuPccv'
 import { congNam, thoiGianNangBac, ngayHopLe } from '@/utils/nangLuong'
 import { tenDonViIn, vietHoaDauTu } from '@/utils/helpers'
+import { ngayCuoiHuongLuong, ngayHuongHuu } from '@/utils/nghiHuuTrongKy'
 import { lamTronExcel, ganCotTinh, ganDongTong, xuatExcelA4 } from '@/utils/excelA4'
 import type { O, TrangA4 } from '@/utils/excelA4'
 
@@ -136,6 +137,28 @@ export function lapDongTruyLinh(d: DuLieuLapBang): { luong: DongTruyLinhLuong[];
   const ghiChuTruyLinhMuon = (dx: DeXuatLuong, ct: ChiTietDeXuat) => (ct.ngayHieuLuc < tu
     ? `Truy lĩnh từ ${ct.ngayHieuLuc.slice(5, 7)}/${ct.ngayHieuLuc.slice(0, 4)} (phê duyệt ${ngayDuyet(dx).split('-').reverse().join('/')})`
     : undefined)
+  /**
+   * Người nghỉ hưu trước khi hết kỳ (anh Hạ chốt 29/11/2026): vẫn nâng đúng mốc, truy lĩnh đến hết tháng nghỉ hưu.
+   * VD cô Hiền (LHP_TH005) vượt khung từ 01/7/2026, nghỉ hưu từ 01/11/2026 → truy lĩnh 4 tháng (07 - 10/2026).
+   */
+  const huu = (vc: VienChuc, ngayHuong: string) => {
+    const cuoi = ngayCuoiHuongLuong(vc)
+    if (!cuoi || cuoi >= d.tinhDen) return { soThang: soThangTruyLinh(ngayHuong, d.tinhDen) }
+    const vn = (s: string) => s.split('-').reverse().join('/')
+    return {
+      soThang: soThangTruyLinh(ngayHuong, cuoi),
+      huongDen: cuoi,
+      ghiChuHuu: `Nghỉ hưu từ ${vn(ngayHuongHuu(vc)!)}, truy lĩnh đến ${vn(cuoi)}`,
+    }
+  }
+  const thangHuu = (vc: VienChuc, ngayHuong: string) => {
+    const h = huu(vc, ngayHuong)
+    return h.huongDen ? { soThang: h.soThang, huongDen: h.huongDen } : { soThang: h.soThang }
+  }
+  const noiGhiChu = (...g: (string | undefined)[]) => {
+    const s = g.filter(Boolean).join(' - ')
+    return s ? { ghiChu: s } : {}
+  }
   const dongLuong = lay(LOAI_LUONG)
   const dongPctn = lay(LOAI_PCTN)
 
@@ -161,8 +184,11 @@ export function lapDongTruyLinh(d: DuLieuLapBang): { luong: DongTruyLinhLuong[];
       moi: { maNgach: maNgach(ct.chucDanhMoiId), bac: ct.bacMoi, heSo: Number(ct.heSoMoi), vkPct: vk ? ct.tnvkMoi ?? 0 : 0, ...chung },
       thoiGianHuong: ct.ngayHieuLuc,
       mocLanSau: congNam(ct.ngayHieuLuc, tg),
-      soThang: soThangTruyLinh(ct.ngayHieuLuc, d.tinhDen),
-      ...(ghiChuTruyLinhMuon(dx, ct) ? { ghiChu: `${dx.loai === 'NANG_TRUOC_HAN' ? 'Nâng trước hạn - ' : ''}${ghiChuTruyLinhMuon(dx, ct)}` } : {}),
+      ...thangHuu(vc, ct.ngayHieuLuc),
+      ...noiGhiChu(
+        ghiChuTruyLinhMuon(dx, ct) ? `${dx.loai === 'NANG_TRUOC_HAN' ? 'Nâng trước hạn - ' : ''}${ghiChuTruyLinhMuon(dx, ct)}` : undefined,
+        huu(vc, ct.ngayHieuLuc).ghiChuHuu,
+      ),
     })
   }
 
@@ -196,10 +222,8 @@ export function lapDongTruyLinh(d: DuLieuLapBang): { luong: DongTruyLinhLuong[];
       mocCu: lanDau ? undefined : congNam(ct.ngayHieuLuc, -1),
       thoiGianHuong: ct.ngayHieuLuc,
       mocLanSau: congNam(ct.ngayHieuLuc, 1),
-      soThang: soThangTruyLinh(ct.ngayHieuLuc, d.tinhDen),
-      ...(lanDau || ghiChuTruyLinhMuon(dx, ct)
-        ? { ghiChu: [lanDau ? 'Xếp PCTN lần đầu' : '', ghiChuTruyLinhMuon(dx, ct) ?? ''].filter(Boolean).join(' - ') }
-        : {}),
+      ...thangHuu(vc, ct.ngayHieuLuc),
+      ...noiGhiChu(lanDau ? 'Xếp PCTN lần đầu' : undefined, ghiChuTruyLinhMuon(dx, ct), huu(vc, ct.ngayHieuLuc).ghiChuHuu),
     })
   }
 

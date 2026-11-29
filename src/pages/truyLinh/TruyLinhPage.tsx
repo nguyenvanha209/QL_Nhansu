@@ -201,8 +201,8 @@ function ChiTietBang(p: {
 
   const datTinhDen = (d: string) => doi({
     ...ban, tinhDen: d,
-    luong: ban.luong.map((x) => ({ ...x, soThang: soThangTruyLinh(x.thoiGianHuong, d) })),
-    pctn: ban.pctn.map((x) => ({ ...x, soThang: soThangTruyLinh(x.thoiGianHuong, d) })),
+    luong: ban.luong.map((x) => ({ ...x, soThang: soThangTruyLinh(x.thoiGianHuong, x.huongDen && x.huongDen < d ? x.huongDen : d) })),
+    pctn: ban.pctn.map((x) => ({ ...x, soThang: soThangTruyLinh(x.thoiGianHuong, x.huongDen && x.huongDen < d ? x.huongDen : d) })),
   })
 
   const capNhatTuPhieu = () => {

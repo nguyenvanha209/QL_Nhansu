@@ -4,7 +4,8 @@
 import dayjs from 'dayjs'
 import type { DeXuatLuong, LoaiDeXuat } from '@/types/deXuat'
 import type { VienChuc } from '@/types/vienChuc'
-import { isDangCongTac, nhanLuongTheoTien } from '@/types/vienChuc'
+import { nhanLuongTheoTien } from '@/types/vienChuc'
+import { duocLapPhieu, mocDuocXet } from '@/utils/nghiHuuTrongKy'
 import type { BacLuong, ChucDanhNgheNghiep, LoaiPhuCap } from '@/types/danhMuc'
 import type { HeSoLuong, PhuCapVienChuc } from '@/types/luong'
 import { ngayDenHanNangLuong } from '@/utils/nangLuong'
@@ -102,8 +103,8 @@ export interface KetQuaDoiChieu {
 export function doiChieuPhieu(dx: DeXuatLuong, tatCaPhieu: DeXuatLuong[], d: DuLieuGoiY): KetQuaDoiChieu {
   const ky = kyCuaPhieu(dx)
   const ten = (v: VienChuc) => vietHoaDauTu(`${v.ho} ${v.ten}`)
-  const nguoiDonVi = d.vienChucs.filter((v) => v.active && isDangCongTac(v) && !nhanLuongTheoTien(v) && v.donViId === dx.donViId)
-  const goiY = nguoiDonVi.map((v) => ({ v, x: xetNguoi(dx.loai, v, ky, d) })).filter(({ x }) => x.trongKy)
+  const nguoiDonVi = d.vienChucs.filter((v) => v.active && duocLapPhieu(v) && !nhanLuongTheoTien(v) && v.donViId === dx.donViId)
+  const goiY = nguoiDonVi.map((v) => ({ v, x: xetNguoi(dx.loai, v, ky, d) })).filter(({ v, x }) => x.trongKy && (!x.moc || mocDuocXet(v, x.moc)))
 
   const trongPhieu = new Set(dx.chiTiet.map((c) => c.vienChucId))
   // Phiếu khác cùng loại, cùng kỳ, cùng đơn vị (không tính phiếu bị từ chối)
@@ -131,7 +132,7 @@ export function doiChieuPhieu(dx: DeXuatLuong, tatCaPhieu: DeXuatLuong[], d: DuL
     .map((c) => {
       const v = vcTheoId.get(c.vienChucId)
       if (!v) return { vienChucId: c.vienChucId, hoTen: c.vienChucId, ghiChu: 'Không tìm thấy hồ sơ' }
-      if (v.donViId !== dx.donViId || !isDangCongTac(v)) return { vienChucId: v.id, hoTen: ten(v), ghiChu: 'Không còn công tác tại đơn vị' }
+      if (v.donViId !== dx.donViId || !duocLapPhieu(v)) return { vienChucId: v.id, hoTen: ten(v), ghiChu: 'Không còn công tác tại đơn vị' }
       const x = xetNguoi(dx.loai, v, ky, d)
       return { vienChucId: v.id, hoTen: ten(v), moc: x.moc, ghiChu: x.lyDo }
     })

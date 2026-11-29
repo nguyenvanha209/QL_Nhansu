@@ -14,7 +14,8 @@ import { LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, NGHIEP_VU_LOAI, TEN_CHUC_NANG
 import NoiDungDieuChinh from '@/components/NoiDungDieuChinh'
 import PhuCapDieuChinhField from '@/components/PhuCapDieuChinhField'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
-import { isDangCongTac, nhanLuongTheoTien, duocTinhSoLieu } from '@/types/vienChuc'
+import { nhanLuongTheoTien, duocTinhSoLieu } from '@/types/vienChuc'
+import type { VienChuc } from '@/types/vienChuc'
 import { xuatExcelKiemTraDeXuat } from '@/utils/danhSachKiemTraDeXuat'
 import { soSanhTruong } from '@/utils/dinhMuc'
 import { soSanhVienChuc, formatDate, soSanhMaChucDanh } from '@/utils/helpers'
@@ -23,6 +24,7 @@ import MinhChungField from '@/components/MinhChungField'
 import { lamMoiNgay } from '@/lib/supabase'
 import { chonBanDangHuong } from '@/utils/phuCapDangHuong'
 import type { MinhChung } from '@/lib/minhChung'
+import { duocLapPhieu, conTruocNghiHuu, ngayHuongHuu, nghiHuuSauMoc, mocDuocXet, batDauKyHienTai, themGhiChuNghiHuu, ghiChuNghiHuu } from '@/utils/nghiHuuTrongKy'
 import { goiYQuaTrinh, huongTuMacDinh, ngayDu5Nam, dongCuoi, ghiChuMacDinh, thangTapSuCua, tapSuToiDa, GHI_CHU_DU_5_NAM, cacGiaiDoan, kiemTraGiaiDoan, soThangGiaiDoan } from '@/utils/pctnLanDau'
 
 const { Title, Text } = Typography
@@ -47,8 +49,9 @@ export default function TaoDeXuatPage() {
   const chucDanhs = useDanhMucStore((s) => s.chucDanhs)
   const allVienChucs = useVienChucStore((s) => s.vienChucs)
   const donVis = useMemo(() => allDonVis.filter((d) => d.active).sort(soSanhTruong), [allDonVis])
-  // Người nhận lương theo mức tiền không nâng bậc/hệ số → không đưa vào đề xuất
-  const vienChucs = useMemo(() => allVienChucs.filter((v) => v.active && isDangCongTac(v) && !nhanLuongTheoTien(v)), [allVienChucs])
+  // Người nhận lương theo mức tiền không nâng bậc/hệ số → không đưa vào đề xuất. Người đã nghỉ hưu trong 12 tháng vẫn
+  // lập phiếu được cho mốc nâng lương còn trước ngày nghỉ hưu (ra quyết định, truy lĩnh đến hết tháng nghỉ hưu)
+  const vienChucs = useMemo(() => allVienChucs.filter((v) => v.active && duocLapPhieu(v) && !nhanLuongTheoTien(v)), [allVienChucs])
   const heSoLuongs = useLuongStore((s) => s.heSoLuongs)
   const bacLuongs = useDanhMucStore((s) => s.bacLuongs)
   const [chiTiet, setChiTiet] = useState<ChiTietDeXuat[]>([])
@@ -189,6 +192,7 @@ export default function TaoDeXuatPage() {
       bacMoi: nextBac?.bac ?? hsl.bac,
       heSoMoi: nextBac?.heSo ?? hsl.heSo,
       ngayHieuLuc: ngayHieuLucOverride ?? mocMacDinh ?? dayjs().format('YYYY-MM-DD'),
+      ghiChu: themGhiChuNghiHuu(undefined, vc, ngayHieuLucOverride ?? mocMacDinh ?? dayjs().format('YYYY-MM-DD')),
       lyDo: laPctn ? 'Nâng phụ cấp thâm niên theo niên hạn'
         : loaiDeXuat === 'NANG_TRUOC_HAN' ? 'Nâng bậc trước thời hạn do lập thành tích xuất sắc'
         : loaiDeXuat === 'CHUYEN_NGACH' ? 'Chuyển ngạch / thay đổi hạng chức danh'
@@ -233,6 +237,8 @@ export default function TaoDeXuatPage() {
         return { ...x, tnvk: tnvkRec?.giaTri ?? 0, denHan: ngayDenHanNangLuong(x.hsl, tnvkRec, bacLuongs) }
       })
       .filter(({ denHan }) => denHan >= dotRange.start && denHan <= dotRange.end)
+      // Mốc nâng từ ngày nghỉ hưu trở đi thì không còn được nâng
+      .filter(({ vc, denHan }) => mocDuocXet(vc, denHan))
       .map(({ vc, hsl, tnvk, denHan }) => {
         const bang = bacLuongs.filter((b) => b.chucDanhId === hsl.chucDanhId)
         const bacCuoi = bang.length ? Math.max(...bang.map((b) => b.bac)) : undefined
@@ -281,6 +287,7 @@ export default function TaoDeXuatPage() {
         }
       })
       .filter(({ anniversaryStr }) => anniversaryStr >= dotRange.start && anniversaryStr <= dotRange.end)
+      .filter((x) => mocDuocXet(allVienChucs.find((v) => v.id === x.id)!, x.anniversaryStr))
       .sort((a, b) => a.anniversaryStr.localeCompare(b.anniversaryStr))
   }, [laPctn, vienChucs, selectedDonVi, chiTiet, dotNam, dotRange, loaiPctn, phuCapVienChucs, chucDanhs])
 
@@ -357,6 +364,8 @@ export default function TaoDeXuatPage() {
         return
       }
       if (!r.ngayHieuLuc) loi.push(`${ten}: chưa có mốc hưởng`)
+      else if (vc && !conTruocNghiHuu(vc, r.ngayHieuLuc)) loi.push(`${ten}: mốc hưởng từ ngày nghỉ hưu trở đi (${ghiChuNghiHuu(vc)}) - không còn được nâng`)
+      else if (vc && !mocDuocXet(vc, r.ngayHieuLuc)) loi.push(`${ten}: đã nghỉ hưu, mốc hưởng thuộc kỳ trước - chỉ xét mốc từ ${batDauKyHienTai().split('-').reverse().join('/')}`)
       if (loai === 'PHU_CAP_THAM_NIEN') return
       if (LOAI_NANG_BAC.includes(loai) && !laDongVuotKhung(r) && r.bacMoi <= r.bacCu && r.chucDanhMoiId === r.chucDanhCuId) loi.push(`${ten}: bậc mới phải cao hơn bậc ${r.bacCu}`)
       if (!bangCua(r.chucDanhMoiId).some((b) => b.bac === r.bacMoi)) loi.push(`${ten}: bậc ${r.bacMoi} không có trong bảng lương của ngạch mới`)
@@ -393,7 +402,13 @@ export default function TaoDeXuatPage() {
     // Loại theo niên hạn không dùng minh chứng → không lưu kèm
     const canMc = LOAI_CAN_MINH_CHUNG.includes(values.loai)
     const minhChungLuu = canMc ? minhChung : []
-    const chiTietLuu = canMc ? chiTiet : chiTiet.map(({ minhChung: _mc, ...r }) => r)
+    // Người nghỉ hưu sau mốc hưởng: tự ghi chú "Nghỉ hưu từ ..." (quyết định vẫn nâng đúng mốc)
+    const coGhiChuHuu = chiTiet.map((r) => {
+      const vc = allVienChucs.find((v) => v.id === r.vienChucId)
+      const g = vc && r.ngayHieuLuc ? themGhiChuNghiHuu(r.ghiChu, vc, r.ngayHieuLuc) : r.ghiChu
+      return g === r.ghiChu ? r : { ...r, ghiChu: g }
+    })
+    const chiTietLuu = canMc ? coGhiChuHuu : coGhiChuHuu.map(({ minhChung: _mc, ...r }) => r)
 
     let id = editId
     if (editId && dxSua) {
@@ -583,15 +598,19 @@ export default function TaoDeXuatPage() {
           title: 'Nâng bậc kế tiếp (dự kiến)', key: 'ke_tiep', width: 150,
           render: (_: any, r: ChiTietDeXuat) => {
             if (!r.ngayHieuLuc) return ''
-            if (laDongVuotKhung(r)) {
-              return <Tag color="purple">Vượt khung {(r.tnvkMoi ?? 5) + 1}% từ {formatDate(dayjs(r.ngayHieuLuc).add(1, 'year').format('YYYY-MM-DD'))}</Tag>
-            }
+            const vk = laDongVuotKhung(r)
             const bang = bangCua(r.chucDanhMoiId)
-            const tg = thoiGianNangBac(r.chucDanhMoiId, r.bacMoi)
-            const ngay = formatDate(dayjs(r.ngayHieuLuc).add(tg, 'year').format('YYYY-MM-DD'))
+            const tg = vk ? 1 : thoiGianNangBac(r.chucDanhMoiId, r.bacMoi)
+            const keTiep = dayjs(r.ngayHieuLuc).add(tg, 'year').format('YYYY-MM-DD')
+            // Nghỉ hưu trước lần nâng kế tiếp: đây là lần nâng cuối, chỉ ghi ngày nghỉ hưu (không dự kiến sang năm sau)
+            const vc = allVienChucs.find((v) => v.id === r.vienChucId)
+            const huu = vc ? ngayHuongHuu(vc) : undefined
+            if (huu && huu <= keTiep) return <Text type="warning" style={{ fontSize: 13 }}>Nghỉ hưu từ {formatDate(huu)}</Text>
+            const ngay = formatDate(keTiep)
+            if (vk) return <Text type="secondary" style={{ fontSize: 13 }}>Vượt khung {(r.tnvkMoi ?? 5) + 1}% từ {ngay}</Text>
             const bacCuoi = bang.length && r.bacMoi >= bang[bang.length - 1].bac
             return bacCuoi
-              ? <Tooltip title={`Bậc cuối - sau ${tg * 12} tháng được xét PC thâm niên vượt khung`}><Tag color="purple">Xét vượt khung {ngay}</Tag></Tooltip>
+              ? <Tooltip title={`Bậc cuối - sau ${tg * 12} tháng được xét PC thâm niên vượt khung`}><Text type="secondary" style={{ fontSize: 13 }}>Xét vượt khung {ngay}</Text></Tooltip>
               : <Text type="secondary">{ngay} <span style={{ fontSize: 12 }}>(+{tg} năm)</span></Text>
           },
         },
@@ -717,7 +736,7 @@ export default function TaoDeXuatPage() {
                 ? <Text>{r.tnvk ? `${r.tnvk}%` : 'Chưa hưởng'} → <b>{r.tnvk ? r.tnvk + 1 : 5}%</b></Text>
                 : <Text type="secondary">-</Text>),
             },
-            { title: 'Ngày nâng lương tiếp theo', dataIndex: 'ngayNangLuongTiepTheo', key: 'nnt', width: 160, render: (v: string) => <Tag color="blue">{formatDate(v)}</Tag> },
+            { title: 'Ngày nâng lương tiếp theo', dataIndex: 'ngayNangLuongTiepTheo', key: 'nnt', width: 160, render: (v: string, r: any) => <><Tag color="blue">{formatDate(v)}</Tag><GhiChuHuu vc={allVienChucs.find((x) => x.id === r.id)} moc={v} /></> },
           ]}
         />
         </>}
@@ -790,7 +809,7 @@ export default function TaoDeXuatPage() {
             { title: 'Mốc hưởng PCTN', key: 'moc', width: 130, render: (_: any, r: any) => formatDate(r.mocHuongPctn) },
             { title: 'PCTN hiện tại', key: 'pc_cu', width: 110, render: (_: any, r: any) => `${r.pctnHienTai}%` },
             { title: 'PCTN đề nghị', key: 'pc_moi', width: 120, render: (_: any, r: any) => <Tag color="green">+1% → {r.pctnMoi}%</Tag> },
-            { title: 'Ngày tăng PCTN', key: 'ngay', width: 140, render: (_: any, r: any) => <Tag color="blue">{formatDate(r.anniversaryStr)}</Tag> },
+            { title: 'Ngày tăng PCTN', key: 'ngay', width: 140, render: (_: any, r: any) => <><Tag color="blue">{formatDate(r.anniversaryStr)}</Tag><GhiChuHuu vc={allVienChucs.find((x) => x.id === r.id)} moc={r.anniversaryStr} /></> },
           ]}
         />
         </>}
@@ -939,4 +958,10 @@ function KhaiLanDauModal({ ten, khai, denNgay, loaiDonVi, onHuy, onLuu }: {
       </Text>
     </Modal>
   )
+}
+
+/** Người nghỉ hưu sau mốc nâng (trong cùng năm): ghi chú ngày nghỉ hưu ở danh sách gợi ý */
+function GhiChuHuu({ vc, moc }: { vc?: VienChuc; moc: string }) {
+  if (!vc || !nghiHuuSauMoc(vc, moc)) return null
+  return <div><Text type="warning" style={{ fontSize: 12.5 }}>{ghiChuNghiHuu(vc)}</Text></div>
 }

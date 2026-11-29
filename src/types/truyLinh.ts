@@ -44,6 +44,8 @@ export interface DongTruyLinhLuong {
   /** Mốc xét nâng lương lần sau */
   mocLanSau?: string
   soThang: number
+  /** Người nghỉ hưu trong kỳ: ngày cuối còn hưởng lương - số tháng truy lĩnh tính đến ngày này */
+  huongDen?: string
   ghiChu?: string
 }
 
@@ -65,6 +67,8 @@ export interface DongTruyLinhPctn {
   thoiGianHuong: string
   mocLanSau?: string
   soThang: number
+  /** Người nghỉ hưu trong kỳ: ngày cuối còn hưởng lương - số tháng truy lĩnh tính đến ngày này */
+  huongDen?: string
   ghiChu?: string
 }
 

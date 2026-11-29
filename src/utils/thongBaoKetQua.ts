@@ -1,3 +1,4 @@
+import { nghiHuuSauMoc, ghiChuNghiHuu } from '@/utils/nghiHuuTrongKy'
 import type * as XLSX from 'xlsx'
 import { xuatExcelA4, ganCotTinh, lamTronExcel } from './excelA4'
 import type { TrangA4, O } from './excelA4'
@@ -135,6 +136,8 @@ export function tongHopDanhSach(loai: LoaiThongBaoKQ, nam: number, ky: KyXet, ng
           thangBatDauBhxh: vc?.ngayVaoNganh ? dayjs(vc.ngayVaoNganh).format('MM/YYYY') : undefined,
         })
       }
+      // Người nghỉ hưu sau mốc hưởng: vẫn nâng đúng mốc, ghi chú ngày nghỉ hưu
+      if (vc && ct.ngayHieuLuc && nghiHuuSauMoc(vc, ct.ngayHieuLuc) && !(dong.ghiChu ?? '').includes('Nghỉ hưu từ')) dong.ghiChu = [dong.ghiChu, ghiChuNghiHuu(vc)].filter(Boolean).join('; ')
       ra.push(dong)
     }
   }

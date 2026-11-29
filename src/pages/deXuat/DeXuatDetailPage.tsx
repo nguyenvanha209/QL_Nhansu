@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useDeXuatStore } from '@/store/deXuatStore'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
+import { nghiHuuSauMoc, ghiChuNghiHuu } from '@/utils/nghiHuuTrongKy'
 import { useAuth } from '@/hooks/useAuth'
 import { usePhamVi } from '@/hooks/usePhamVi'
 import { ngayDu5Nam, cacGiaiDoan, kiemTraGiaiDoan } from '@/utils/pctnLanDau'
@@ -78,7 +79,16 @@ export default function DeXuatDetailPage() {
     : dx.trangThai === 'CHO_PHE_DUYET' ? 3
     : 4
 
-  const colVienChuc = { title: 'Viên chức', key: 'vc', render: (_: any, r: any) => { const vc = vienChucs.find((v) => v.id === r.vienChucId); return vc ? `${vc.ho} ${vc.ten}` : r.vienChucId } }
+  // Người nghỉ hưu sau mốc hưởng: vẫn nâng đúng mốc, gắn nhãn ngày nghỉ hưu (truy lĩnh đến hết tháng nghỉ hưu)
+  const colVienChuc = {
+    title: 'Viên chức', key: 'vc',
+    render: (_: any, r: any) => {
+      const vc = vienChucs.find((v) => v.id === r.vienChucId)
+      if (!vc) return r.vienChucId
+      const huu = r.ngayHieuLuc && nghiHuuSauMoc(vc, r.ngayHieuLuc) && !(r.ghiChu ?? '').includes('Nghỉ hưu từ')
+      return <>{`${vc.ho} ${vc.ten}`}{huu && <div><Text type="warning" style={{ fontSize: 13 }}>{ghiChuNghiHuu(vc)}</Text></div>}</>
+    },
+  }
   const colLyDo = { title: 'Lý do', dataIndex: 'lyDo', key: 'ld', width: 200 }
   const colMinhChung = { title: 'Minh chứng riêng', key: 'mc', width: 180, render: (_: any, r: any) => <DanhSachMinhChung compact value={r.minhChung} /> }
 

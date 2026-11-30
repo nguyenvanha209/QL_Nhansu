@@ -46,14 +46,16 @@ export function useDeXuatCanXuLy(loais: LoaiDeXuat[] = LOAI_DE_XUAT_DIEU_CHINH):
 
 /**
  * Tổng số phiếu các đơn vị đang trong quy trình (kế toán đã lập, chưa phê duyệt xong / chưa bị từ chối) - số nhỏ màu xanh
- * trên menu cho Phòng VHXH, Lãnh đạo, quản trị nắm khối lượng, tránh quên. Tài khoản trường trả về 0.
+ * trên menu cho Phòng VHXH, Lãnh đạo, quản trị nắm khối lượng, tránh quên. Tài khoản trường trả về 0,
+ * trừ khi `caDonVi` = true: khi đó trường thấy số phiếu của trường mình đang trong quy trình (nhắc cán bộ không quên).
  */
-export function useDeXuatDangXuLy(loais: LoaiDeXuat[] = LOAI_DE_XUAT_DIEU_CHINH): number {
+export function useDeXuatDangXuLy(loais: LoaiDeXuat[] = LOAI_DE_XUAT_DIEU_CHINH, caDonVi = false): number {
   const deXuats = useDeXuatStore((s) => s.deXuats)
   const { currentUser, scopeDonViId, hasPermission } = useAuth()
   const { trongPhamVi } = usePhamVi()
   return useMemo(() => {
-    if (!currentUser || scopeDonViId || !hasPermission('deXuat', 'read')) return 0
-    return deXuats.filter((d) => loais.includes(d.loai) && trongPhamVi(d.donViId) && d.trangThai !== 'DA_PHE_DUYET' && d.trangThai !== 'TU_CHOI').length
-  }, [deXuats, currentUser, scopeDonViId, hasPermission, loais.join(), trongPhamVi])
+    if (!currentUser || (scopeDonViId && !caDonVi) || !hasPermission('deXuat', 'read')) return 0
+    return deXuats.filter((d) => loais.includes(d.loai) && (scopeDonViId ? d.donViId === scopeDonViId : trongPhamVi(d.donViId))
+      && d.trangThai !== 'DA_PHE_DUYET' && d.trangThai !== 'TU_CHOI').length
+  }, [deXuats, currentUser, scopeDonViId, hasPermission, loais.join(), trongPhamVi, caDonVi])
 }

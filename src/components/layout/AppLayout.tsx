@@ -70,20 +70,20 @@ const BREADCRUMB_MAP: Record<string, string> = {
  * đỏ = việc chờ chính bạn xử lý; xanh = tổng phiếu các trường đang trong quy trình (VHXH, Lãnh đạo, quản trị).
  * Tên đầy đủ của chức năng hiện ở tiêu đề trang và khi rê chuột.
  */
-function NhanMenu({ ten, soCho = 0, soTong = 0 }: { ten: string; soCho?: number; soTong?: number }) {
+function NhanMenu({ ten, soCho = 0, soTong = 0, haiDong }: { ten: string; soCho?: number; soTong?: number; haiDong?: boolean }) {
   const so = (n: number, nen: string, tieuDe: string) => (
     <span title={tieuDe} style={{ display: 'inline-block', minWidth: 18, height: 18, lineHeight: '18px', padding: '0 5px', borderRadius: 9, background: nen, color: '#fff', fontSize: 11.5, fontWeight: 600, textAlign: 'center' }}>{n}</span>
   )
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ten}</span>
+      <span style={haiDong ? { flex: 1, minWidth: 0, whiteSpace: 'normal', lineHeight: '18px' } : { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ten}</span>
       {soCho > 0 && so(soCho, '#ef4444', `${soCho} việc chờ bạn xử lý`)}
-      {soTong > 0 && so(soTong, '#0ea5e9', `${soTong} phiếu các đơn vị đang trong quy trình (đã lập, chưa phê duyệt xong)`)}
+      {soTong > 0 && so(soTong, '#0ea5e9', `${soTong} phiếu đang trong quy trình (đã lập, chưa phê duyệt xong)`)}
     </span>
   )
 }
 const nhanTitle = (ten: string, soCho: number, soTong: number) =>
-  [ten, soCho ? `${soCho} chờ bạn xử lý` : '', soTong ? `${soTong} phiếu các đơn vị đang trong quy trình` : ''].filter(Boolean).join(' - ')
+  [ten, soCho ? `${soCho} chờ bạn xử lý` : '', soTong ? `${soTong} phiếu đang trong quy trình` : ''].filter(Boolean).join(' - ')
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false)
@@ -111,7 +111,7 @@ export default function AppLayout() {
   const soDeXuatCho = useDeXuatCanXuLy()
   const soNangLuongCho = useDeXuatCanXuLy(LOAI_HO_SO_NANG_LUONG)
   const soNangLuongTong = useDeXuatDangXuLy(LOAI_HO_SO_NANG_LUONG)
-  const soDeXuatTong = useDeXuatDangXuLy()
+  const soDeXuatTong = useDeXuatDangXuLy(undefined, true)
   const navigate = useNavigate()
   const location = useLocation()
   const { token } = theme.useToken()
@@ -144,11 +144,6 @@ export default function AppLayout() {
         label: <NhanMenu ten={laDonViTruong ? 'Nâng lương, PCTN' : 'Nâng lương'} soCho={soNangLuongCho} soTong={soNangLuongTong} />,
         title: nhanTitle(TEN_CHUC_NANG_NANG_LUONG, soNangLuongCho, soNangLuongTong),
       },
-      hasPermission('deXuat', 'read') && {
-        key: '/de-xuat', icon: <FileTextOutlined />,
-        label: <NhanMenu ten="Điều chỉnh lương" soCho={soDeXuatCho} soTong={soDeXuatTong} />,
-        title: nhanTitle(TEN_CHUC_NANG_DE_XUAT, soDeXuatCho, soDeXuatTong),
-      },
       hasPermission('thongBao', 'read') && {
         key: '/thong-bao-ket-qua', icon: <NotificationOutlined />,
         label: <NhanMenu ten="Thông báo kết quả" soCho={soThongBaoMoi} />,
@@ -163,6 +158,12 @@ export default function AppLayout() {
         key: '/dang-ky-ldtl', icon: <ScheduleOutlined />,
         label: <NhanMenu ten="Đăng ký LĐTL" soCho={soDangKyCho} />,
         title: 'Đăng ký lao động tiền lương theo kỳ 6 tháng',
+      },
+      // Cuối nhóm, tên đầy đủ hai dòng; số đỏ = chờ bạn xử lý, số xanh = phiếu đang trong quy trình (cả tài khoản trường) để không quên
+      hasPermission('deXuat', 'read') && {
+        key: '/de-xuat', icon: <FileTextOutlined />, className: 'menu-hai-dong',
+        label: <NhanMenu ten="Điều chỉnh hệ số lương - phụ cấp" soCho={soDeXuatCho} soTong={soDeXuatTong} haiDong />,
+        title: nhanTitle(TEN_CHUC_NANG_DE_XUAT, soDeXuatCho, soDeXuatTong),
       },
     ]),
     nhom('Theo dõi', [
@@ -386,13 +387,16 @@ export default function AppLayout() {
               placement="bottomRight"
               menu={{
                 items: [
+                  ...(soNangLuongCho ? [{ key: '/ho-so-nang-luong', icon: <RiseOutlined />, label: `Hồ sơ nâng lương chờ bạn xử lý: ${soNangLuongCho} phiếu` }] : []),
+                  ...(soDeXuatCho ? [{ key: '/de-xuat', icon: <FileTextOutlined />, label: `Điều chỉnh hệ số lương - phụ cấp chờ bạn xử lý: ${soDeXuatCho} phiếu` }] : []),
+                  ...(soDeXuatTong ? [{ key: '/de-xuat#dang-xu-ly', icon: <FileTextOutlined />, label: `Điều chỉnh hệ số lương - phụ cấp đang trong quy trình: ${soDeXuatTong} phiếu` }] : []),
                   { key: '/ho-so-nang-luong?loai=NANG_BAC', icon: <WarningOutlined />, label: `Sắp đến kỳ nâng lương: ${alerts.length} người` },
                   ...(coXemBoNhiem ? [{ key: '/bo-nhiem', icon: <SolutionOutlined />, label: `Sắp hết nhiệm kỳ bổ nhiệm: ${soBoNhiem} người` }] : []),
                 ],
-                onClick: ({ key }) => navigate(key),
+                onClick: ({ key }) => navigate(key.split('#')[0]),
               }}
             >
-              <Badge count={alerts.length + soBoNhiem} size="small" offset={[-2, 2]}>
+              <Badge count={alerts.length + soBoNhiem + soNangLuongCho + soDeXuatCho} size="small" offset={[-2, 2]}>
                 <Button type="text" icon={<BellOutlined style={{ fontSize: 18 }} />} style={{ borderRadius: 8 }} aria-label="Nhắc việc" />
               </Badge>
             </Dropdown>

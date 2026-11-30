@@ -59,6 +59,8 @@ body {
   font-size: 0; padding: 0 !important; margin: 8px 14px 4px; border-top: 1px solid #cddcf5;
 }
 .qlvc-sidebar .ant-menu .ant-menu-title-content { flex: 1; min-width: 0; }
+/* Mục menu tên dài (Điều chỉnh hệ số lương - phụ cấp): xuống hai dòng thay vì cắt chữ */
+.qlvc-sidebar .ant-menu-inline .ant-menu-item.menu-hai-dong { height: auto; min-height: 40px; line-height: 18px; padding-top: 7px; padding-bottom: 7px; white-space: normal; }
 .qlvc-sidebar .ant-menu .ant-menu-item-selected { font-weight: 500; }
 
 /* ── Content fade-in ─────────────────────────────────────────── */

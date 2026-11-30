@@ -9,7 +9,7 @@ import {
 import { usePhamVi } from '@/hooks/usePhamVi'
 import { useAuth } from '@/hooks/useAuth'
 import { useSalaryAlerts } from '@/hooks/useSalaryAlerts'
-import { useDeXuatCanXuLy } from '@/hooks/useDeXuatCanXuLy'
+import { useDeXuatCanXuLy, useDeXuatDangXuLy } from '@/hooks/useDeXuatCanXuLy'
 import { useThongBaoMoi } from '@/hooks/useThongBaoMoi'
 import { useBoNhiem } from '@/hooks/useBoNhiem'
 import { useChuyenDoiKeToan } from '@/hooks/useChuyenDoiKeToan'
@@ -42,6 +42,7 @@ export default function ViecCanLam() {
   const alerts = useMemo(() => tatCaCanhBao.filter((a) => trongPhamVi(a.donViId)), [tatCaCanhBao, trongPhamVi])
   const soNangLuongCho = useDeXuatCanXuLy(LOAI_HO_SO_NANG_LUONG)
   const soDeXuatCho = useDeXuatCanXuLy()
+  const soDeXuatDangXuLy = useDeXuatDangXuLy(undefined, true)
   const soThongBaoMoi = useThongBaoMoi()
   const boNhiemTatCa = useBoNhiem(scopeDonViId)
   const keToanTatCa = useChuyenDoiKeToan(scopeDonViId)
@@ -71,7 +72,8 @@ export default function ViecCanLam() {
     const sapDen = alerts.length - quaHan
     const ds: Viec[] = [
       { key: 'cho-nang-luong', icon: <AuditOutlined />, mau: 'red', so: soNangLuongCho, noiDung: khoi && khoi !== 'TRUONG_HOC' ? 'hồ sơ nâng lương chờ bạn xử lý' : 'hồ sơ nâng lương, PCTN chờ bạn xử lý', den: '/ho-so-nang-luong', nut: 'Xử lý' },
-      { key: 'cho-dieu-chinh', icon: <FileTextOutlined />, mau: 'red', so: soDeXuatCho, noiDung: 'phiếu điều chỉnh lương chờ bạn xử lý', den: '/de-xuat', nut: 'Xử lý' },
+      { key: 'cho-dieu-chinh', icon: <FileTextOutlined />, mau: 'red', so: soDeXuatCho, noiDung: 'phiếu điều chỉnh hệ số lương - phụ cấp chờ bạn xử lý', den: '/de-xuat', nut: 'Xử lý' },
+      { key: 'dang-dieu-chinh', icon: <FileTextOutlined />, mau: 'blue', so: soDeXuatDangXuLy, noiDung: 'phiếu điều chỉnh hệ số lương - phụ cấp đang trong quy trình (chưa phê duyệt xong)', den: '/de-xuat', nut: 'Theo dõi' },
       { key: 'qua-han', icon: <WarningOutlined />, mau: 'red', so: quaHan, noiDung: 'người đã quá hạn nâng bậc lương', den: '/ho-so-nang-luong?loai=NANG_BAC', nut: coLapPhieu ? 'Lập phiếu' : 'Xem' },
       { key: 'sap-den', icon: <ClockCircleOutlined />, mau: 'orange', so: sapDen, noiDung: 'người đến kỳ nâng bậc trong 90 ngày tới', den: '/ho-so-nang-luong?loai=NANG_BAC', nut: 'Xem' },
       { key: 'thong-bao', icon: <NotificationOutlined />, mau: 'blue', so: soThongBaoMoi, noiDung: 'thông báo kết quả nâng lương mới', den: '/thong-bao-ket-qua', nut: 'Xem' },
@@ -82,7 +84,7 @@ export default function ViecCanLam() {
       { key: 'moc-ke-toan', icon: <SolutionOutlined />, mau: 'blue', so: coXemHoSo ? keToan.chuaNhap.length : 0, noiDung: 'kế toán chưa nhập mốc bổ nhiệm', den: '/bo-nhiem?the=ke-toan', nut: 'Nhập mốc' },
     ]
     return ds.filter((v) => v.so > 0)
-  }, [khoi, alerts, soNangLuongCho, soDeXuatCho, soThongBaoMoi, boNhiem, keToan, soChuaKhaiBhxh, coXemHoSo, coLapPhieu])
+  }, [khoi, alerts, soNangLuongCho, soDeXuatCho, soDeXuatDangXuLy, soThongBaoMoi, boNhiem, keToan, soChuaKhaiBhxh, coXemHoSo, coLapPhieu])
 
   return (
     <Card

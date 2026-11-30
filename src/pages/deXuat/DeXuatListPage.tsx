@@ -49,16 +49,17 @@ export default function DeXuatListPage({ loai }: { loai?: LoaiDeXuat } = {}) {
 
   const columns = [
     { title: 'Mã', dataIndex: 'ma', key: 'ma', width: 130 },
-    { title: 'Tiêu đề', dataIndex: 'tieuDe', key: 'td', ellipsis: true, width: 420 },
+    { title: 'Tiêu đề', dataIndex: 'tieuDe', key: 'td', ellipsis: true, width: 320 },
     {
-      title: 'Đơn vị', dataIndex: 'donViId', key: 'dv', ellipsis: true,
+      title: 'Đơn vị', dataIndex: 'donViId', key: 'dv', ellipsis: true, width: 200,
       render: (id: string) => donVis.find((d) => d.id === id)?.ten ?? id,
     },
     ...(loai ? [] : [{ title: 'Loại', dataIndex: 'loai', key: 'loai', width: 240, render: (v: string) => LOAI_DE_XUAT_LABELS[v as keyof typeof LOAI_DE_XUAT_LABELS] ?? v }]),
     { title: 'Số VC', key: 'sl', width: 70, render: (_: any, r: any) => r.chiTiet.length },
     {
-      title: 'Trạng thái', dataIndex: 'trangThai', key: 'tt',
-      render: (v: TrangThaiDeXuat) => <Tag color={TRANG_THAI_COLORS[v]}>{TRANG_THAI_LABELS[v]}</Tag>,
+      // Đủ rộng cho nhãn trạng thái dài nhất; nhãn được xuống dòng trong ô, không tràn sang cột ngày
+      title: 'Trạng thái', dataIndex: 'trangThai', key: 'tt', width: 170,
+      render: (v: TrangThaiDeXuat) => <Tag color={TRANG_THAI_COLORS[v]} style={{ whiteSpace: 'normal', marginInlineEnd: 0 }}>{TRANG_THAI_LABELS[v]}</Tag>,
     },
     { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'ct', width: 110, render: (v: string) => formatDate(v) },
     { title: 'Cập nhật', dataIndex: 'updatedAt', key: 'upd', width: 110, render: (v: string) => formatDate(v) },
@@ -151,7 +152,7 @@ export default function DeXuatListPage({ loai }: { loai?: LoaiDeXuat } = {}) {
         )}
       </Space>
 
-      <Table dataSource={filtered} columns={columns} rowKey="id" size="small" scroll={{ x: 900 }}
+      <Table dataSource={filtered} columns={columns} rowKey="id" size="small" scroll={{ x: loai ? 1220 : 1460 }}
         pagination={{ pageSize: 15, showTotal: (t) => `Tổng ${t} phiếu` }}
       />
     </>

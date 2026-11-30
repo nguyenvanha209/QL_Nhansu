@@ -67,8 +67,8 @@ export default function HuongDanPage() {
         <>Thủ trưởng duyệt xong: bấm <N>Xuất danh sách kiểm tra (Excel)</N> trên phiếu, làm công văn đề nghị gửi qua <b>hệ thống quản lý văn bản</b>.</>,
       ]} luuY={<>Nâng lương <b>trước thời hạn</b>: cùng mục, chọn loại "Nâng bậc lương trước thời hạn" → <N>Lập hồ sơ</N>, khai thành tích, tải lên tờ trình, biên bản họp xét, quy chế, minh chứng. Làm trước nâng lương thường xuyên.</>} />
 
-      <Viec ten="3. Điều chỉnh lương, phụ cấp" buoc={[
-        <><M>Điều chỉnh lương</M> → <N>Lập phiếu điều chỉnh</N> → chọn người, nhập mức mới (phụ cấp chức vụ, trách nhiệm, hệ số...).</>,
+      <Viec ten="3. Điều chỉnh hệ số lương, phụ cấp" buoc={[
+        <><M>Điều chỉnh hệ số lương - phụ cấp</M> → <N>Lập phiếu điều chỉnh</N> → chọn người, nhập mức mới (phụ cấp chức vụ, trách nhiệm, hệ số...).</>,
         <>Tải lên quyết định làm căn cứ → <N>Lưu &amp; Trình duyệt</N>.</>,
       ]} />
 
@@ -113,7 +113,7 @@ export default function HuongDanPage() {
   const thuTruong = (
     <>
       <Viec ten="Duyệt phiếu của đơn vị" buoc={[
-        <>Số đỏ ở <M>Nâng lương</M>, <M>Điều chỉnh lương</M> là phiếu chờ bạn duyệt. Bấm vào để mở danh sách.</>,
+        <>Số đỏ ở <M>Nâng lương</M>, <M>Điều chỉnh hệ số lương - phụ cấp</M> là phiếu chờ bạn duyệt. Bấm vào để mở danh sách.</>,
         <>Mở phiếu → xem từng người (bậc, hệ số, mốc hưởng, minh chứng).</>,
         <>Đúng: <N>Duyệt - chuyển VH-XH</N>. Cần sửa: <N>Yêu cầu bổ sung</N> (ghi rõ nội dung). Không đủ điều kiện: <N>Từ chối</N>.</>,
         <>Duyệt xong mới ký công văn đề nghị gửi Phòng Văn hóa - Xã hội qua hệ thống quản lý văn bản.</>,
@@ -134,7 +134,7 @@ export default function HuongDanPage() {
         <>Ô chọn khối ở đầu trang: <b>Tất cả</b> / <b>Trường học</b> / <b>Cơ quan UBND phường</b> / <b>Đơn vị sự nghiệp</b>. Danh sách, số liệu, danh mục đổi theo khối đã chọn.</>,
       ]} />
       <Viec ten="Thẩm định phiếu" buoc={[
-        <><M>Nâng lương</M> hoặc <M>Điều chỉnh lương</M>: bảng tổng hợp cho biết mỗi đơn vị đang ở bước nào.</>,
+        <><M>Nâng lương</M> hoặc <M>Điều chỉnh hệ số lương - phụ cấp</M>: bảng tổng hợp cho biết mỗi đơn vị đang ở bước nào.</>,
         <>Mở phiếu → chọn <b>Đồng ý / Không đồng ý</b> cho từng người (khi cần) → <N>Đồng ý - trình Lãnh đạo Phòng</N> hoặc <N>Yêu cầu bổ sung</N>.</>,
       ]} />
       <Viec ten="Thông báo kết quả" buoc={[
@@ -158,7 +158,7 @@ export default function HuongDanPage() {
   const lanhDao = (
     <>
       <Viec ten="Phê duyệt phiếu" buoc={[
-        <>Số đỏ ở <M>Nâng lương</M>, <M>Điều chỉnh lương</M> là phiếu chờ phê duyệt.</>,
+        <>Số đỏ ở <M>Nâng lương</M>, <M>Điều chỉnh hệ số lương - phụ cấp</M> là phiếu chờ phê duyệt.</>,
         <>Mở phiếu → xem ý kiến thẩm định của chuyên viên → <N>Phê duyệt</N> hoặc <N>Từ chối</N>.</>,
         <>Phê duyệt xong, phần mềm tự cập nhật lương, phụ cấp vào hồ sơ từng người.</>,
       ]} />
@@ -174,7 +174,7 @@ export default function HuongDanPage() {
   )
 
   const hoiDap: [string, ReactNode][] = [
-    ['Hệ số trên phần mềm khác bảng lương giấy?', <>Vào <M>Rà soát ngạch - bậc</M> xem nguyên nhân. Nếu lương thực tế đã đổi theo quyết định, lập phiếu <b>Điều chỉnh lương</b> kèm quyết định.</>],
+    ['Hệ số trên phần mềm khác bảng lương giấy?', <>Vào <M>Rà soát ngạch - bậc</M> xem nguyên nhân. Nếu lương thực tế đã đổi theo quyết định, lập phiếu <b>Điều chỉnh hệ số lương - phụ cấp</b> kèm quyết định.</>],
     ['Người đến hạn nâng lương không có trong danh sách gợi ý?', <>Kiểm tra mốc hưởng lương, phụ cấp vượt khung trong hồ sơ và mục <M>Rà soát ngạch - bậc</M>. Mốc sai thì danh sách gợi ý sai.</>],
     ['Đã trình phiếu mới thấy nhầm?', <>Nhờ Thủ trưởng đơn vị bấm <N>Yêu cầu bổ sung</N> để phiếu trở lại, sửa xong trình lại.</>],
     ['Người chuyển đến từ ngoài phường?', <>Thêm hồ sơ mới, chọn trạng thái <b>Chuyển đến</b>, khai lương theo quyết định đang hưởng.</>],

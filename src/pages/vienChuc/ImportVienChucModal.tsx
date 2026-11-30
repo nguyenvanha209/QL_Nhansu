@@ -550,7 +550,10 @@ export default function ImportVienChucModal({ open, onClose }: Props) {
             const htl = str(row[COL.HINH_THUC_LUONG]).toLowerCase()
             const hinhThuc = htl.includes('tiền') || htl.includes('tien') ? 'TIEN'
               : htl.includes('hệ số') || htl.includes('he so') || htl.includes('bậc') ? 'HE_SO' : undefined
-            if (hinhThuc) check('hinhThucLuong', hinhThuc)
+            // Đang có bậc, hệ số lương: đơn vị không chuyển sang lương theo mức tiền qua file
+            if (hinhThuc === 'TIEN' && !coQuyenSuaLuong && coLuongDangHuong && vc.hinhThucLuong !== 'TIEN')
+              warns.push(`Dòng ${i + 2} (${vc.ho} ${vc.ten}): đang có bậc, hệ số lương - không chuyển sang lương theo mức tiền qua file`)
+            else if (hinhThuc) check('hinhThucLuong', hinhThuc)
             const mucTien = tien(row[COL.MUC_LUONG_TIEN])
             if ((hinhThuc ?? vc.hinhThucLuong) === 'TIEN' && mucTien !== undefined) check('mucLuongTien', mucTien)
           }
@@ -570,6 +573,11 @@ export default function ImportVienChucModal({ open, onClose }: Props) {
           ) => {
             if (newVal === undefined) return
             if (String(oldVal ?? '') === String(newVal)) return
+            // Tài khoản đơn vị: lương, hệ số, mốc đã có thì không sửa qua file
+            if (!coQuyenSuaLuong && oldVal !== undefined && oldVal !== '') {
+              warns.push(`Dòng ${i + 2} (${vc.ho} ${vc.ten}): ${label} đã khai, không sửa qua file - lập phiếu đề xuất`)
+              return
+            }
             const show = fmt ?? ((v: unknown) => (v === undefined || v === '' ? '(trống)' : String(v)))
             apply()
             fieldChanges.push({
@@ -658,6 +666,11 @@ export default function ImportVienChucModal({ open, onClose }: Props) {
               return
             }
 
+            // PC thâm niên của hồ sơ đã có lương: đơn vị lập phiếu xếp lần đầu, không khai qua file
+            if (!coQuyenSuaLuong && maLoai === PC_THAM_NIEN && heSoRec) {
+              warns.push(`Dòng ${i + 2} (${vc.ho} ${vc.ten}): ${label} - không khai qua file, lập phiếu Xếp phụ cấp thâm niên lần đầu`)
+              return
+            }
             const loai = maLoai === PC_UU_DAI_PREFIX
               ? loaiPhuCaps.find((l) => l.ma.startsWith(PC_UU_DAI_PREFIX) && l.giaTri === newVal)
                 ?? loaiPhuCaps.find((l) => l.ma.startsWith(PC_UU_DAI_PREFIX))

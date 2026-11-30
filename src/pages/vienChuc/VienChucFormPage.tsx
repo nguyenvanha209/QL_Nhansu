@@ -115,6 +115,10 @@ export default function VienChucFormPage() {
   // Phụ cấp: bản đã có dữ liệu (đã cập nhật lần đầu) thì mọi thay đổi về sau phải qua phiếu đề xuất;
   // loại phụ cấp người đó chưa từng có thì tài khoản trường vẫn khai lần đầu được.
   const khoaPhuCap = isEdit && !coQuyenSuaLuong
+  // PC thâm niên: đơn vị chỉ khai khi hồ sơ mới (chưa có lương) hoặc người chuyển đến chưa có PCTN; còn lại qua phiếu
+  const khoaKhaiPctn = khoaPhuCap && !!heSoLucMo && vc?.trangThai !== 'CHUYEN_DEN'
+  // Mốc hưởng lương đã có thì đơn vị không sửa (anh Hạ chốt 30/11/2026); hồ sơ mới, chưa có lương mới được khai
+  const khoaMocLuong = khoaLuong && !!heSoLucMo?.ngayHieuLuc
   const pcDaCoLucMo = useMemo(
     () => (khoaPhuCap ? luongState.getActivePhuCaps(id!) : []),
     [khoaPhuCap, id],
@@ -511,6 +515,7 @@ export default function VienChucFormPage() {
       for (const pc of rows) {
         if (!pc?.loaiPhuCapId || pc.id || dangCo.has(hoPhuCap(pc.loaiPhuCapId, loaiPhuCaps))) continue
         const laPctn = loaiPhuCaps.find((l) => l.id === pc.loaiPhuCapId)?.ma === 'PC_THAM_NIEN'
+        if (laPctn && khoaKhaiPctn) continue
         luongState.addPhuCap({
           vienChucId: vcId,
           loaiPhuCapId: pc.loaiPhuCapId,
@@ -601,6 +606,8 @@ export default function VienChucFormPage() {
     const huongPctn = coPhuCapThamNien(formatted.vtvl, nhomNgach)
     // Nhân viên không hưởng phụ cấp thâm niên → không giữ mốc PCTN
     if (!huongPctn) formatted.mocHuongPctn = undefined
+    // Đơn vị không được làm mất hay đổi mốc PCTN đã khai (kể cả khi đổi vị trí việc làm)
+    if (khoaPhuCap && vc?.mocHuongPctn) formatted.mocHuongPctn = vc.mocHuongPctn
     if (formatted.vtvl !== 'NHAN_VIEN') formatted.congViec = undefined
     if (formatted.vtvl !== 'GIAO_VIEN') formatted.monDay = undefined
     if (formatted.chucVu === KHONG_CHUC_VU) formatted.chucVu = undefined
@@ -621,17 +628,16 @@ export default function VienChucFormPage() {
     const phuCaps = huongPctn
       ? phuCapsRaw
       : (phuCapsRaw || []).filter((pc: any) => pc?.loaiPhuCapId !== pcThamNienId)
-    const mocHuongLuongStr: string | undefined = mocHuongLuong?.format('YYYY-MM-DD')
+    // Chốt chặn cuối: mốc lương đã khai thì giữ nguyên dù ô nhập bị đổi bằng cách khác
+    const mocHuongLuongStr: string | undefined = khoaMocLuong ? heSoLucMo?.ngayHieuLuc : mocHuongLuong?.format('YYYY-MM-DD')
 
-    // Mốc xét nâng PCTN không nhập tay: theo "Từ ngày" của dòng PC thâm niên khi mới ghi hoặc khi ngày / mức vừa được sửa;
-    // không sửa gì thì giữ mốc đang lưu (VD xếp lần đầu hưởng muộn hơn mốc xét)
+    // Mốc xét nâng PCTN: kế toán soát và khai MỘT LẦN qua "Từ ngày" của dòng PC thâm niên. Hồ sơ đã có mốc thì lưu hồ sơ
+    // không bao giờ tự đổi mốc (kể cả khi sửa "Từ ngày"); chỉ phiếu nâng PCTN được phê duyệt mới chuyển mốc
     const dongPctn = huongPctn ? (phuCaps || []).find((pc: any) => pc?.loaiPhuCapId === pcThamNienId) : undefined
     if (dongPctn) {
       const ngayPc = dongPctn.ngayHieuLuc ? dayjs(dongPctn.ngayHieuLuc).format('YYYY-MM-DD') : undefined
-      const goc = dongPctn.id ? luongState.getActivePhuCaps(id!).find((x) => x.id === dongPctn.id) : undefined
-      if (!goc && !ngayPc) { message.error('Chọn "Từ ngày" (ngày bắt đầu hưởng mức hiện tại) cho phụ cấp thâm niên'); return }
-      const vuaSua = !goc || (ngayPc !== goc.ngayHieuLuc)
-      if (ngayPc && (vuaSua || !vcData.mocHuongPctn)) vcData.mocHuongPctn = ngayPc
+      if (!dongPctn.id && !ngayPc) { message.error('Chọn "Từ ngày" (ngày bắt đầu hưởng mức hiện tại) cho phụ cấp thâm niên'); return }
+      if (ngayPc && !dongPctn.id && !khoaKhaiPctn && !vcData.mocHuongPctn) vcData.mocHuongPctn = ngayPc
     }
 
     // Mỗi loại phụ cấp chỉ một dòng (các mức ưu đãi tính là một loại)
@@ -1276,10 +1282,10 @@ export default function VienChucFormPage() {
           <Col xs={24} sm={12} md={8}>
             <Form.Item
               name="mocHuongLuong"
-              label="Mốc hưởng lương"
-              tooltip="Ngày bắt đầu hưởng bậc lương hiện tại. Sửa mốc thì ngày nâng lương tiếp theo được tính lại khi lưu."
+              label={khoaMocLuong ? <NhanKhoaLuong ten="Mốc hưởng lương" /> : 'Mốc hưởng lương'}
+              tooltip={khoaMocLuong ? 'Mốc đã khai: sai so với quyết định thì lập phiếu Điều chỉnh, đính kèm quyết định.' : 'Ngày bắt đầu hưởng bậc lương hiện tại. Sửa mốc thì ngày nâng lương tiếp theo được tính lại khi lưu.'}
             >
-              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn mốc hưởng lương" />
+              <DatePicker format="DD/MM/YYYY" disabled={khoaMocLuong} style={{ width: '100%' }} placeholder="Chọn mốc hưởng lương" />
             </Form.Item>
           </Col>
           {selectedBac && (
@@ -1420,7 +1426,8 @@ export default function VienChucFormPage() {
                           options={khoaPhuCap && !khoaDong
                             ? phuCapOptions.map((o) => {
                                 const khoa = daCoHo(o.value) && !(toNuoiDuong && o.value === pcChucVuId)
-                                return { ...o, disabled: khoa, label: khoa ? `${o.label} (đã có - đổi qua phiếu)` : o.label }
+                                const khoaTn = !khoa && khoaKhaiPctn && loaiPhuCaps.find((l) => l.id === o.value)?.ma === 'PC_THAM_NIEN'
+                                return { ...o, disabled: khoa || khoaTn, label: khoa ? `${o.label} (đã có - đổi qua phiếu)` : khoaTn ? `${o.label} (lập phiếu xếp PCTN lần đầu)` : o.label }
                               })
                             : phuCapOptions}
                           placeholder="Chọn loại phụ cấp"

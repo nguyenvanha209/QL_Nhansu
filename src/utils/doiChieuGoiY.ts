@@ -77,6 +77,7 @@ function xetNguoi(loai: LoaiDeXuat, v: VienChuc, k: KyPhieu, d: DuLieuGoiY): { t
     if (!pctn) return { trongKy: false, lyDo: 'Chưa hưởng PCTN - xét xếp lần đầu' }
     if (!v.mocHuongPctn) return { trongKy: false, lyDo: 'Hồ sơ chưa có mốc hưởng PCTN' }
     const moc = `${k.nam}-${dayjs(v.mocHuongPctn).format('MM-DD')}`
+    if (moc < dayjs(v.mocHuongPctn).add(1, 'year').format('YYYY-MM-DD')) return { trongKy: false, moc, lyDo: `Mốc hưởng ${formatDate(v.mocHuongPctn)} - chưa đủ 12 tháng` }
     const trongKy = moc >= tu && moc <= den
     return { trongKy, moc, lyDo: trongKy ? `Đến mốc ${formatDate(moc)} (đang ${pctn}%)` : `Mốc hưởng ${formatDate(v.mocHuongPctn)} - nâng ngoài kỳ` }
   }

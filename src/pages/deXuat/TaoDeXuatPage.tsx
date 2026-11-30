@@ -287,6 +287,8 @@ export default function TaoDeXuatPage() {
         }
       })
       .filter(({ anniversaryStr }) => anniversaryStr >= dotRange.start && anniversaryStr <= dotRange.end)
+      // Phải đủ 12 tháng từ mốc đang hưởng: người đã có mốc trong kỳ này thì không gợi ý lại (tránh nâng hai lần một năm)
+      .filter((x) => x.anniversaryStr >= dayjs(x.mocHuongPctn).add(1, 'year').format('YYYY-MM-DD'))
       .filter((x) => mocDuocXet(allVienChucs.find((v) => v.id === x.id)!, x.anniversaryStr))
       .sort((a, b) => a.anniversaryStr.localeCompare(b.anniversaryStr))
   }, [laPctn, vienChucs, selectedDonVi, chiTiet, dotNam, dotRange, loaiPctn, phuCapVienChucs, chucDanhs])

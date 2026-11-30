@@ -28,7 +28,7 @@ const LOC_TAT_CA = '__TAT_CA'
 export default function VienChucListPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
-  const { scopeDonViId, hasPermission } = useAuth()
+  const { scopeDonViId, isScopedToDonVi, hasPermission, currentUser } = useAuth()
   const { trongPhamVi, khoi } = usePhamVi()
   const allVienChucs = useVienChucStore((s) => s.vienChucs)
   const softDelete = useVienChucStore((s) => s.softDelete)
@@ -71,6 +71,8 @@ export default function VienChucListPage() {
   }, [allVienChucs, trongPhamVi, filterDonVi, filterLoai, filterTrangThai, search, chucDanhs, locNhom, locLoaiHinh, locCapHoc, loaiTruong])
 
   const canWrite = hasPermission('vienChuc', 'write')
+  // Xóa hồ sơ: chỉ Phòng VHXH và Quản trị (đơn vị xóa rồi khai lại sẽ né được khóa lương, mốc hưởng)
+  const duocXoa = canWrite && !isScopedToDonVi
 
   const dvNameMap = useMemo(() => new Map(donVis.map((d) => [d.id, d.ten])), [donVis])
   const thuTu = useMemo(() => thuTuTruong(allDonVis), [allDonVis])
@@ -143,8 +145,8 @@ export default function VienChucListPage() {
               <Button size="small" icon={<EditOutlined />} onClick={() => navigate(`/vien-chuc/${r.id}/edit`)} />
             </Tooltip>
           )}
-          {canWrite && (
-            <Popconfirm title="Xác nhận xóa?" onConfirm={() => { softDelete(r.id); message.success('Đã xóa') }}>
+          {duocXoa && (
+            <Popconfirm title="Xác nhận xóa?" onConfirm={() => { softDelete(r.id, currentUser?.id, currentUser?.fullName); message.success('Đã xóa') }}>
               <Button size="small" danger icon={<DeleteOutlined />} />
             </Popconfirm>
           )}

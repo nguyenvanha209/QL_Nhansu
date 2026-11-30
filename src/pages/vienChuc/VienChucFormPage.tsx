@@ -96,7 +96,7 @@ export default function VienChucFormPage() {
   const isEdit = !!id
   const navigate = useNavigate()
   const [form] = Form.useForm()
-  const { currentUser, scopeDonViId, isCBTruong, hasPermission } = useAuth()
+  const { currentUser, scopeDonViId, isCBTruong, hasPermission, laQuanTri } = useAuth()
   // Phòng VHXH đang xem một khối thì ô Đơn vị chỉ liệt kê đơn vị của khối đó
   const { trongPhamVi } = usePhamVi()
   const { modal } = App.useApp()
@@ -654,6 +654,15 @@ export default function VienChucFormPage() {
 
     if (isEdit && vc) {
       updateVienChuc(id!, vcData, currentUser?.id, currentUser?.fullName)
+
+      // Mốc xét nâng PCTN do Quản trị nhập / sửa: ghi lịch sử
+      if (laQuanTri && huongPctn && (vc.mocHuongPctn ?? '') !== (vcData.mocHuongPctn ?? '')) {
+        luongState.addLichSuBienDong({
+          vienChucId: id!, loai: 'PHU_CAP', truongThayDoi: 'Mốc xét nâng phụ cấp thâm niên',
+          giaTriCu: formatDate(vc.mocHuongPctn) || '(trống)', giaTriMoi: formatDate(vcData.mocHuongPctn) || '(trống)',
+          ngayThayDoi: dayjs().format('YYYY-MM-DD'), nguoiThayDoiId: currentUser?.id ?? 'system',
+        })
+      }
 
       // Ghi lịch sử khi bắt đầu, thay đổi hoặc bỏ bảo lưu PCCV
       const blCu = vc.baoLuuPccv
@@ -1302,11 +1311,15 @@ export default function VienChucFormPage() {
           {duocHuongPctn && (
             <Col xs={24} sm={12} md={8}>
               {/* Mốc đang lưu giữ ẩn (căn cứ xét nâng hằng năm), không nhập tay: phiếu được duyệt hoặc ô "Từ ngày" của PC thâm niên cập nhật */}
-              <Form.Item name="mocHuongPctn" hidden><Input /></Form.Item>
+              {laQuanTri ? (
+                <Form.Item name="mocHuongPctn" label="Mốc xét nâng PCTN (Quản trị)" tooltip="Chỉ Quản trị nhập, để bổ sung hồ sơ thiếu mốc hoặc sửa theo quyết định. Có ghi lịch sử biến động.">
+                  <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chưa có mốc" />
+                </Form.Item>
+              ) : <Form.Item name="mocHuongPctn" hidden><Input /></Form.Item>}
               <Form.Item
                 label="Mốc hưởng PCTN (gợi ý từ BHXH)"
                 tooltip="Phần mềm tính từ tháng bắt đầu đóng BHXH + thời gian tập sự + 60 tháng, chỉ để tham khảo, không nhập. Mốc xét nâng thực tế lấy theo ngày hưởng phụ cấp thâm niên."
-                extra={watchMocPctn ? `Mốc đang dùng để xét nâng: ${dayjs(watchMocPctn).format('DD/MM/YYYY')}` : undefined}
+                extra={watchMocPctn && !laQuanTri ? `Mốc đang dùng để xét nâng: ${dayjs(watchMocPctn).format('DD/MM/YYYY')}` : undefined}
               >
                 <Input disabled value={goiYMocPctn ? dayjs(goiYMocPctn).format('DD/MM/YYYY') : ''} placeholder="Chưa khai tháng đóng BHXH" />
               </Form.Item>

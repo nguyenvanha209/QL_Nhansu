@@ -16,6 +16,8 @@ import type { ChiTietDeXuat, MucNangTruocHan, ThanhTichTapThe } from '@/types/de
 import { mucTheoQuyDinh } from '@/types/deXuat'
 
 export const SO_THANG_TOI_DA = 12
+/** Thời gian giữ bậc ngắn nhất để nâng bậc thường xuyên (loại B, C: 24 tháng; loại A: 36 tháng) */
+export const THANG_NANG_TX_TOI_THIEU = 24
 
 /** Danh sách trả lương của trường (căn cứ tỷ lệ 10%): người đang công tác xếp lương theo hệ số */
 export function danhSachTraLuong(vienChucs: VienChuc[], heSoLuongs: HeSoLuong[], donViId: string): VienChuc[] {
@@ -107,6 +109,9 @@ export function lanLienTiep(vc: VienChuc | undefined, hs: HeSoLuong | undefined)
     // Trùng (hoặc sau) mốc bậc đang hưởng; mốc sau bậc đang hưởng nghĩa là hồ sơ lương chưa cập nhật lần nâng đó
     if (l.ngayHuong) {
       if (l.ngayHuong.slice(0, 7) >= moc) return true
+      // Nâng thường xuyên cần ít nhất 24 tháng: mốc hiện tại (do xếp lại lương, đổi hạng) cách dưới 24 tháng thì chưa thể đã
+      // có lần nâng thường xuyên → vẫn là hai lần liên tiếp (anh Hạ chốt 30/11/2026)
+      if (dayjs(`${moc}-01`).diff(dayjs(`${l.ngayHuong.slice(0, 7)}-01`), 'month') < THANG_NANG_TX_TOI_THIEU) return true
       // Danh sách và hồ sơ lệch mốc ít tháng nhưng cùng bậc, cùng hệ số
       return l.bacMoi === hs.bac && l.heSoMoi != null && Math.abs(l.heSoMoi - hs.heSo) < 0.005
     }
@@ -267,7 +272,7 @@ export function kiemTraDong(
   }
   if (denHan && ct.ngayHieuLuc && ct.ngayHieuLuc < mocMoiTruocHan(denHan, SO_THANG_TOI_DA)) loi.push('mốc hưởng mới sớm hơn ngày đến hạn quá 12 tháng')
   const lt = lanLienTiep(ctx.vc, hs)
-  if (lt) loi.push(`bậc đang hưởng là do nâng trước thời hạn${lt === 'BAN_LUONG' ? '' : ` năm ${lt.nam}`} - không nâng hai lần liên tiếp (TT 03/2021)`)
+  if (lt) loi.push(`lần nâng bậc gần nhất là nâng trước thời hạn${lt === 'BAN_LUONG' ? '' : ` năm ${lt.nam}`} - không nâng hai lần liên tiếp (TT 03/2021)`)
   const chua = chuaThayNangThuongXuyen(ctx.vc, hs, ctx.luongs ?? [], cd?.ma)
   if (chua) canhBao.push(`đã nâng trước thời hạn năm ${chua.nam}, sau đó chưa thấy lần nâng bậc thường xuyên nào - Phòng VHXH xem có phải hai lần liên tiếp`)
   return { loi, canhBao }

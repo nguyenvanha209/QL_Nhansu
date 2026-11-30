@@ -228,7 +228,7 @@ export default function HoSoTruocHanPage() {
       },
     },
     {
-      title: <Tooltip title="Bậc đang hưởng do nâng trước thời hạn thì không được xét lần nữa (TT 03/2021). 02 năm gần nhất dùng cho tóm tắt trong biên bản (Điều 10); năm thứ ba để xác định bậc đang hưởng có do nâng trước thời hạn không.">Soát các đợt gần nhất<div style={{ fontWeight: 400, fontSize: 12 }}>02 năm cho biên bản, năm thứ ba để xác định bậc đang hưởng</div></Tooltip>, key: 'soat', width: 200,
+      title: <Tooltip title="Lần nâng bậc gần nhất là nâng trước thời hạn thì không được xét lần nữa (TT 03/2021), kể cả đã xếp lại lương, đổi hạng. 02 năm gần nhất dùng cho tóm tắt trong biên bản (Điều 10); năm thứ ba để xác định bậc đang hưởng có do nâng trước thời hạn không.">Soát các đợt gần nhất<div style={{ fontWeight: 400, fontSize: 12 }}>02 năm cho biên bản, năm thứ ba để xác định bậc đang hưởng</div></Tooltip>, key: 'soat', width: 200,
       render: (_, c) => { const vc = vcTheoId.get(c.vienChucId); return <SoatTruocHan vc={vc} hs={vc ? heSoDangHuong(vc, heSoLuongs) : undefined} nam={nam} coDuLieu={coDuLieu} luongs={heSoLuongs} maNgach={cdTheoId.get(c.chucDanhCuId)?.ma} /> },
     },
     {
@@ -443,7 +443,7 @@ export default function HoSoTruocHanPage() {
           ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có người trong diện xét" />}
           {khongXet.length > 0 && (
             <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
-              Không xét do bậc đang hưởng là nâng trước thời hạn (không nâng hai lần liên tiếp): {khongXet.map(({ vc, hs }) => { const l = lanLienTiep(vc, hs); return `${vc.ho} ${vc.ten}${l && l !== 'BAN_LUONG' ? ` (${l.nam})` : ''}` }).join(', ')}.
+              Không xét do lần nâng bậc gần nhất là nâng trước thời hạn (không nâng hai lần liên tiếp): {khongXet.map(({ vc, hs }) => { const l = lanLienTiep(vc, hs); return `${vc.ho} ${vc.ten}${l && l !== 'BAN_LUONG' ? ` (${l.nam})` : ''}` }).join(', ')}.
             </Text>
           )}
         </Card>

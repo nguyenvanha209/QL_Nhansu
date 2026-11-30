@@ -174,11 +174,22 @@ export default function HoSoTruocHanPage() {
           <AutoComplete
             style={{ width: '100%' }}
             value={c.thanhTich?.hinhThuc}
-            options={mucs.filter((m) => m.active).sort((a, b) => a.thuTu - b.thuTu).map((m) => ({ value: m.ten, label: <span>{m.ten} <Text type="secondary">({m.soThang} tháng)</Text></span> }))}
+            popupMatchSelectWidth={520}
+            options={mucs.filter((m) => m.active).sort((a, b) => a.thuTu - b.thuTu).map((m) => ({
+              value: m.ten,
+              // Hiện đủ nội dung (xuống dòng), số tháng đặt đầu dòng để phân biệt nhanh các mức
+              label: (
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', whiteSpace: 'normal', lineHeight: 1.45, padding: '2px 0' }}>
+                  <Tag color={m.soThang >= 12 ? 'red' : m.soThang >= 9 ? 'volcano' : m.soThang >= 6 ? 'orange' : 'gold'} style={{ marginInlineEnd: 0, minWidth: 64, textAlign: 'center', flexShrink: 0 }}>{m.soThang} tháng</Tag>
+                  <span>{m.ten}</span>
+                </div>
+              ),
+            }))}
             onSelect={(v: string) => chonMuc(c.vienChucId, v)}
             onChange={(v: string) => suaThanhTich(c.vienChucId, { hinhThuc: v, mucId: undefined })}
-            placeholder="Chọn từ bảng hoặc ghi theo quyết định"
-          />
+          >
+            <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="Chọn từ bảng hoặc ghi theo quyết định" style={{ fontSize: 13.5 }} />
+          </AutoComplete>
           <Input size="small" value={c.thanhTich?.noiDung} onChange={(e) => suaThanhTich(c.vienChucId, { noiDung: e.target.value })} placeholder="Nội dung (VD năm học 2025-2026, cơ quan khen)" />
         </Space>
       ),

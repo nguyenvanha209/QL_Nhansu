@@ -1,17 +1,19 @@
 // Nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ
 // Căn cứ: khoản 1 Điều 3 Thông tư 08/2013/TT-BNV, sửa đổi bởi Thông tư 03/2021/TT-BNV.
 //  - Chưa xếp bậc cuối; tính đến 31/12 năm xét còn thiếu từ 12 tháng trở xuống để nâng bậc thường xuyên
-//  - Nâng một bậc trước thời hạn tối đa 12 tháng (số tháng theo cấp độ thành tích do Quy chế đơn vị quy định)
+//  - Nâng một bậc trước thời hạn 12, 9 hoặc 6 tháng theo cấp độ thành tích cao nhất (Điều 3 Quy định kèm QĐ 1720/QĐ-UBND ngày 25/11/2025)
+//  - Cán bộ quản lý: thêm điều kiện thành tích tập thể (khoản 4 Điều 3)
 //  - Tỷ lệ không quá 10% tổng số người trong danh sách trả lương; cứ 10 người 1 suất, dư dưới 10 không tính
 //  - Thành tích theo quyết định công nhận trong 6 năm gần nhất (chức danh yêu cầu cao đẳng trở lên) hoặc
 //    4 năm gần nhất (trung cấp trở xuống), tính đến 31/12 năm xét
 //  - Không thực hiện hai lần liên tiếp nâng bậc lương trước thời hạn do thành tích xuất sắc
 import dayjs from 'dayjs'
-import type { VienChuc } from '@/types/vienChuc'
-import { duocTinhSoLieu, nhanLuongTheoTien } from '@/types/vienChuc'
+import type { LanNangTruocHan, VienChuc } from '@/types/vienChuc'
+import { duocTinhSoLieu, laLanhDaoQuanLy, nhanLuongTheoTien } from '@/types/vienChuc'
 import type { HeSoLuong } from '@/types/luong'
 import type { BacLuong, ChucDanhNgheNghiep } from '@/types/danhMuc'
-import type { ChiTietDeXuat } from '@/types/deXuat'
+import type { ChiTietDeXuat, MucNangTruocHan, ThanhTichTapThe } from '@/types/deXuat'
+import { mucTheoQuyDinh } from '@/types/deXuat'
 
 export const SO_THANG_TOI_DA = 12
 
@@ -23,6 +25,23 @@ export function danhSachTraLuong(vienChucs: VienChuc[], heSoLuongs: HeSoLuong[],
 
 /** Số suất tối đa: cứ 10 người 1 suất, phần dư dưới 10 người không tính */
 export const soSuatToiDa = (soNguoi: number) => Math.floor(soNguoi / 10)
+
+export type ViTriChiTieu = 'TRONG' | 'VUOT' | 'BO_SUNG' | 'LOAI'
+/**
+ * Vị trí từng người so với chỉ tiêu của trường, theo thứ tự trường đề xuất. Người Phòng không đồng ý bị loại, người dự phòng
+ * kế tiếp được đẩy lên; người Quản trị duyệt bổ sung không chiếm suất của trường.
+ */
+export function viTriChiTieu(chiTiet: ChiTietDeXuat[], toiDa: number): Map<string, ViTriChiTieu> {
+  const ra = new Map<string, ViTriChiTieu>()
+  let dung = 0
+  for (const c of chiTiet) {
+    if (c.thamDinh === 'KHONG_DONG_Y') ra.set(c.vienChucId, 'LOAI')
+    else if (c.boSungChiTieu) ra.set(c.vienChucId, 'BO_SUNG')
+    else if (dung < toiDa) { dung++; ra.set(c.vienChucId, 'TRONG') }
+    else ra.set(c.vienChucId, 'VUOT')
+  }
+  return ra
+}
 
 /** Bản lương đang hưởng (ưu tiên bản hồ sơ đang trỏ tới) */
 export function heSoDangHuong(vc: VienChuc, heSoLuongs: HeSoLuong[]): HeSoLuong | undefined {
@@ -54,6 +73,130 @@ export function bacKeTiep(bangCua: BacLuong[], bacHienTai: number): BacLuong | n
   return bang.find((b) => b.bac === bacHienTai + 1) ?? null
 }
 
+/** Các lần đã nâng trước thời hạn, mới nhất trước */
+export const cacLanDaNang = (vc?: Pick<VienChuc, 'nangTruocHans'>): LanNangTruocHan[] =>
+  [...(vc?.nangTruocHans ?? [])].sort((a, b) => b.nam - a.nam || (b.ngayHuong ?? '').localeCompare(a.ngayHuong ?? ''))
+
+/**
+ * Căn cứ của lần nâng: "Thông báo số 229/TB-UBND ngày 11/12/2025 của UBND phường Gia Viên". Tên file nhập dạng
+ * "TB 229-TB-UBND ngày 11-12-2025"; trước 01/7/2025 là UBND quận Ngô Quyền.
+ */
+export function canCuLanNang(l: LanNangTruocHan): string {
+  if (l.soQd) return `Quyết định số ${l.soQd}${l.ngayQd ? ` ngày ${l.ngayQd.split('-').reverse().join('/')}` : ''}`
+  const m = l.nguon?.match(/^TB\s+(\d+)-([A-Za-z-]+)\s+ngày\s+(\d{1,2})-(\d{1,2})-(\d{4})/)
+  if (m) {
+    const iso = `${m[5]}-${m[4].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+    return `Thông báo số ${m[1]}/${m[2]} ngày ${m[3].padStart(2, '0')}/${m[4].padStart(2, '0')}/${m[5]} của UBND ${iso < '2025-07-01' ? 'quận Ngô Quyền' : 'phường Gia Viên'}`
+  }
+  return l.nguon?.startsWith('Phiếu ') ? `p${l.nguon.slice(1)}` : ''
+}
+/** "Nâng trước 12 tháng theo Thông báo số ..." */
+export function moTaLanNang(l: LanNangTruocHan): string {
+  const c = canCuLanNang(l)
+  return `Nâng trước ${l.soThang ?? '?'} tháng${c ? ` theo ${c}` : ''}`
+}
+
+/**
+ * Bậc đang hưởng có phải do nâng trước thời hạn không (khi đó không được nâng trước thời hạn lần nữa - TT 03/2021).
+ * Trả về lần nâng đó, hoặc 'BAN_LUONG' khi chính bản lương ghi lý do nâng trước hạn.
+ */
+export function lanLienTiep(vc: VienChuc | undefined, hs: HeSoLuong | undefined): LanNangTruocHan | 'BAN_LUONG' | undefined {
+  if (!hs) return undefined
+  const moc = (hs.ngayHieuLuc ?? '').slice(0, 7)
+  const lan = cacLanDaNang(vc).find((l) => {
+    // Trùng (hoặc sau) mốc bậc đang hưởng; mốc sau bậc đang hưởng nghĩa là hồ sơ lương chưa cập nhật lần nâng đó
+    if (l.ngayHuong) {
+      if (l.ngayHuong.slice(0, 7) >= moc) return true
+      // Danh sách và hồ sơ lệch mốc ít tháng nhưng cùng bậc, cùng hệ số
+      return l.bacMoi === hs.bac && l.heSoMoi != null && Math.abs(l.heSoMoi - hs.heSo) < 0.005
+    }
+    // Chỉ biết năm: nâng trước 6-12 tháng trong năm N cho mốc hưởng từ 01/N đến 06/N+1
+    return moc >= `${l.nam}-01` && moc <= `${l.nam + 1}-06`
+  })
+  if (lan) return lan
+  return hs.lyDo === 'NANG_TRUOC_HAN' ? 'BAN_LUONG' : undefined
+}
+
+/**
+ * Các năm phải soát khi xét năm `nam`: hai năm gần nhất (biên bản, Điều 10) và năm liền trước nữa - bậc hưởng từ 01-06/(nam-2)
+ * có thể do đợt xét năm (nam-3) nâng lên, mà vẫn thuộc diện xét năm nay (36 tháng).
+ */
+export const cacNamSoat = (nam: number) => [nam - 1, nam - 2, nam - 3]
+
+export interface KetQuaSoat { nam: number; lan?: LanNangTruocHan; chuaCoDuLieu: boolean }
+/** Soát từng năm: đã nâng / không nâng / phần mềm chưa có danh sách năm đó */
+export function soatCacDot(vc: VienChuc | undefined, nam: number, coDuLieu: Set<number>): KetQuaSoat[] {
+  return cacNamSoat(nam).map((n) => {
+    const lan = vc?.nangTruocHans?.find((l) => l.nam === n)
+    return { nam: n, lan, chuaCoDuLieu: !lan && !coDuLieu.has(n) }
+  })
+}
+/** Năm đã có danh sách: Phòng VHXH đã nhập, hoặc có người được ghi nhận trong phạm vi đang xem */
+export const namCoDuLieu = (daNhap: number[] | undefined, vienChucs: VienChuc[]) =>
+  new Set([...(daNhap ?? []), ...vienChucs.flatMap((v) => (v.nangTruocHans ?? []).map((l) => l.nam))])
+
+/** Thành tích tập thể của cán bộ quản lý: các điều kiện chưa đạt (khoản 4 Điều 3) */
+export function loiTapThe(t?: ThanhTichTapThe): string[] {
+  const loi: string[] = []
+  if (!t?.namHoc1?.trim() || !t.namHoc2?.trim() || !t.danhHieu1 || !t.danhHieu2) loi.push('cán bộ quản lý chưa khai đủ 02 năm danh hiệu tập thể')
+  else {
+    if (t.namHoc1.trim() === t.namHoc2.trim()) loi.push('02 năm của danh hiệu tập thể phải khác nhau')
+    const xs = (d: string) => d === 'LDXS' || d === 'TREN_LDXS'
+    const hai = [t.danhHieu1, t.danhHieu2]
+    if (!hai.some(xs)) loi.push('tập thể chưa có năm nào đạt Tập thể lao động xuất sắc trở lên')
+    else if (hai.includes('KHONG')) loi.push('năm còn lại tập thể chưa đạt Tập thể lao động tiên tiến trở lên')
+  }
+  if (!t?.toChucDang) loi.push('chưa khai xếp loại tổ chức đảng')
+  else if (t.toChucDang === 'DUOI') loi.push('tổ chức đảng chưa đạt hoàn thành tốt nhiệm vụ trở lên')
+  if (!t?.khongViPham) loi.push('chưa xác nhận không để xảy ra vi phạm trong lĩnh vực quản lý')
+  if (!t?.soQd?.trim() || !t?.minhChung?.length) loi.push('chưa ghi quyết định, đính kèm minh chứng thành tích tập thể')
+  return loi
+}
+
+// ─── Thứ tự ưu tiên (Điều 4) ────────────────────────────────────────────────
+const bacChucVu = (cv?: string) => (!cv ? 0 : cv === 'TPCM' ? 1 : cv === 'TTCM' ? 2 : cv.startsWith('P.') ? 3 : 4)
+
+/** Các tiêu chí theo đúng thứ tự Điều 4; hàm trả số âm khi a được ưu tiên trước b */
+const TIEU_CHI: { ten: string; ss: (a: NguoiXet, b: NguoiXet) => number }[] = [
+  { ten: 'cấp độ thành tích cao hơn', ss: (a, b) => (b.ct.soThangTruocHan ?? 0) - (a.ct.soThangTruocHan ?? 0) },
+  { ten: 'nhiều thành tích hơn', ss: (a, b) => (b.ct.thanhTich?.soKhac ?? 0) - (a.ct.thanhTich?.soKhac ?? 0) },
+  { ten: 'kỳ trước vượt chỉ tiêu chưa được xét', ss: (a, b) => Number(!!b.ct.vuotChiTieuKyTruoc) - Number(!!a.ct.vuotChiTieuKyTruoc) },
+  { ten: 'chưa được nâng trước thời hạn', ss: (a, b) => Number(a.daNang) - Number(b.daNang) },
+  { ten: 'tuổi cao hơn', ss: (a, b) => (a.vc?.ngaySinh || '9999').localeCompare(b.vc?.ngaySinh || '9999') },
+  { ten: 'thâm niên công tác cao hơn', ss: (a, b) => (a.vc?.ngayVaoNganh || '9999').localeCompare(b.vc?.ngayVaoNganh || '9999') },
+  { ten: 'chức vụ thấp hơn hoặc không giữ chức vụ', ss: (a, b) => bacChucVu(a.vc?.chucVu) - bacChucVu(b.vc?.chucVu) },
+  { ten: 'nữ', ss: (a, b) => Number(a.vc?.gioiTinh !== 'NU') - Number(b.vc?.gioiTinh !== 'NU') },
+]
+interface NguoiXet { ct: ChiTietDeXuat; vc?: VienChuc; daNang: boolean; i: number }
+
+/**
+ * Thứ tự ưu tiên theo Quy định: cấp độ 12 → 9 → 6 tháng, cùng cấp độ xét lần lượt các tiêu chí khoản 2 Điều 4; bằng nhau
+ * hết thì giữ thứ tự trường đang xếp (người đứng đầu quyết định). `lyDo` = tiêu chí giúp người này đứng trước người kế sau.
+ */
+export function xepTheoQuyDinh(chiTiet: ChiTietDeXuat[], vcTheoId: Map<string, VienChuc>, heSoLuongs: HeSoLuong[]): { ct: ChiTietDeXuat; lyDo?: string }[] {
+  const daNang = new Set(heSoLuongs.filter((h) => h.lyDo === 'NANG_TRUOC_HAN').map((h) => h.vienChucId))
+  const ds: NguoiXet[] = chiTiet.map((ct, i) => {
+    const vc = vcTheoId.get(ct.vienChucId)
+    return { ct, vc, i, daNang: !!vc?.nangTruocHans?.length || daNang.has(ct.vienChucId) }
+  })
+  ds.sort((a, b) => { for (const t of TIEU_CHI) { const k = t.ss(a, b); if (k) return k } return a.i - b.i })
+  return ds.map((a, k) => ({ ct: a.ct, lyDo: ds[k + 1] ? TIEU_CHI.find((t) => t.ss(a, ds[k + 1]))?.ten ?? 'người đứng đầu quyết định' : undefined }))
+}
+
+/** Mô tả thành tích in trong danh sách, thông báo */
+export function moTaThanhTich(ct: ChiTietDeXuat, ngayVn: (iso: string) => string, noi = '\n'): string {
+  const t = ct.thanhTich
+  const tt = ct.tapThe
+  const ten = { TREN_LDXS: 'trên Tập thể LĐXS', LDXS: 'Tập thể LĐXS', LDTT: 'Tập thể LĐTT', KHONG: '' }
+  const tapThe = tt ? [tt.danhHieu1 && ten[tt.danhHieu1] ? `${ten[tt.danhHieu1]} ${tt.namHoc1 ?? ''}` : '', tt.danhHieu2 && ten[tt.danhHieu2] ? `${ten[tt.danhHieu2]} ${tt.namHoc2 ?? ''}` : ''].filter(Boolean).join('; ') : ''
+  return [
+    t?.hinhThuc, t?.noiDung,
+    t?.soQd ? `QĐ số ${t.soQd}${t.ngayQd ? ` ngày ${ngayVn(t.ngayQd)}` : ''}` : '',
+    t?.khac ? `Thành tích khác: ${t.khac}` : '',
+    tapThe ? `Tập thể: ${tapThe}${tt?.soQd ? ` (${tt.soQd})` : ''}` : '',
+  ].filter(Boolean).join(noi)
+}
+
 export interface KiemTraDong {
   /** Chặn khi trình */
   loi: string[]
@@ -64,16 +207,18 @@ export interface KiemTraDong {
 /** Kiểm tra một người trong hồ sơ trước khi trình */
 export function kiemTraDong(
   ct: ChiTietDeXuat, nam: number,
-  ctx: { cd?: ChucDanhNgheNghiep; hs?: HeSoLuong; bacCuoi?: number; tenNguoi: string },
+  ctx: { cd?: ChucDanhNgheNghiep; hs?: HeSoLuong; bacCuoi?: number; tenNguoi: string; vc?: VienChuc; mucs?: MucNangTruocHan[] },
 ): KiemTraDong {
   const loi: string[] = []
   const canhBao: string[] = []
   const { cd, hs, bacCuoi } = ctx
   if (bacCuoi !== undefined && ct.bacCu >= bacCuoi) loi.push('đã ở bậc cuối - không nâng bậc trước thời hạn')
   const soThang = ct.soThangTruocHan ?? 0
-  if (soThang < 1 || soThang > SO_THANG_TOI_DA) loi.push(`số tháng nâng trước phải từ 1 đến ${SO_THANG_TOI_DA}`)
   const tt = ct.thanhTich
-  if (!tt?.hinhThuc?.trim()) loi.push('chưa ghi hình thức khen thưởng / danh hiệu')
+  const muc = tt?.mucId ? mucTheoQuyDinh(ctx.mucs).find((m) => m.id === tt.mucId && m.active) : undefined
+  if (!tt?.hinhThuc?.trim()) loi.push('chưa chọn thành tích cao nhất')
+  else if (!muc) loi.push('chọn lại thành tích theo bảng cấp độ của Quy định (QĐ 1720)')
+  else if (muc.soThang !== soThang) loi.push(`số tháng nâng trước phải là ${muc.soThang} theo thành tích - chọn lại thành tích`)
   if (!tt?.soQd?.trim() || !tt?.ngayQd) loi.push('chưa ghi số, ngày quyết định công nhận thành tích')
   if (!ct.minhChung?.length) loi.push('chưa đính kèm minh chứng thành tích (quyết định, giấy khen…)')
   if (tt?.ngayQd) {
@@ -83,6 +228,15 @@ export function kiemTraDong(
     if (tt.ngayQd > cuoiNam) loi.push(`quyết định công nhận thành tích sau 31/12/${nam}`)
     else if (tt.ngayQd < somNhat) canhBao.push(`thành tích ngoài ${soNam} năm gần nhất (quyết định trước ${dayjs(somNhat).format('DD/MM/YYYY')})`)
   }
+  // Mức Lao động tiên tiến chỉ tính thành tích trong thời gian giữ bậc lương hiện hưởng
+  if (muc && /lao động tiên tiến/i.test(muc.ten) && tt?.ngayQd && ct.ngayHieuLucCu && tt.ngayQd < ct.ngayHieuLucCu) canhBao.push('Lao động tiên tiến phải đạt trong thời gian giữ bậc lương hiện hưởng')
+  if (laLanhDaoQuanLy(ctx.vc)) loi.push(...loiTapThe(ct.tapThe))
+  // Thành tích có trước quyết định nâng trước thời hạn lần trước không được tính lại (điểm đ khoản 1 Điều 3 TT 08/2013)
+  const lanTruoc = cacLanDaNang(ctx.vc)[0]
+  if (lanTruoc && tt?.ngayQd) {
+    if (lanTruoc.ngayQd && tt.ngayQd < lanTruoc.ngayQd) loi.push(`thành tích có trước quyết định nâng trước thời hạn năm ${lanTruoc.nam} - không được tính lại`)
+    else if (!lanTruoc.ngayQd && tt.ngayQd <= `${lanTruoc.nam}-12-31`) canhBao.push(`đã nâng trước thời hạn năm ${lanTruoc.nam}: thành tích có trước quyết định nâng đó không được tính lại`)
+  }
   const denHan = ct.ngayDenHanCu
   if (!trongDienXet(denHan, nam)) {
     canhBao.push(denHan
@@ -90,6 +244,7 @@ export function kiemTraDong(
       : 'chưa có ngày đến hạn nâng bậc trong hồ sơ')
   }
   if (denHan && ct.ngayHieuLuc && ct.ngayHieuLuc < mocMoiTruocHan(denHan, SO_THANG_TOI_DA)) loi.push('mốc hưởng mới sớm hơn ngày đến hạn quá 12 tháng')
-  if (hs?.lyDo === 'NANG_TRUOC_HAN') canhBao.push('lần nâng bậc gần nhất là nâng trước thời hạn - không nâng hai lần liên tiếp (TT 03/2021)')
+  const lt = lanLienTiep(ctx.vc, hs)
+  if (lt) loi.push(`bậc đang hưởng là do nâng trước thời hạn${lt === 'BAN_LUONG' ? '' : ` năm ${lt.nam}`} - không nâng hai lần liên tiếp (TT 03/2021)`)
   return { loi, canhBao }
 }

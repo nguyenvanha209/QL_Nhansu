@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  Alert, App, AutoComplete, Button, Card, Col, DatePicker, Empty, Input, InputNumber, Result, Row, Select, Space, Table, Tag, Tooltip, Typography,
+  Alert, App, Button, Checkbox, Card, Col, DatePicker, Empty, Input, InputNumber, Result, Row, Select, Space, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { ArrowDownOutlined, ArrowLeftOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined, FileExcelOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
+import { ArrowDownOutlined, ArrowLeftOutlined, ArrowUpOutlined, DeleteOutlined, OrderedListOutlined, PlusOutlined, FileExcelOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useAuth } from '@/hooks/useAuth'
 import { useDeXuatStore } from '@/store/deXuatStore'
@@ -12,18 +12,20 @@ import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
 import { useLuongStore } from '@/store/luongStore'
 import { lamMoiNgay } from '@/lib/supabase'
+import SoatTruocHan from '@/components/SoatTruocHan'
 import MinhChungField from '@/components/MinhChungField'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
 import type { MinhChung } from '@/lib/minhChung'
-import type { ChiTietDeXuat, HoSoTruocHan } from '@/types/deXuat'
+import type { ChiTietDeXuat, DanhHieuTapThe, HoSoTruocHan, ThanhTichTapThe, XepLoaiToChucDang } from '@/types/deXuat'
+import { TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, mucTheoQuyDinh } from '@/types/deXuat'
 import type { VienChuc } from '@/types/vienChuc'
-import { duocTinhSoLieu } from '@/types/vienChuc'
+import { CHUC_VU_LABELS, duocTinhSoLieu, laLanhDaoQuanLy } from '@/types/vienChuc'
 import { formatDate } from '@/utils/helpers'
 import { soSanhTruong } from '@/utils/dinhMuc'
 import { ghiChuVuotTyLe, xuatExcelDanhSachTruong } from '@/utils/danhSachTruocHan'
-import { cotSTT, BANG_CHUAN } from '@/utils/cotBang'
+import { BANG_CHUAN } from '@/utils/cotBang'
 import {
-  SO_THANG_TOI_DA, bacKeTiep, danhSachTraLuong, heSoDangHuong, khoangDenHan, kiemTraDong, mocMoiTruocHan, soSuatToiDa, trongDienXet,
+  bacKeTiep, cacNamSoat, namCoDuLieu, danhSachTraLuong, heSoDangHuong, khoangDenHan, kiemTraDong, lanLienTiep, loiTapThe, mocMoiTruocHan, soSuatToiDa, trongDienXet, xepTheoQuyDinh,
 } from '@/utils/nangTruocHan'
 
 const { Title, Text } = Typography
@@ -43,7 +45,8 @@ export default function HoSoTruocHanPage() {
   const donVis = useDanhMucStore((s) => s.donVis)
   const chucDanhs = useDanhMucStore((s) => s.chucDanhs)
   const bacLuongs = useDanhMucStore((s) => s.bacLuongs)
-  const mucs = useDanhMucStore((s) => s.mucNangTruocHans)
+  const mucsLuu = useDanhMucStore((s) => s.mucNangTruocHans)
+  const mucs = useMemo(() => mucTheoQuyDinh(mucsLuu).filter((m) => m.active).sort((a, b) => a.thuTu - b.thuTu), [mucsLuu])
   const vienChucs = useVienChucStore((s) => s.vienChucs)
   const heSoLuongs = useLuongStore((s) => s.heSoLuongs)
 
@@ -76,11 +79,32 @@ export default function HoSoTruocHanPage() {
   const dsTraLuong = useMemo(() => (donViId ? danhSachTraLuong(vienChucs, heSoLuongs, donViId) : []), [vienChucs, heSoLuongs, donViId])
   const toiDa = soSuatToiDa(dsTraLuong.length)
   const daChon = new Set(chiTiet.map((c) => c.vienChucId))
-  const goiY = useMemo(() => dsTraLuong
+  // Năm đã có danh sách nâng trước thời hạn; kết quả của đơn vị các năm gần nhất (tóm tắt đưa vào biên bản - Điều 10)
+  const namDaNhap = useDanhMucStore((s) => s.namDaNhapTruocHan)
+  const coDuLieu = useMemo(() => namCoDuLieu(namDaNhap, vienChucs), [namDaNhap, vienChucs])
+  const tomTat = useMemo(() => cacNamSoat(nam).map((n) => ({
+    nam: n,
+    ds: vienChucs.filter((v) => v.active && v.donViId === donViId).flatMap((v) => (v.nangTruocHans ?? []).filter((l) => l.nam === n).map((lan) => ({ vc: v, lan }))),
+  })), [vienChucs, donViId, nam])
+  const trongDien = useMemo(() => dsTraLuong
     .map((vc) => ({ vc, hs: heSoDangHuong(vc, heSoLuongs) }))
     .filter(({ vc, hs }) => hs && !daChon.has(vc.id) && trongDienXet(hs.ngayNangLuongTiepTheo, nam) && bacKeTiep(bangCua(hs.chucDanhId), hs.bac))
     .sort((a, b) => (a.hs!.ngayNangLuongTiepTheo ?? '').localeCompare(b.hs!.ngayNangLuongTiepTheo ?? '')),
   [dsTraLuong, heSoLuongs, nam, chiTiet, bacLuongs])
+  // Bậc đang hưởng do nâng trước thời hạn → không xét (không nâng hai lần liên tiếp)
+  const goiY = trongDien.filter(({ vc, hs }) => !lanLienTiep(vc, hs))
+  const khongXet = trongDien.filter(({ vc, hs }) => lanLienTiep(vc, hs))
+
+  // Kỳ trước có trong hồ sơ nhưng nằm ngoài số suất (tiêu chí ưu tiên điểm b khoản 2 Điều 4)
+  const vuotKyTruoc = useMemo(() => {
+    const ra = new Set<string>()
+    for (const d of deXuats) {
+      if (d.loai !== 'NANG_TRUOC_HAN' || d.namXet !== nam - 1 || d.trangThai === 'NHAP') continue
+      const suat = soSuatToiDa(d.hoSoTruocHan?.soNguoiTraLuong ?? 0)
+      d.chiTiet.forEach((c, i) => { if (i >= suat && !(d.trangThai === 'DA_PHE_DUYET' && c.thamDinh !== 'KHONG_DONG_Y')) ra.add(c.vienChucId) })
+    }
+    return ra
+  }, [deXuats, nam])
 
   const them = (vc: VienChuc) => {
     if (daChon.has(vc.id)) { message.warning('Người này đã có trong hồ sơ'); return }
@@ -93,6 +117,7 @@ export default function HoSoTruocHanPage() {
       chucDanhMoiId: hs.chucDanhId, bacMoi: ke.bac, heSoMoi: ke.heSo,
       ngayHieuLucCu: hs.ngayHieuLuc, ngayDenHanCu: hs.ngayNangLuongTiepTheo,
       ngayHieuLuc: '', lyDo: LY_DO, thanhTich: { hinhThuc: '' },
+      ...(vuotKyTruoc.has(vc.id) ? { vuotChiTieuKyTruoc: true } : {}),
     }])
   }
   const sua = (vcId: string, patch: Partial<ChiTietDeXuat>) => setChiTiet((ds) => ds.map((c) => {
@@ -106,10 +131,15 @@ export default function HoSoTruocHanPage() {
     const c = chiTiet.find((x) => x.vienChucId === vcId)
     sua(vcId, { thanhTich: { hinhThuc: '', ...c?.thanhTich, ...patch } })
   }
-  const chonMuc = (vcId: string, ten: string) => {
-    const m = mucs.find((x) => x.ten === ten)
+  // Mỗi người một thành tích cao nhất; số tháng theo bảng cấp độ, không nhập tay
+  const chonMuc = (vcId: string, mucId: string) => {
+    const m = mucs.find((x) => x.id === mucId)
     const c = chiTiet.find((x) => x.vienChucId === vcId)
-    sua(vcId, { thanhTich: { hinhThuc: ten, ...c?.thanhTich, mucId: m?.id, ...(m ? { hinhThuc: m.ten } : {}) }, ...(m ? { soThangTruocHan: m.soThang } : {}) })
+    if (m) sua(vcId, { thanhTich: { ...c?.thanhTich, mucId: m.id, hinhThuc: m.ten }, soThangTruocHan: m.soThang })
+  }
+  const suaTapThe = (vcId: string, patch: Partial<ThanhTichTapThe>) => {
+    const c = chiTiet.find((x) => x.vienChucId === vcId)
+    sua(vcId, { tapThe: { ...c?.tapThe, ...patch } })
   }
 
   const kiemTra = (c: ChiTietDeXuat) => {
@@ -118,16 +148,36 @@ export default function HoSoTruocHanPage() {
     const bang = bangCua(c.chucDanhCuId)
     return kiemTraDong(c, nam, {
       cd: cdTheoId.get(c.chucDanhCuId), hs, bacCuoi: bang.length ? bang[bang.length - 1].bac : undefined,
-      tenNguoi: vc ? `${vc.ho} ${vc.ten}` : c.vienChucId,
+      tenNguoi: vc ? `${vc.ho} ${vc.ten}` : c.vienChucId, vc, mucs,
     })
   }
 
-  const doiCho = (i: number, huong: -1 | 1) => setChiTiet((ds) => {
+  // Bước 2 - trường chỉnh thứ tự: từ lúc này phần mềm thôi tự xếp
+  const chinhTay = () => setHoSo((h) => (h.thuTuTay ? h : { ...h, thuTuTay: true }))
+  const doiCho = (i: number, huong: -1 | 1) => { chinhTay(); setChiTiet((ds) => {
     const j = i + huong
     if (j < 0 || j >= ds.length) return ds
     const moi = [...ds]; [moi[i], moi[j]] = [moi[j], moi[i]]
     return moi
-  })
+  }) }
+  const chuyenDen = (vcId: string, viTri: number) => { chinhTay(); setChiTiet((ds) => {
+    const c = ds.find((x) => x.vienChucId === vcId)
+    if (!c) return ds
+    const moi = ds.filter((x) => x.vienChucId !== vcId)
+    moi.splice(Math.min(Math.max(viTri, 1), ds.length) - 1, 0, c)
+    return moi
+  }) }
+  // Thứ tự ưu tiên theo Quy định (Điều 4) - tính liên tục để trường đối chiếu với thứ tự đang xếp
+  const thuTuQd = useMemo(() => xepTheoQuyDinh(chiTiet, vcTheoId, heSoLuongs), [chiTiet, vcTheoId, heSoLuongs])
+  const hangQd = useMemo(() => new Map(thuTuQd.map((x, i) => [x.ct.vienChucId, { hang: i + 1, lyDo: x.lyDo }])), [thuTuQd])
+  const khacThuTu = chiTiet.some((c, i) => hangQd.get(c.vienChucId)?.hang !== i + 1)
+  // Bước 1 - chọn thành tích: phần mềm tự xếp theo thứ tự ưu tiên; đủ thành tích mọi người thì trường mới chỉnh thứ tự
+  const chuaChon = chiTiet.filter((c) => !c.soThangTruocHan).length
+  const duocChinh = chuaChon === 0 && chiTiet.length > 1
+  useEffect(() => {
+    if (khacThuTu && !hoSo.thuTuTay) setChiTiet(thuTuQd.map((x) => x.ct))
+  }, [khacThuTu, hoSo.thuTuTay, thuTuQd])
+  const canBoQl = chiTiet.filter((c) => laLanhDaoQuanLy(vcTheoId.get(c.vienChucId)))
   const hieuTruong = useMemo(() => {
     const v = vienChucs.find((x) => x.donViId === donViId && x.chucVu === 'HT' && duocTinhSoLieu(x))
     return v ? `${v.ho} ${v.ten}` : undefined
@@ -139,25 +189,47 @@ export default function HoSoTruocHanPage() {
     xuatExcelDanhSachTruong({ tenTruong: donVi?.ten ?? '', nam, chiTiet, toiDa, soNguoiTraLuong: dsTraLuong.length, vienChucs: vcTheoId, chucDanhs: cdTheoId, hieuTruong })
   }
   const tenNguoi = (c: ChiTietDeXuat) => { const vc = vcTheoId.get(c.vienChucId); return vc ? `${vc.ho} ${vc.ten}` : c.vienChucId }
-  const columns: ColumnsType<ChiTietDeXuat> = [
-    cotSTT<ChiTietDeXuat>(),
+  const viTriCua = new Map(chiTiet.map((c, i) => [c.vienChucId, i]))
+  const taoCot = (vuot: boolean): ColumnsType<ChiTietDeXuat> => [
     {
-      title: <Tooltip title="Thứ tự ưu tiên: các dòng đầu trong số suất được duyệt, dòng sau số suất là vượt tỷ lệ (dự phòng)">Thứ tự</Tooltip>, key: 'tt0', width: 92, fixed: 'left', align: 'center',
-      render: (_, c, i) => (
-        <Space size={2}>
-          <Button size="small" type="text" icon={<ArrowUpOutlined />} disabled={i === 0} onClick={() => doiCho(i, -1)} />
-          <Button size="small" type="text" icon={<ArrowDownOutlined />} disabled={i === chiTiet.length - 1} onClick={() => doiCho(i, 1)} />
-        </Space>
-      ),
+      title: <Tooltip title="Phần mềm xếp sẵn theo thứ tự ưu tiên; trường nhập số hoặc dùng mũi tên để chỉnh, kể cả giữa hai danh sách">Thứ tự trường đề xuất</Tooltip>, key: 'tt0', width: 128, fixed: 'left', align: 'center',
+      render: (_, c) => {
+        const i = viTriCua.get(c.vienChucId) ?? 0
+        if (!duocChinh) return <Tooltip title={chuaChon ? 'Chọn thành tích cho mọi người xong mới chỉnh thứ tự' : ''}>{i + 1}</Tooltip>
+        return (
+          <Space size={2}>
+            <InputNumber key={i} size="small" min={1} max={chiTiet.length} precision={0} defaultValue={i + 1} controls={false} style={{ width: 42 }}
+              onBlur={(e) => { const n = Number(e.target.value); if (n && n !== i + 1) chuyenDen(c.vienChucId, n) }}
+              onPressEnter={(e) => (e.target as HTMLInputElement).blur()} />
+            <Button size="small" type="text" icon={<ArrowUpOutlined />} disabled={i === 0} onClick={() => doiCho(i, -1)} />
+            <Button size="small" type="text" icon={<ArrowDownOutlined />} disabled={i === chiTiet.length - 1} onClick={() => doiCho(i, 1)} />
+          </Space>
+        )
+      },
     },
     {
-      title: 'Họ và tên', key: 'ten', width: 190, fixed: 'left',
-      render: (_, c, i) => (
-        <div>
-          <b>{tenNguoi(c)}</b>
-          {i >= toiDa && <div><Tooltip title={ghiChuVuotTyLe(i + 1, toiDa)}><Tag color="orange" style={{ marginInlineEnd: 0 }}>Vượt tỷ lệ - dự phòng {i + 1 - toiDa}</Tag></Tooltip></div>}
-        </div>
-      ),
+      title: 'Họ và tên', key: 'ten', width: 200, fixed: 'left',
+      render: (_, c) => {
+        const vc = vcTheoId.get(c.vienChucId)
+        return (
+          <div style={{ lineHeight: 1.45 }}>
+            <b>{tenNguoi(c)}</b>
+            {vc?.chucVu && <div><Text type="secondary" style={{ fontSize: 13 }}>{CHUC_VU_LABELS[vc.chucVu] ?? vc.chucVu}</Text></div>}
+          </div>
+        )
+      },
+    },
+    {
+      title: <Tooltip title="Xếp theo Điều 4: 12 → 9 → 6 tháng; cùng cấp độ: nhiều thành tích hơn, kỳ trước vượt chỉ tiêu, chưa nâng trước thời hạn, tuổi cao, thâm niên, chức vụ thấp, nữ">Ưu tiên theo Quy định (gợi ý thứ tự)</Tooltip>, key: 'qd0', width: 130, align: 'center',
+      render: (_, c) => {
+        const q = hangQd.get(c.vienChucId)
+        const khac = q?.hang !== (viTriCua.get(c.vienChucId) ?? 0) + 1
+        return <div style={{ lineHeight: 1.4 }}><Text strong type={khac ? 'warning' : undefined}>{q?.hang}</Text>{q?.lyDo && <div><Text type="secondary" style={{ fontSize: 12 }}>hơn người sau: {q.lyDo}</Text></div>}</div>
+      },
+    },
+    {
+      title: <Tooltip title="Bậc đang hưởng do nâng trước thời hạn thì không được xét (không nâng hai lần liên tiếp - TT 03/2021)">Soát các đợt gần nhất</Tooltip>, key: 'soat', width: 200,
+      render: (_, c) => { const vc = vcTheoId.get(c.vienChucId); return <SoatTruocHan vc={vc} hs={vc ? heSoDangHuong(vc, heSoLuongs) : undefined} nam={nam} coDuLieu={coDuLieu} /> },
     },
     {
       title: 'Hiện tại', key: 'cu', width: 170,
@@ -168,45 +240,46 @@ export default function HoSoTruocHanPage() {
     },
     { title: 'Đến hạn nâng bậc', key: 'dh', width: 110, align: 'center', render: (_, c) => formatDate(c.ngayDenHanCu ?? '') || <Text type="warning">Chưa có</Text> },
     {
-      title: 'Thành tích (hình thức khen, danh hiệu)', key: 'tt', width: 280,
+      title: 'Thành tích cao nhất', key: 'tt', width: 320,
       render: (_, c) => (
         <Space orientation="vertical" size={4} style={{ width: '100%' }}>
-          <AutoComplete
-            style={{ width: '100%' }}
-            value={c.thanhTich?.hinhThuc}
-            popupMatchSelectWidth={520}
-            options={mucs.filter((m) => m.active).sort((a, b) => a.thuTu - b.thuTu).map((m) => ({
-              value: m.ten,
-              // Hiện đủ nội dung (xuống dòng), số tháng đặt đầu dòng để phân biệt nhanh các mức
-              label: (
-                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', whiteSpace: 'normal', lineHeight: 1.45, padding: '2px 0' }}>
-                  <Tag color={m.soThang >= 12 ? 'red' : m.soThang >= 9 ? 'volcano' : m.soThang >= 6 ? 'orange' : 'gold'} style={{ marginInlineEnd: 0, minWidth: 64, textAlign: 'center', flexShrink: 0 }}>{m.soThang} tháng</Tag>
-                  <span>{m.ten}</span>
-                </div>
-              ),
-            }))}
-            onSelect={(v: string) => chonMuc(c.vienChucId, v)}
-            onChange={(v: string) => suaThanhTich(c.vienChucId, { hinhThuc: v, mucId: undefined })}
-          >
-            <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="Chọn từ bảng hoặc ghi theo quyết định" style={{ fontSize: 13.5 }} />
-          </AutoComplete>
-          <Input size="small" value={c.thanhTich?.noiDung} onChange={(e) => suaThanhTich(c.vienChucId, { noiDung: e.target.value })} placeholder="Nội dung (VD năm học 2025-2026, cơ quan khen)" />
+          <Select
+            className="chon-thanh-tich"
+            style={{ width: '100%' }} placeholder="Chọn một thành tích cao nhất" popupMatchSelectWidth={560} listHeight={420}
+            value={mucs.some((m) => m.id === c.thanhTich?.mucId) ? c.thanhTich?.mucId : undefined}
+            onChange={(v: string) => chonMuc(c.vienChucId, v)}
+            options={[12, 9, 6].concat([...new Set(mucs.map((m) => m.soThang))].filter((n) => ![12, 9, 6].includes(n)))
+              .map((n) => ({ label: `Nâng trước ${n} tháng`, options: mucs.filter((m) => m.soThang === n).map((m) => ({ value: m.id, label: m.ten, title: m.ten })) }))
+              .filter((g) => g.options.length)}
+            optionRender={(o) => <div style={{ whiteSpace: 'normal', lineHeight: 1.45 }}>{o.label}</div>}
+            labelRender={(o) => <span title={String(o.label ?? '')}>{o.label}</span>}
+          />
+          {c.thanhTich?.hinhThuc && !mucs.some((m) => m.id === c.thanhTich?.mucId) && <Text type="danger" style={{ fontSize: 12.5 }}>Đã ghi "{c.thanhTich.hinhThuc}" - chọn lại theo bảng cấp độ</Text>}
+          {c.thanhTich?.mucId && <Text type="secondary" style={{ fontSize: 12.5, display: 'block', lineHeight: 1.4 }}>{c.thanhTich.hinhThuc}</Text>}
+          <Input size="small" value={c.thanhTich?.noiDung} onChange={(e) => suaThanhTich(c.vienChucId, { noiDung: e.target.value })} placeholder="Năm học đạt (VD 2024-2025, 2025-2026)" />
         </Space>
       ),
     },
     {
-      title: 'Quyết định công nhận', key: 'qd', width: 170,
+      title: 'Quyết định công nhận', key: 'qd', width: 190,
       render: (_, c) => (
-        <Space orientation="vertical" size={4}>
-          <Input size="small" value={c.thanhTich?.soQd} onChange={(e) => suaThanhTich(c.vienChucId, { soQd: e.target.value })} placeholder="Số QĐ" />
-          <DatePicker size="small" format="DD/MM/YYYY" value={c.thanhTich?.ngayQd ? dayjs(c.thanhTich.ngayQd) : null} onChange={(d) => suaThanhTich(c.vienChucId, { ngayQd: d ? d.format('YYYY-MM-DD') : undefined })} placeholder="Ngày QĐ" style={{ width: '100%' }} />
+        <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+          <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 3 }} value={c.thanhTich?.soQd} onChange={(e) => suaThanhTich(c.vienChucId, { soQd: e.target.value })} placeholder="Số QĐ (nhiều QĐ ngăn bằng ;)" />
+          <DatePicker size="small" format="DD/MM/YYYY" value={c.thanhTich?.ngayQd ? dayjs(c.thanhTich.ngayQd) : null} onChange={(d) => suaThanhTich(c.vienChucId, { ngayQd: d ? d.format('YYYY-MM-DD') : undefined })} placeholder="Ngày QĐ gần nhất" style={{ width: '100%' }} />
         </Space>
       ),
     },
     {
-      title: <Tooltip title={`Theo Quy chế của đơn vị, tối đa ${SO_THANG_TOI_DA} tháng`}>Nâng trước (tháng)</Tooltip>, key: 'st', width: 95, align: 'center',
-      render: (_, c) => <InputNumber size="small" min={1} max={SO_THANG_TOI_DA} precision={0} value={c.soThangTruocHan} onChange={(v) => sua(c.vienChucId, { soThangTruocHan: v ?? undefined })} style={{ width: 70 }} />,
+      title: <Tooltip title="Thành tích ngoài thành tích cao nhất - tiêu chí ưu tiên 'nhiều thành tích hơn' khi cùng cấp độ">Thành tích khác</Tooltip>, key: 'khac', width: 190,
+      render: (_, c) => (
+        <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+          <InputNumber key={c.thanhTich?.soKhac ?? 'trong'} size="small" min={0} max={30} precision={0} controls={false} defaultValue={c.thanhTich?.soKhac} onBlur={(e) => { const n = e.target.value === '' ? undefined : Math.min(30, Math.max(0, Math.round(Number(e.target.value)))); if (n !== c.thanhTich?.soKhac && !Number.isNaN(n)) suaThanhTich(c.vienChucId, { soKhac: n }) }} onPressEnter={(e) => (e.target as HTMLInputElement).blur()} placeholder="Số lượng" style={{ width: '100%' }} />
+          <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 3 }} value={c.thanhTich?.khac} onChange={(e) => suaThanhTich(c.vienChucId, { khac: e.target.value || undefined })} placeholder="Liệt kê" />
+          <Checkbox checked={!!c.vuotChiTieuKyTruoc} onChange={(e) => sua(c.vienChucId, { vuotChiTieuKyTruoc: e.target.checked || undefined })}><span style={{ fontSize: 12.5 }}>Kỳ trước vượt chỉ tiêu</span></Checkbox>
+        </Space>
+      ),
     },
+    { title: 'Nâng trước', key: 'st', width: 85, align: 'center', render: (_, c) => (c.soThangTruocHan ? <b>{c.soThangTruocHan} tháng</b> : '-') },
     {
       title: 'Đề nghị', key: 'moi', width: 140,
       render: (_, c) => <div style={{ lineHeight: 1.45 }}><b>Bậc {c.bacMoi} - {Number(c.heSoMoi).toFixed(2)}</b><br /><Text type="secondary" style={{ fontSize: 13 }}>hưởng từ</Text> <b>{c.ngayHieuLuc ? formatDate(c.ngayHieuLuc) : '-'}</b></div>,
@@ -225,6 +298,15 @@ export default function HoSoTruocHanPage() {
         )
       },
     },
+    ...(vuot ? [{
+      title: 'Ghi chú vượt chỉ tiêu', key: 'gcv', width: 200,
+      render: (_: unknown, c: ChiTietDeXuat) => (
+        <div>
+          <Tag color="orange" style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{ghiChuVuotTyLe((viTriCua.get(c.vienChucId) ?? 0) + 1, toiDa)}</Tag>
+          <Input.TextArea size="small" style={{ marginTop: 4 }} autoSize={{ minRows: 1, maxRows: 4 }} value={c.ghiChuVuot} onChange={(e) => sua(c.vienChucId, { ghiChuVuot: e.target.value || undefined })} placeholder="VD: đề nghị xét từ chỉ tiêu giao thêm" />
+        </div>
+      ),
+    }] : []),
     { title: 'Ghi chú (in trong danh sách)', key: 'gc', width: 180, render: (_, c) => <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 3 }} value={c.ghiChu} onChange={(e) => sua(c.vienChucId, { ghiChu: e.target.value || undefined })} placeholder="VD: GV giỏi cấp trường 2 năm" /> },
     { title: '', key: 'xoa', width: 50, align: 'center', render: (_, c) => <Button type="text" danger icon={<DeleteOutlined />} onClick={() => setChiTiet((ds) => ds.filter((x) => x.vienChucId !== c.vienChucId))} /> },
   ]
@@ -241,6 +323,7 @@ export default function HoSoTruocHanPage() {
       if (!hoSo.toTrinh?.length) loi.push('Chưa đính kèm Tờ trình của đơn vị')
       if (!hoSo.bienBan?.length) loi.push('Chưa đính kèm Biên bản họp Hội đồng xét nâng lương trước thời hạn')
       for (const c of chiTiet) for (const l of kiemTra(c).loi) loi.push(`${tenNguoi(c)}: ${l}`)
+      if (khacThuTu && !hoSo.lyDoThuTu?.trim()) loi.push('Thứ tự đề xuất khác thứ tự ưu tiên theo Quy định - ghi lý do, hoặc bấm "Xếp lại theo thứ tự ưu tiên"')
     }
     if (loi.length) {
       modal.warning({ title: trinh ? 'Chưa trình được hồ sơ' : 'Chưa lưu được hồ sơ', content: <ul style={{ paddingLeft: 18, margin: 0 }}>{loi.slice(0, 12).map((l) => <li key={l}>{l}</li>)}{loi.length > 12 && <li>và {loi.length - 12} lỗi khác</li>}</ul> })
@@ -251,8 +334,8 @@ export default function HoSoTruocHanPage() {
       try {
         const noiDung = {
           tieuDe: `Nâng bậc lương trước thời hạn năm ${nam} - ${donVi?.ten ?? ''}`,
-          donViId, loai: 'NANG_TRUOC_HAN' as const, chiTiet, minhChung: khac, namXet: nam,
-          hoSoTruocHan: { ...hoSo, soNguoiTraLuong: dsTraLuong.length }, ghiChuDeXuat: ghiChu || undefined,
+          donViId, loai: 'NANG_TRUOC_HAN' as const, chiTiet: chiTiet.map((c) => ({ ...c, boSungChiTieu: undefined, thuTuQuyChe: hangQd.get(c.vienChucId)?.hang })), minhChung: khac, namXet: nam,
+          hoSoTruocHan: { ...hoSo, lyDoThuTu: khacThuTu ? hoSo.lyDoThuTu : undefined, soNguoiTraLuong: dsTraLuong.length }, ghiChuDeXuat: ghiChu || undefined,
         }
         let id = editId
         if (editId && dxSua) updateDeXuat(editId, noiDung)
@@ -267,7 +350,7 @@ export default function HoSoTruocHanPage() {
     // Vượt tỷ lệ: chỉ cảnh báo, vẫn cho trình (Phòng VHXH xem xét)
     if (trinh && chiTiet.length > toiDa) {
       modal.confirm({
-        title: `Số người đề nghị (${chiTiet.length}) vượt tỷ lệ tối đa ${toiDa} suất`,
+        title: `Số người đề nghị (${chiTiet.length}) vượt chỉ tiêu ${toiDa} suất`,
         content: `Danh sách trả lương ${dsTraLuong.length} người - cứ 10 người 1 suất (TT 08/2013). Vẫn trình để Phòng VHXH xem xét?`,
         okText: 'Vẫn trình', cancelText: 'Xem lại', onOk: thucHien,
       })
@@ -285,7 +368,7 @@ export default function HoSoTruocHanPage() {
       </Space>
       <Title level={4} style={{ marginBottom: 0 }}>{editId ? 'Sửa hồ sơ' : 'Lập hồ sơ'} nâng bậc lương trước thời hạn</Title>
       <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-        Do lập thành tích xuất sắc trong thực hiện nhiệm vụ - khoản 1 Điều 3 Thông tư 08/2013/TT-BNV (sửa đổi bởi Thông tư 03/2021/TT-BNV).
+        Do lập thành tích xuất sắc trong thực hiện nhiệm vụ - Thông tư 08/2013/TT-BNV, Thông tư 03/2021/TT-BNV; Quy định kèm Quyết định 1720/QĐ-UBND ngày 25/11/2025 của UBND phường.
       </Text>
 
       <Row gutter={16}>
@@ -324,6 +407,19 @@ export default function HoSoTruocHanPage() {
       </Row>
 
       {donViId && (
+        <Card size="small" title="Kết quả nâng lương trước thời hạn các năm gần nhất của đơn vị (tóm tắt đưa vào biên bản họp xét)" style={{ marginBottom: 16 }}>
+          {tomTat.map(({ nam: n, ds }) => (
+            <div key={n} style={{ marginBottom: 4 }}>
+              <Text strong>Năm {n}: </Text>
+              {ds.length
+                ? <>{ds.length} người - <Text type="secondary">{ds.map(({ vc, lan }) => `${vc.ho} ${vc.ten} (${lan.soThang ?? '?'} tháng)`).join(', ')}</Text></>
+                : coDuLieu.has(n) ? <Text type="secondary">không có người đang công tác được nâng</Text> : <Text type="warning">chưa có danh sách trên phần mềm</Text>}
+            </div>
+          ))}
+        </Card>
+      )}
+
+      {donViId && (
         <Card size="small" title={`Gợi ý người đủ điều kiện (${goiY.length})`} style={{ marginBottom: 16 }}
           extra={(
             <Select
@@ -345,22 +441,83 @@ export default function HoSoTruocHanPage() {
               ))}
             </Space>
           ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có người trong diện xét" />}
+          {khongXet.length > 0 && (
+            <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
+              Không xét do bậc đang hưởng là nâng trước thời hạn (không nâng hai lần liên tiếp): {khongXet.map(({ vc, hs }) => { const l = lanLienTiep(vc, hs); return `${vc.ho} ${vc.ten}${l && l !== 'BAN_LUONG' ? ` (${l.nam})` : ''}` }).join(', ')}.
+            </Text>
+          )}
         </Card>
       )}
 
+      {chiTiet.length > 1 && (
+        <Alert style={{ marginBottom: 12 }} type={khacThuTu ? 'warning' : chuaChon ? 'info' : 'success'} showIcon
+          title={chuaChon
+            ? `Bước 1. Chọn thành tích (còn ${chuaChon} người) - phần mềm tự xếp theo thứ tự ưu tiên của Quy định`
+            : khacThuTu ? 'Bước 2. Trường đã chỉnh, thứ tự đang khác thứ tự ưu tiên theo Quy định (Điều 4)'
+              : 'Bước 2. Đã xếp đúng thứ tự ưu tiên theo Quy định (Điều 4); trường chỉnh lại ở cột đầu nếu cần'}
+          description={khacThuTu && hoSo.thuTuTay ? <Input.TextArea style={{ marginTop: 6 }} autoSize={{ minRows: 1, maxRows: 4 }} value={hoSo.lyDoThuTu} onChange={(e) => setHoSo({ ...hoSo, lyDoThuTu: e.target.value || undefined })} placeholder="Lý do trường xếp khác thứ tự ưu tiên (bắt buộc khi trình)" /> : undefined}
+          action={hoSo.thuTuTay ? <Button size="small" icon={<OrderedListOutlined />} onClick={() => setHoSo({ ...hoSo, thuTuTay: undefined, lyDoThuTu: undefined })}>Xếp lại theo thứ tự ưu tiên</Button> : undefined}
+        />
+      )}
+
+      <Title level={5} style={{ marginTop: 0 }}>A. Danh sách đề nghị trong chỉ tiêu ({Math.min(chiTiet.length, toiDa)}/{toiDa})</Title>
       <Table<ChiTietDeXuat>
         {...BANG_CHUAN}
         rowKey="vienChucId"
-        dataSource={chiTiet}
-        columns={columns}
+        dataSource={chiTiet.slice(0, toiDa)}
+        columns={taoCot(false)}
         pagination={false}
-        locale={{ emptyText: 'Chọn người từ danh sách gợi ý phía trên' }}
+        locale={{ emptyText: toiDa ? 'Chọn người từ danh sách gợi ý phía trên' : 'Đơn vị dưới 10 người trả lương: chưa có suất, đề nghị xét từ chỉ tiêu giao thêm' }}
       />
 
       {chiTiet.length > toiDa && (
-        <Alert style={{ marginTop: 12 }} type="warning" showIcon
-          title={`${chiTiet.length - toiDa} người vượt tỷ lệ (tối đa ${toiDa} suất)`}
-          description={<>Dùng nút mũi tên cột <b>Thứ tự</b> xếp người ưu tiên lên trước: <b>{toiDa}</b> người đầu nằm trong tỷ lệ, những người sau được ghi "Vượt tỷ lệ - dự phòng 1, 2…" trên danh sách xuất Excel (dự phòng khi có người rút hoặc Phòng VHXH không đồng ý).</>} />
+        <>
+          <Title level={5} style={{ marginTop: 16 }}>B. Đủ điều kiện nhưng vượt chỉ tiêu, xếp theo thứ tự trường đề xuất ({chiTiet.length - toiDa} người)</Title>
+          <Table<ChiTietDeXuat>
+            {...BANG_CHUAN}
+            rowKey="vienChucId"
+            dataSource={chiTiet.slice(toiDa)}
+            columns={taoCot(true)}
+            pagination={false}
+          />
+        </>
+      )}
+
+      {canBoQl.length > 0 && (
+        <Card size="small" title="Thành tích tập thể (cán bộ quản lý)" style={{ marginTop: 16 }}>
+          <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>
+            Trong 02 năm giữ bậc lương hiện hưởng: ít nhất 01 năm Tập thể lao động xuất sắc trở lên, năm còn lại Tập thể lao động tiên tiến trở lên; không để xảy ra vi phạm trong lĩnh vực quản lý; tổ chức đảng hoàn thành tốt nhiệm vụ trở lên.
+          </Text>
+          {canBoQl.map((c, k) => {
+            const t = c.tapThe ?? {}
+            const dat = (patch: Partial<ThanhTichTapThe>) => suaTapThe(c.vienChucId, patch)
+            const loi = loiTapThe(c.tapThe)
+            const dhOpt = (Object.keys(TEN_DANH_HIEU_TAP_THE) as DanhHieuTapThe[]).map((v) => ({ value: v, label: TEN_DANH_HIEU_TAP_THE[v] }))
+            return (
+              <div key={c.vienChucId} style={{ borderTop: k ? '1px solid #e2e8f0' : undefined, padding: '10px 0' }}>
+                <Space wrap style={{ marginBottom: 8 }}>
+                  <Text strong>{tenNguoi(c)}</Text>
+                  {loi.length ? <Text type="danger" style={{ fontSize: 12.5 }}>{loi.join('; ')}</Text> : <Tag color="success">Đủ điều kiện tập thể</Tag>}
+                  {k > 0 && canBoQl[0].tapThe && <Button size="small" onClick={() => dat({ ...canBoQl[0].tapThe })}>Lấy như {tenNguoi(canBoQl[0])}</Button>}
+                </Space>
+                <Row gutter={[12, 8]}>
+                  {([1, 2] as const).map((n) => (
+                    <Col xs={24} lg={12} key={n}>
+                      <Space.Compact style={{ width: '100%' }}>
+                        <Input style={{ width: 150 }} value={n === 1 ? t.namHoc1 : t.namHoc2} onChange={(e) => dat(n === 1 ? { namHoc1: e.target.value } : { namHoc2: e.target.value })} placeholder={`Năm học ${n} (VD ${nam - 3 + n}-${nam - 2 + n})`} />
+                        <Select style={{ flex: 1 }} value={n === 1 ? t.danhHieu1 : t.danhHieu2} onChange={(v: DanhHieuTapThe) => dat(n === 1 ? { danhHieu1: v } : { danhHieu2: v })} placeholder="Danh hiệu tập thể" options={dhOpt} />
+                      </Space.Compact>
+                    </Col>
+                  ))}
+                  <Col xs={24} lg={12}><Select style={{ width: '100%' }} value={t.toChucDang} onChange={(v: XepLoaiToChucDang) => dat({ toChucDang: v })} placeholder="Xếp loại tổ chức đảng" options={(Object.keys(TEN_XEP_LOAI_DANG) as XepLoaiToChucDang[]).map((v) => ({ value: v, label: TEN_XEP_LOAI_DANG[v] }))} /></Col>
+                  <Col xs={24} lg={12}><Checkbox checked={!!t.khongViPham} onChange={(e) => dat({ khongViPham: e.target.checked })}>Không để xảy ra vi phạm trong lĩnh vực quản lý</Checkbox></Col>
+                  <Col xs={24} lg={12}><Input value={t.soQd} onChange={(e) => dat({ soQd: e.target.value })} placeholder="Số, ngày các quyết định công nhận tập thể" /></Col>
+                  <Col xs={24} lg={12}><MinhChungField compact taiLenBoi={nguoiTaiLen} value={t.minhChung} onChange={(v) => dat({ minhChung: v })} /></Col>
+                </Row>
+              </div>
+            )
+          })}
+        </Card>
       )}
 
       <Space style={{ marginTop: 16 }} wrap>

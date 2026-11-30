@@ -1,9 +1,11 @@
+import { moTaThanhTich } from '@/utils/nangTruocHan'
 import { nghiHuuSauMoc, ghiChuNghiHuu } from '@/utils/nghiHuuTrongKy'
 import type * as XLSX from 'xlsx'
 import { xuatExcelA4, ganCotTinh, lamTronExcel } from './excelA4'
 import type { TrangA4, O } from './excelA4'
 import dayjs from 'dayjs'
 import type { DeXuatLuong } from '@/types/deXuat'
+import { TEN_BO_SUNG } from '@/types/deXuat'
 import type { VienChuc } from '@/types/vienChuc'
 import { CHUC_VU_LABELS } from '@/types/vienChuc'
 import type { DonVi } from '@/types/donVi'
@@ -98,11 +100,11 @@ export function tongHopDanhSach(loai: LoaiThongBaoKQ, nam: number, ky: KyXet, ng
         ghiChu: laCBQL || laGvHangI(cd) ? 'UBND phường ra QĐ' : undefined,
       }
       if (laTruocHan) {
-        const tt = ct.thanhTich
         Object.assign(dong, {
           bacCu: ct.bacCu, heSoCu: ct.heSoCu, mocCu: ct.ngayHieuLucCu, ngayDenHan: ct.ngayDenHanCu,
           bacMoi: ct.bacMoi, heSoMoi: ct.heSoMoi, mocMoi: ct.ngayHieuLuc, soThangTruocHan: ct.soThangTruocHan,
-          thanhTich: [tt?.hinhThuc, tt?.soQd || tt?.ngayQd ? `(QĐ số ${tt?.soQd ?? '...'} ngày ${tt?.ngayQd ? formatDate(tt.ngayQd) : '...'})` : '', tt?.noiDung].filter(Boolean).join(' '),
+          thanhTich: moTaThanhTich(ct, formatDate, '; '),
+          ...(ct.boSungChiTieu ? { ghiChu: [dong.ghiChu, TEN_BO_SUNG[ct.boSungChiTieu]].filter(Boolean).join('; ') } : {}),
         })
       } else if (loai === 'NANG_LUONG_TX') {
         const vuotKhung = ct.tnvkMoi != null

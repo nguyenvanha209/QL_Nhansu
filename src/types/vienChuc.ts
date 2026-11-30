@@ -65,6 +65,26 @@ export type CongViecNhanVien =
   | 'NAU_AN'
   | 'KHAC'
 
+/** Một lần đã được nâng bậc lương trước thời hạn do lập thành tích xuất sắc */
+export interface LanNangTruocHan {
+  /** Năm xét */
+  nam: number
+  /** Thời gian hưởng bậc mới */
+  ngayHuong?: string
+  soThang?: number
+  bacMoi?: number
+  heSoMoi?: number
+  maNgach?: string
+  thanhTich?: string
+  /** Đơn vị ghi trong danh sách lúc được nâng (trước sắp xếp) */
+  donVi?: string
+  /** Quyết định nâng bậc lương trước thời hạn */
+  soQd?: string
+  ngayQd?: string
+  /** Nguồn: tên file nhập, phiếu được duyệt, nhập tay */
+  nguon?: string
+}
+
 export interface VienChuc {
   id: string
   ma: string
@@ -133,6 +153,8 @@ export interface VienChuc {
   hinhThucLuong?: HinhThucLuong
   /** Mức lương theo tiền (VNĐ/tháng) - khi hinhThucLuong = 'TIEN' */
   mucLuongTien?: number
+  /** Các lần đã được nâng bậc lương trước thời hạn - căn cứ không nâng hai lần liên tiếp và thứ tự ưu tiên */
+  nangTruocHans?: LanNangTruocHan[]
   heSoLuongHienTaiId: string
   active: boolean
   ghiChu?: string
@@ -181,6 +203,10 @@ export const CHUC_VU_LABELS: Record<string, string> = {
   GD: 'Giám đốc',
   'P.GD': 'Phó Giám đốc',
 }
+
+const CHUC_VU_QL = new Set(['HT', 'P.HT', 'TRP', 'P.TRP', 'CVP', 'P.CVP', 'GD', 'P.GD'])
+/** Viên chức giữ chức vụ lãnh đạo, quản lý (không gồm tổ trưởng, tổ phó) */
+export const laLanhDaoQuanLy = (vc?: Pick<VienChuc, 'chucVu'>) => !!vc?.chucVu && CHUC_VU_QL.has(vc.chucVu)
 
 export const IS_BIEN_CHE: Record<LoaiLaoDong, boolean> = {
   CONG_CHUC: true,

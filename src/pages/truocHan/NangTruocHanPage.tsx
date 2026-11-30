@@ -11,12 +11,14 @@ import { useDeXuatStore } from '@/store/deXuatStore'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
 import { useLuongStore } from '@/store/luongStore'
-import { TRANG_THAI_COLORS, TRANG_THAI_LABELS } from '@/types/deXuat'
+import { TRANG_THAI_COLORS, TRANG_THAI_LABELS, mucTheoQuyDinh } from '@/types/deXuat'
 import type { DeXuatLuong, LoaiDeXuat, MucNangTruocHan } from '@/types/deXuat'
 import { formatDate } from '@/utils/helpers'
 import { BANG_CHUAN, cotSTT, cotChu, cotGiua } from '@/utils/cotBang'
 import { danhSachTraLuong, soSuatToiDa } from '@/utils/nangTruocHan'
 import { logAction } from '@/utils/auditLogger'
+import ChiTieuBoSungTab from '@/components/ChiTieuBoSungTab'
+import DaNangTruocHanTab from '@/components/DaNangTruocHanTab'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
 import TongHopHoSoNangLuong from '@/components/TongHopHoSoNangLuong'
 import { soSanhTruong } from '@/utils/dinhMuc'
@@ -37,7 +39,7 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
   const vienChucs = useVienChucStore((s) => s.vienChucs)
   const heSoLuongs = useLuongStore((s) => s.heSoLuongs)
   const [nam, setNam] = useState(dayjs().year())
-  const [the, setThe] = useState(params.get('tab') === 'muc' ? 'muc' : 'ho-so')
+  const [the, setThe] = useState(['muc', 'da-nang', 'bo-sung'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'ho-so')
 
   const truongs = useMemo(() => donVis.filter((d) => d.active && d.loai !== 'OTHER' && (!scopeDonViId || d.id === scopeDonViId)).sort(soSanhTruong), [donVis, scopeDonViId])
   const hoSoNam = useMemo(() => deXuats.filter((d) => d.loai === 'NANG_TRUOC_HAN' && (d.namXet ?? Number(d.ngayDeXuat?.slice(0, 4))) === nam && (!scopeDonViId || d.donViId === scopeDonViId)), [deXuats, nam, scopeDonViId])
@@ -89,7 +91,7 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
     <>
       {!nhung && <Title level={4} style={{ marginBottom: 0 }}>{TEN_CHUC_NANG_TRUOC_HAN}</Title>}
       <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-        Nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ - Thông tư 08/2013/TT-BNV, sửa đổi bởi Thông tư 03/2021/TT-BNV.
+        Nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ - Thông tư 08/2013/TT-BNV, Thông tư 03/2021/TT-BNV; Quy định kèm Quyết định 1720/QĐ-UBND ngày 25/11/2025 của UBND phường.
       </Text>
       <Tabs
         activeKey={the}
@@ -97,6 +99,8 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
         size={nhung ? 'small' : undefined}
         items={[
           { key: 'ho-so', label: 'Hồ sơ các đơn vị', children: hoSo },
+          ...(!scopeDonViId ? [{ key: 'bo-sung', label: 'Chỉ tiêu bổ sung', children: <ChiTieuBoSungTab nam={nam} datNam={setNam} /> }] : []),
+          { key: 'da-nang', label: 'Đã nâng trước thời hạn', children: <DaNangTruocHanTab /> },
           { key: 'muc', label: 'Mức nâng theo thành tích', children: <BangMuc suaDuoc={hasPermission('quyDinh', 'write')} /> },
         ]}
       />
@@ -105,14 +109,14 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
   return nhung ? noiDung : <Card>{noiDung}</Card>
 }
 
-/** Bảng gợi ý hình thức khen → số tháng nâng trước (Phòng VHXH khai; trường sửa theo Quy chế khi lập hồ sơ) */
+/** Bảng cấp độ thành tích → số tháng nâng trước theo Quy định của phường (Phòng VHXH sửa khi Quy định thay đổi) */
 function BangMuc({ suaDuoc }: { suaDuoc: boolean }) {
   const { message } = App.useApp()
   const { currentUser } = useAuth()
   const mucs = useDanhMucStore((s) => s.mucNangTruocHans)
   const setMucs = useDanhMucStore((s) => s.setMucNangTruocHans)
   const [nhap, setNhap] = useState<MucNangTruocHan[] | null>(null)
-  const ds = (nhap ?? mucs).slice().sort((a, b) => a.thuTu - b.thuTu)
+  const ds = (nhap ?? mucTheoQuyDinh(mucs)).slice().sort((a, b) => a.thuTu - b.thuTu)
   const doi = (id: string, patch: Partial<MucNangTruocHan>) => setNhap(ds.map((m) => (m.id === id ? { ...m, ...patch } : m)))
   const luu = () => {
     if (!nhap || !currentUser) return
@@ -126,7 +130,7 @@ function BangMuc({ suaDuoc }: { suaDuoc: boolean }) {
     <>
       <Alert
         type="info" showIcon style={{ marginBottom: 12 }}
-        title="Mức gợi ý; số tháng nâng trước thực hiện theo Quy chế của đơn vị (điểm e khoản 1 Điều 3 TT 08/2013/TT-BNV, tối đa 12 tháng)"
+        title="Cấp độ thành tích theo Điều 3 Quy định nâng bậc lương trước thời hạn kèm Quyết định 1720/QĐ-UBND ngày 25/11/2025 của UBND phường. Mỗi người xét theo một thành tích cao nhất."
       />
       <Table<MucNangTruocHan>
         {...BANG_CHUAN}

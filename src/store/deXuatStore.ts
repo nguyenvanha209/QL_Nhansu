@@ -61,6 +61,9 @@ interface DeXuatState {
   /** Phòng VHXH thẩm định từng người (nâng lương trước thời hạn) */
   thamDinhNguoi: (id: string, vienChucId: string, ketQua: 'DONG_Y' | 'KHONG_DONG_Y' | undefined, yKien?: string) => void
 
+  /** Quản trị duyệt (hoặc bỏ) bổ sung chỉ tiêu dư cho người vượt chỉ tiêu của trường */
+  duyetBoSungChiTieu: (ds: { id: string; vienChucId: string; loai?: 'CAP_HOC' | 'PHUONG' }[], actorId: string, actorName: string) => void
+
   submitDeXuat: (id: string, actorId: string, actorName: string) => void
   /** Xoá phiếu Bản nháp (chưa trình Hiệu trưởng); phiếu đã trình không xoá được. Trả về false nếu không xoá */
   xoaDeXuatNhap: (id: string, actorId: string, actorName: string) => boolean
@@ -170,6 +173,18 @@ export const useDeXuatStore = create<DeXuatState>()(
         get().updateDeXuat(id, {
           chiTiet: dx.chiTiet.map((ct) => (ct.vienChucId === vienChucId ? { ...ct, thamDinh: ketQua, yKienThamDinh: yKien } : ct)),
         })
+      },
+
+      duyetBoSungChiTieu: (ds, actorId, actorName) => {
+        const { addNhatKy } = useLuongStore.getState()
+        for (const id of new Set(ds.map((d) => d.id))) {
+          const dx = get().getById(id)
+          if (!dx || dx.loai !== 'NANG_TRUOC_HAN') continue
+          const cua = new Map(ds.filter((d) => d.id === id).map((d) => [d.vienChucId, d.loai]))
+          get().updateDeXuat(id, { chiTiet: dx.chiTiet.map((ct) => (cua.has(ct.vienChucId) ? { ...ct, boSungChiTieu: cua.get(ct.vienChucId) } : ct)) })
+          const duyet = [...cua.values()].filter(Boolean).length
+          addNhatKy({ userId: actorId, userFullName: actorName, action: 'APPROVE', entity: 'DeXuatLuong', entityId: id, moTa: `Chỉ tiêu bổ sung nâng lương trước thời hạn - ${dx.ma}: duyệt ${duyet} người${cua.size - duyet ? `, bỏ ${cua.size - duyet} người` : ''}`, thoiGian: now() })
+        }
       },
 
       submitDeXuat: (id, actorId, actorName) => {
@@ -433,6 +448,16 @@ export const useDeXuatStore = create<DeXuatState>()(
             updateVienChuc(ct.vienChucId, {
               heSoLuongHienTaiId: newHeSo.id,
               chucDanhId: ct.chucDanhMoiId,
+              // Nâng trước thời hạn: ghi vào lịch sử để kỳ sau nhận ra (không nâng hai lần liên tiếp)
+              ...(dx.loai === 'NANG_TRUOC_HAN' ? {
+                nangTruocHans: [
+                  ...(useVienChucStore.getState().getById(ct.vienChucId)?.nangTruocHans ?? []).filter((l) => l.nam !== (dx.namXet ?? Number(dx.ngayDeXuat.slice(0, 4)))),
+                  {
+                    nam: dx.namXet ?? Number(dx.ngayDeXuat.slice(0, 4)), ngayHuong: ct.ngayHieuLuc, soThang: ct.soThangTruocHan,
+                    bacMoi: ct.bacMoi, heSoMoi: ct.heSoMoi, thanhTich: ct.thanhTich?.hinhThuc, nguon: `Phiếu ${dx.ma}`,
+                  },
+                ],
+              } : {}),
             })
 
             addLichSuBienDong({

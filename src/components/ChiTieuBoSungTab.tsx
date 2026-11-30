@@ -1,0 +1,176 @@
+import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Alert, App, Button, Select, Space, Table, Tag, Typography } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import dayjs from 'dayjs'
+import { useAuth } from '@/hooks/useAuth'
+import { usePhamVi } from '@/hooks/usePhamVi'
+import { useDeXuatStore } from '@/store/deXuatStore'
+import { useDanhMucStore } from '@/store/danhMucStore'
+import { useVienChucStore } from '@/store/vienChucStore'
+import { useLuongStore } from '@/store/luongStore'
+import { lamMoiNgay } from '@/lib/supabase'
+import type { BoSungChiTieu, ChiTietDeXuat, DeXuatLuong } from '@/types/deXuat'
+import { TRANG_THAI_LABELS } from '@/types/deXuat'
+import { laTruongHoc } from '@/types/donVi'
+import { BANG_CHUAN, cotChu, cotGiua } from '@/utils/cotBang'
+import { soSanhTruong } from '@/utils/dinhMuc'
+import { danhSachTraLuong, heSoDangHuong, kiemTraDong, soSuatToiDa, viTriChiTieu, xepTheoQuyDinh } from '@/utils/nangTruocHan'
+
+const { Text, Title } = Typography
+const CAP: { key: string; ten: string }[] = [
+  { key: 'MAM_NON', ten: 'Mầm non' }, { key: 'TIEU_HOC', ten: 'Tiểu học' }, { key: 'THCS', ten: 'THCS' },
+]
+interface DongTruong { key: string; ten: string; cap: string; dx?: DeXuatLuong; n: number; toiDa: number; trong: number; vuot: number; boSung: number; daTrinh: boolean }
+interface DongNguoi { key: string; dx: DeXuatLuong; ct: ChiTietDeXuat; ten: string; truong: string; cap: string; thuTuTruong: number; hang: number; lyDo?: string; loi: string[] }
+
+/**
+ * Duyệt bổ sung người vượt chỉ tiêu từ chỉ tiêu dư của cấp học và của toàn phường (Điều 5 Quy định kèm QĐ 1720/QĐ-UBND):
+ * tổng số được nâng không quá 10% danh sách trả lương. Chỉ Quản trị quyết; tài khoản khác của Phòng chỉ xem.
+ */
+export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam: (n: number) => void }) {
+  const { message, modal } = App.useApp()
+  const navigate = useNavigate()
+  const { currentUser, laQuanTri } = useAuth()
+  const { trongPhamVi } = usePhamVi()
+  const deXuats = useDeXuatStore((s) => s.deXuats)
+  const donVis = useDanhMucStore((s) => s.donVis)
+  const chucDanhs = useDanhMucStore((s) => s.chucDanhs)
+  const bacLuongs = useDanhMucStore((s) => s.bacLuongs)
+  const mucs = useDanhMucStore((s) => s.mucNangTruocHans)
+  const vienChucs = useVienChucStore((s) => s.vienChucs)
+  const heSoLuongs = useLuongStore((s) => s.heSoLuongs)
+
+  const truongs = useMemo<DongTruong[]>(() => donVis.filter((d) => d.active && laTruongHoc(d.loai) && CAP.some((c) => c.key === d.loai) && trongPhamVi(d.id)).sort(soSanhTruong).map((d) => {
+    const n = danhSachTraLuong(vienChucs, heSoLuongs, d.id).length
+    const toiDa = soSuatToiDa(n)
+    const dx = deXuats.filter((x) => x.loai === 'NANG_TRUOC_HAN' && x.donViId === d.id && (x.namXet ?? Number(x.ngayDeXuat?.slice(0, 4))) === nam && x.trangThai !== 'TU_CHOI').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+    const daTrinh = !!dx && !['NHAP', 'YEU_CAU_BO_SUNG'].includes(dx.trangThai)
+    const vt = [...(daTrinh ? viTriChiTieu(dx!.chiTiet, soSuatToiDa(dx!.hoSoTruocHan?.soNguoiTraLuong ?? n)) : new Map<string, string>()).values()]
+    const dem = (k: string) => vt.filter((x) => x === k).length
+    return { key: d.id, ten: d.ten, cap: d.loai as string, dx, n, toiDa, trong: dem('TRONG'), vuot: dem('VUOT'), boSung: dem('BO_SUNG'), daTrinh }
+  }), [donVis, trongPhamVi, vienChucs, heSoLuongs, deXuats, nam])
+
+  // Trường chưa trình: giữ nguyên suất của trường, chưa tính là dư
+  const tong = (ds: DongTruong[]) => {
+    const n = ds.reduce((s, t) => s + t.n, 0)
+    const chiTieu = soSuatToiDa(n)
+    const trong = ds.reduce((s, t) => s + t.trong, 0)
+    const giu = ds.filter((t) => !t.daTrinh).reduce((s, t) => s + t.toiDa, 0)
+    const boSung = ds.reduce((s, t) => s + t.boSung, 0)
+    return { n, chiTieu, trong, giu, boSung, vuot: ds.reduce((s, t) => s + t.vuot, 0), con: chiTieu - trong - giu - boSung }
+  }
+  const theoCap = CAP.map((c) => ({ ...c, ...tong(truongs.filter((t) => t.cap === c.key)), truong: truongs.filter((t) => t.cap === c.key) }))
+  const phuong = tong(truongs)
+  const conCap = new Map(theoCap.map((c) => [c.key, c.con]))
+  const chuaTrinh = truongs.filter((t) => !t.daTrinh)
+
+  // Người vượt chỉ tiêu (và người đã duyệt bổ sung) xếp chung toàn phường theo thứ tự ưu tiên Điều 4
+  const nguoi = useMemo<DongNguoi[]>(() => {
+    const vcTheoId = new Map(vienChucs.map((v) => [v.id, v]))
+    const goc: Omit<DongNguoi, 'hang' | 'lyDo'>[] = []
+    for (const t of truongs) {
+      if (!t.daTrinh || !t.dx) continue
+      const vt = viTriChiTieu(t.dx.chiTiet, soSuatToiDa(t.dx.hoSoTruocHan?.soNguoiTraLuong ?? t.n))
+      t.dx.chiTiet.forEach((ct, i) => {
+        const k = vt.get(ct.vienChucId)
+        if (k !== 'VUOT' && k !== 'BO_SUNG') return
+        const vc = vcTheoId.get(ct.vienChucId)
+        const bang = bacLuongs.filter((b) => b.chucDanhId === ct.chucDanhCuId).sort((a, b) => a.bac - b.bac)
+        const loi = t.dx!.trangThai === 'DA_PHE_DUYET' ? [] : kiemTraDong(ct, nam, { vc, hs: vc ? heSoDangHuong(vc, heSoLuongs) : undefined, cd: chucDanhs.find((c) => c.id === ct.chucDanhCuId), bacCuoi: bang[bang.length - 1]?.bac, tenNguoi: '', mucs }).loi
+        goc.push({ key: `${t.dx!.id}|${ct.vienChucId}`, dx: t.dx!, ct, ten: vc ? `${vc.ho} ${vc.ten}` : ct.vienChucId, truong: t.ten, cap: t.cap, thuTuTruong: i + 1, loi })
+      })
+    }
+    const xep = xepTheoQuyDinh(goc.map((g) => g.ct), vcTheoId, heSoLuongs)
+    return xep.map((x, i) => ({ ...goc.find((g) => g.ct === x.ct)!, hang: i + 1, lyDo: x.lyDo }))
+  }, [truongs, vienChucs, heSoLuongs, bacLuongs, chucDanhs, mucs, nam])
+
+  const doiDuoc = (r: DongNguoi) => laQuanTri && ['CHO_HIEU_TRUONG_DUYET', 'CHO_XET_DUYET', 'CHO_PHE_DUYET'].includes(r.dx.trangThai)
+  const duyet = async (r: DongNguoi, loai?: BoSungChiTieu) => {
+    if (!currentUser || !doiDuoc(r)) return
+    await lamMoiNgay()
+    const dangCo = r.ct.boSungChiTieu
+    const traLai = dangCo ? 1 : 0
+    if (loai) {
+      if (phuong.con + traLai < 1) { message.error(`Toàn phường đã hết chỉ tiêu (${phuong.chiTieu} suất, 10% của ${phuong.n} người)`); return }
+      if (loai === 'CAP_HOC' && (conCap.get(r.cap) ?? 0) + traLai < 1) { message.error('Cấp học này đã hết chỉ tiêu dư - dùng chỉ tiêu dư của phường'); return }
+    }
+    useDeXuatStore.getState().duyetBoSungChiTieu([{ id: r.dx.id, vienChucId: r.ct.vienChucId, loai }], currentUser.id, currentUser.fullName)
+    message.success(loai ? `Đã duyệt bổ sung: ${r.ten}` : `Đã bỏ duyệt bổ sung: ${r.ten}`)
+  }
+  // Gợi ý: hết chỉ tiêu dư cấp học trước, còn lại dùng chỉ tiêu dư phường; bỏ qua người chưa đủ điều kiện
+  const goiY = useMemo(() => {
+    const ra = new Map<string, BoSungChiTieu>()
+    const cap = new Map(conCap)
+    let con = phuong.con
+    const ds = nguoi.filter((r) => !r.ct.boSungChiTieu && !r.loi.length && doiDuoc(r))
+    for (const r of ds) if (con > 0 && (cap.get(r.cap) ?? 0) > 0) { ra.set(r.key, 'CAP_HOC'); cap.set(r.cap, cap.get(r.cap)! - 1); con-- }
+    for (const r of ds) if (con > 0 && !ra.has(r.key)) { ra.set(r.key, 'PHUONG'); con-- }
+    return ra
+  }, [nguoi, phuong.con, theoCap, laQuanTri])
+  const duyetGoiY = () => modal.confirm({
+    title: `Duyệt bổ sung ${goiY.size} người theo gợi ý?`,
+    content: `Từ chỉ tiêu dư cấp học ${[...goiY.values()].filter((x) => x === 'CAP_HOC').length} người, chỉ tiêu dư phường ${[...goiY.values()].filter((x) => x === 'PHUONG').length} người.${chuaTrinh.length ? ` Còn ${chuaTrinh.length} trường chưa trình hồ sơ.` : ''}`,
+    okText: 'Duyệt', cancelText: 'Hủy',
+    onOk: async () => {
+      if (!currentUser) return
+      await lamMoiNgay()
+      useDeXuatStore.getState().duyetBoSungChiTieu(nguoi.filter((r) => goiY.has(r.key)).map((r) => ({ id: r.dx.id, vienChucId: r.ct.vienChucId, loai: goiY.get(r.key) })), currentUser.id, currentUser.fullName)
+      message.success('Đã duyệt theo gợi ý')
+    },
+  })
+
+  type DongTong = DongTruong | { key: string; ten: string; laTong: true; n: number; chiTieu: number; trong: number; giu: number; boSung: number; vuot: number; con: number; toanPhuong?: boolean }
+  const dongTong: DongTong[] = [
+    ...theoCap.flatMap((c): DongTong[] => [...c.truong, { key: `cap_${c.key}`, ten: `Cộng ${c.ten}`, laTong: true, n: c.n, chiTieu: c.chiTieu, trong: c.trong, giu: c.giu, boSung: c.boSung, vuot: c.vuot, con: c.con }]),
+    { key: 'phuong', ten: 'TOÀN PHƯỜNG', laTong: true, toanPhuong: true, ...phuong },
+  ]
+  const la = (r: DongTong): r is Extract<DongTong, { laTong: true }> => 'laTong' in r
+  const so = (r: DongTong, v: number | string) => (la(r) ? <b>{v}</b> : v)
+  const cotTong: ColumnsType<DongTong> = [
+    { title: 'Đơn vị', key: 'dv', width: 220, fixed: 'left', render: (_, r) => so(r, r.ten) },
+    cotGiua<DongTong>('Danh sách trả lương', 'n', 100, (r) => so(r, r.n)),
+    cotGiua<DongTong>('Chỉ tiêu (10%)', 'ct', 90, (r) => so(r, la(r) ? r.chiTieu : r.toiDa)),
+    cotGiua<DongTong>('Trong chỉ tiêu', 'tr', 100, (r) => (la(r) ? <b>{r.trong}</b> : r.daTrinh ? r.trong : <Text type="secondary">{r.dx ? TRANG_THAI_LABELS[r.dx.trangThai] : 'Chưa lập'}</Text>)),
+    cotGiua<DongTong>('Giữ cho trường chưa trình', 'g', 115, (r) => so(r, la(r) ? r.giu || '-' : r.daTrinh ? '-' : r.toiDa)),
+    cotGiua<DongTong>('Vượt, chờ duyệt', 'v', 95, (r) => so(r, r.vuot || '-')),
+    cotGiua<DongTong>('Đã duyệt bổ sung', 'bs', 100, (r) => so(r, r.boSung || '-')),
+    cotGiua<DongTong>('Chỉ tiêu dư còn lại', 'c', 105, (r) => (la(r) ? <Text strong type={r.con > 0 ? 'success' : r.con < 0 ? 'danger' : undefined}>{r.con}</Text> : '')),
+  ]
+  const cotNguoi: ColumnsType<DongNguoi> = [
+    cotGiua<DongNguoi>('Ưu tiên (gợi ý)', 'h', 80, (r) => <b>{r.hang}</b>),
+    { title: 'Họ và tên', key: 'ten', width: 200, fixed: 'left', render: (_, r) => <a onClick={() => navigate(`/nang-truoc-han/${r.dx.id}`)}>{r.ten}</a> },
+    cotChu<DongNguoi>('Trường', (r) => r.truong, 180),
+    cotGiua<DongNguoi>('Thứ tự trường xếp', 'tt', 85, (r) => r.thuTuTruong),
+    cotGiua<DongNguoi>('Nâng trước', 'st', 80, (r) => `${r.ct.soThangTruocHan ?? '?'} tháng`),
+    { title: 'Thành tích', key: 'tich', width: 260, render: (_, r) => <div style={{ lineHeight: 1.4 }}>{r.ct.thanhTich?.hinhThuc}{r.ct.thanhTich?.soKhac ? <Text type="secondary"> (+{r.ct.thanhTich.soKhac} thành tích khác)</Text> : null}{r.lyDo && <div><Text type="secondary" style={{ fontSize: 12.5 }}>hơn người sau: {r.lyDo}</Text></div>}</div> },
+    { title: 'Ghi chú của trường', key: 'gc', width: 180, render: (_, r) => r.ct.ghiChuVuot ?? '' },
+    { title: 'Kiểm tra', key: 'kt', width: 180, render: (_, r) => (r.loi.length ? <Text type="danger" style={{ fontSize: 12.5 }}>{r.loi.join('; ')}</Text> : <Tag color="success">Đủ điều kiện</Tag>) },
+    cotGiua<DongNguoi>('Trạng thái', 'tt2', 140, (r) => TRANG_THAI_LABELS[r.dx.trangThai]),
+    {
+      title: 'Quản trị duyệt bổ sung', key: 'd', width: 230, fixed: 'right',
+      render: (_, r) => (doiDuoc(r)
+        ? <Select<BoSungChiTieu> size="small" allowClear style={{ width: '100%' }} value={r.ct.boSungChiTieu} placeholder={goiY.has(r.key) ? `Gợi ý: ${goiY.get(r.key) === 'CAP_HOC' ? 'dư cấp học' : 'dư phường'}` : 'Chưa duyệt'} onChange={(v) => duyet(r, v)} options={[{ value: 'CAP_HOC', label: 'Chỉ tiêu dư cấp học' }, { value: 'PHUONG', label: 'Chỉ tiêu dư phường' }]} />
+        : r.ct.boSungChiTieu ? <Tag color="blue">{r.ct.boSungChiTieu === 'CAP_HOC' ? 'Dư cấp học' : 'Dư phường'}</Tag> : <Text type="secondary">Chưa duyệt</Text>),
+    },
+  ]
+  return (
+    <>
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Text>Năm xét:</Text>
+        <Select value={nam} onChange={datNam} style={{ width: 110 }} options={[-2, -1, 0, 1].map((x) => dayjs().year() + x).map((n) => ({ value: n, label: n }))} />
+        {!laQuanTri && <Tag>Chỉ Quản trị duyệt bổ sung</Tag>}
+      </Space>
+      {chuaTrinh.length > 0 && <Alert style={{ marginBottom: 12 }} type="warning" showIcon title={`${chuaTrinh.length} trường chưa trình hồ sơ: ${chuaTrinh.map((t) => t.ten).join(', ')}`} description="Suất của các trường này đang được giữ, chưa tính vào chỉ tiêu dư." />}
+      <Table<DongTong> {...BANG_CHUAN} rowKey="key" dataSource={dongTong} columns={cotTong} pagination={false} onRow={(r) => (la(r) ? { style: { background: r.toanPhuong ? '#dbeafe' : '#f1f5f9' } } : {})} />
+      <Space wrap style={{ margin: '16px 0 8px', width: '100%', justifyContent: 'space-between' }}>
+        <Title level={5} style={{ margin: 0 }}>Người vượt chỉ tiêu của trường ({nguoi.length})</Title>
+        {laQuanTri && <Button type="primary" disabled={!goiY.size} onClick={duyetGoiY}>Duyệt theo gợi ý ({goiY.size})</Button>}
+      </Space>
+      <Table<DongNguoi> {...BANG_CHUAN} rowKey="key" dataSource={nguoi} columns={cotNguoi} pagination={false} locale={{ emptyText: 'Chưa có người vượt chỉ tiêu trong hồ sơ đã trình' }} />
+      <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
+        Tổng số được nâng không quá 10% danh sách trả lương của cấp học (chỉ tiêu dư cấp học) và của các trường thuộc phường (chỉ tiêu dư phường). Gợi ý dùng hết chỉ tiêu dư cấp học trước rồi đến chỉ tiêu dư phường, theo thứ tự ưu tiên Điều 4. Trường sửa hồ sơ bị trả lại thì phải duyệt bổ sung lại.
+      </Text>
+    </>
+  )
+}

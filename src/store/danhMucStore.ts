@@ -37,6 +37,9 @@ interface DanhMucState {
   chucVus: ChucVuDanhMuc[]
   /** Bảng gợi ý hình thức khen → số tháng nâng lương trước thời hạn (Phòng VHXH khai; trường sửa theo Quy chế) */
   mucNangTruocHans: MucNangTruocHan[]
+  /** Các năm đã nhập danh sách nâng lương trước thời hạn - phân biệt "không nâng" với "chưa có dữ liệu" khi soát */
+  namDaNhapTruocHan: number[]
+  setNamDaNhapTruocHan: (v: number[]) => void
   /** Thời hạn định kỳ chuyển đổi vị trí kế toán (tháng) - sửa được theo văn bản áp dụng */
   quyDinhKeToan: QuyDinhChuyenDoiKeToan
   /** Họ tên Trưởng phòng Văn hóa - Xã hội - ký xác nhận (TUQ. Chủ tịch UBND phường) trên các danh sách truy lĩnh */
@@ -105,6 +108,8 @@ export const useDanhMucStore = create<DanhMucState>()(
       loaiPhuCaps: [],
       vtvls: [],
       mucNangTruocHans: MUC_NANG_TRUOC_HAN_MAC_DINH,
+      namDaNhapTruocHan: [],
+      setNamDaNhapTruocHan: (v) => set({ namDaNhapTruocHan: v }),
       quyDinhKeToan: QUY_DINH_KE_TOAN_MAC_DINH,
       setQuyDinhKeToan: (v) => set({ quyDinhKeToan: v }),
       // Theo mẫu danh sách truy lĩnh 2026 của Phòng VHXH; Phòng VHXH sửa được ở trang Truy lĩnh

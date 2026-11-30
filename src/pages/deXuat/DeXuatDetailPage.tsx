@@ -2,7 +2,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { Card, Steps, Button, Table, Tag, Descriptions, Modal, Input, Select, Space, Typography, Result, Divider, App } from 'antd'
 import dayjs from 'dayjs'
 import { useLuongStore } from '@/store/luongStore'
-import { heSoDangHuong, kiemTraDong, soSuatToiDa } from '@/utils/nangTruocHan'
+import { heSoDangHuong, kiemTraDong, namCoDuLieu, soSuatToiDa, viTriChiTieu } from '@/utils/nangTruocHan'
 import type { ChiTietDeXuat } from '@/types/deXuat'
 import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, SyncOutlined, EditOutlined } from '@ant-design/icons'
 import { useState } from 'react'
@@ -14,12 +14,13 @@ import { useAuth } from '@/hooks/useAuth'
 import { usePhamVi } from '@/hooks/usePhamVi'
 import { ngayDu5Nam, cacGiaiDoan, kiemTraGiaiDoan } from '@/utils/pctnLanDau'
 import { formatDate, vietHoaDauTu } from '@/utils/helpers'
-import { TRANG_THAI_LABELS, TRANG_THAI_COLORS, LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, trangDanhSachCuaLoai, laHoSoNangLuong, coDoiLuong } from '@/types/deXuat'
+import { TEN_BO_SUNG, TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, TRANG_THAI_LABELS, TRANG_THAI_COLORS, LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, trangDanhSachCuaLoai, laHoSoNangLuong, coDoiLuong } from '@/types/deXuat'
 import { CHUC_VU_LABELS } from '@/types/vienChuc'
 import NoiDungDieuChinh from '@/components/NoiDungDieuChinh'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
 import { lamMoiNgay } from '@/lib/supabase'
 import { DanhSachMinhChung } from '@/components/MinhChungField'
+import SoatTruocHan from '@/components/SoatTruocHan'
 import DoiChieuGoiY from '@/components/DoiChieuGoiY'
 import { LOAI_DOI_CHIEU } from '@/utils/doiChieuGoiY'
 
@@ -36,6 +37,8 @@ export default function DeXuatDetailPage() {
   useDeXuatStore((s) => s.deXuats) // vẽ lại khi phiếu đổi (VD thẩm định từng người)
   const { submitDeXuat, duyetHieuTruong, xetDuyetDeXuat, pheDuyetDeXuat, thamDinhNguoi } = useDeXuatStore.getState()
   const bacLuongs = useDanhMucStore((s) => s.bacLuongs)
+  const mucs = useDanhMucStore((s) => s.mucNangTruocHans)
+  const namDaNhap = useDanhMucStore((s) => s.namDaNhapTruocHan)
   const heSoLuongs = useLuongStore((s) => s.heSoLuongs)
   const donVis = useDanhMucStore((s) => s.donVis)
   const chucDanhs = useDanhMucStore((s) => s.chucDanhs)
@@ -148,17 +151,23 @@ export default function DeXuatDetailPage() {
   const ctxKiemTra = (r: ChiTietDeXuat) => {
     const vc = vienChucs.find((v) => v.id === r.vienChucId)
     const bang = bacLuongs.filter((b) => b.chucDanhId === r.chucDanhCuId).sort((a, b) => a.bac - b.bac)
-    return { cd: chucDanhs.find((c) => c.id === r.chucDanhCuId), hs: vc ? heSoDangHuong(vc, heSoLuongs) : undefined, bacCuoi: bang.length ? bang[bang.length - 1].bac : undefined, tenNguoi: vc ? `${vc.ho} ${vc.ten}` : r.vienChucId }
+    return { cd: chucDanhs.find((c) => c.id === r.chucDanhCuId), hs: vc ? heSoDangHuong(vc, heSoLuongs) : undefined, bacCuoi: bang.length ? bang[bang.length - 1].bac : undefined, tenNguoi: vc ? `${vc.ho} ${vc.ten}` : r.vienChucId, vc, mucs }
   }
+  const coDuLieu = laTruocHan ? namCoDuLieu(namDaNhap, vienChucs) : new Set<number>()
+  const viTri = laTruocHan ? viTriChiTieu(dx.chiTiet, soSuatToiDa(dx.hoSoTruocHan?.soNguoiTraLuong ?? 0)) : new Map()
+  const thuTuVuot = dx.chiTiet.filter((c) => viTri.get(c.vienChucId) === 'VUOT').map((c) => c.vienChucId)
   const colsTruocHan = [
     {
       ...colVienChuc, width: 190,
       render: (_: any, r: ChiTietDeXuat, i: number) => {
-        const toiDa = soSuatToiDa(dx.hoSoTruocHan?.soNguoiTraLuong ?? 0)
+        const vuot = viTri.get(r.vienChucId) === 'VUOT'
         return (
           <div>
             {colVienChuc.render(_, r)}
-            {i >= toiDa && <div><Tag color="orange" style={{ marginInlineEnd: 0 }}>Vượt tỷ lệ - dự phòng {i + 1 - toiDa}</Tag></div>}
+            {vuot && <div><Tag color="orange" style={{ marginInlineEnd: 0 }}>Vượt chỉ tiêu - dự phòng {thuTuVuot.indexOf(r.vienChucId) + 1}</Tag></div>}
+            {r.boSungChiTieu && <div><Tag color="blue" style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{TEN_BO_SUNG[r.boSungChiTieu]}</Tag></div>}
+            {(vuot || r.boSungChiTieu) && r.ghiChuVuot && <div><Text style={{ fontSize: 13 }}>{r.ghiChuVuot}</Text></div>}
+            {r.thuTuQuyChe != null && r.thuTuQuyChe !== i + 1 && <div><Text type="warning" style={{ fontSize: 13 }}>Ưu tiên theo Quy định (gợi ý thứ tự): {r.thuTuQuyChe}</Text></div>}
             {r.ghiChu && <div><Text type="secondary" style={{ fontSize: 13 }}>{r.ghiChu}</Text></div>}
           </div>
         )
@@ -171,6 +180,10 @@ export default function DeXuatDetailPage() {
         return <div style={{ lineHeight: 1.45 }}><Text strong>{cd?.ma}</Text> <Text type="secondary">({cd?.bangLuong})</Text><br />Bậc {r.bacCu} - {Number(r.heSoCu).toFixed(2)}<br /><Text type="secondary" style={{ fontSize: 13 }}>từ {formatDate(r.ngayHieuLucCu ?? '')} · đến hạn {formatDate(r.ngayDenHanCu ?? '')}</Text></div>
       },
     },
+    ...(dx.trangThai === 'DA_PHE_DUYET' ? [] : [{
+      title: 'Soát các đợt gần nhất', key: 'soat', width: 200,
+      render: (_: any, r: ChiTietDeXuat) => <SoatTruocHan vc={vienChucs.find((v) => v.id === r.vienChucId)} hs={ctxKiemTra(r).hs} nam={dx.namXet ?? dayjs(dx.ngayDeXuat).year()} coDuLieu={coDuLieu} />,
+    }]),
     {
       title: 'Thành tích', key: 'tt', width: 260,
       render: (_: any, r: ChiTietDeXuat) => (
@@ -178,6 +191,13 @@ export default function DeXuatDetailPage() {
           <b>{r.thanhTich?.hinhThuc}</b>
           <br /><Text type="secondary" style={{ fontSize: 13 }}>QĐ {r.thanhTich?.soQd || '-'} ngày {formatDate(r.thanhTich?.ngayQd ?? '') || '-'}</Text>
           {r.thanhTich?.noiDung && <><br /><Text type="secondary" style={{ fontSize: 13 }}>{r.thanhTich.noiDung}</Text></>}
+          {(r.thanhTich?.khac || r.thanhTich?.soKhac) && <><br /><Text type="secondary" style={{ fontSize: 13 }}>Thành tích khác ({r.thanhTich.soKhac ?? 0}): {r.thanhTich.khac}</Text></>}
+          {r.tapThe && (
+            <div style={{ fontSize: 13, marginTop: 4 }}>
+              <b>Tập thể:</b> {r.tapThe.namHoc1} {r.tapThe.danhHieu1 && TEN_DANH_HIEU_TAP_THE[r.tapThe.danhHieu1]}; {r.tapThe.namHoc2} {r.tapThe.danhHieu2 && TEN_DANH_HIEU_TAP_THE[r.tapThe.danhHieu2]}. Tổ chức đảng: {r.tapThe.toChucDang ? TEN_XEP_LOAI_DANG[r.tapThe.toChucDang] : '-'}. {r.tapThe.soQd}
+              <DanhSachMinhChung compact value={r.tapThe.minhChung} />
+            </div>
+          )}
         </div>
       ),
     },
@@ -188,6 +208,7 @@ export default function DeXuatDetailPage() {
       title: 'Kiểm tra', key: 'kt', width: 220,
       render: (_: any, r: ChiTietDeXuat) => {
         const k = kiemTraDong(r, dx.namXet ?? dayjs(dx.ngayDeXuat).year(), ctxKiemTra(r))
+        if (dx.trangThai === 'DA_PHE_DUYET') return <Text type="secondary">Đã phê duyệt</Text>
         if (!k.loi.length && !k.canhBao.length) return <Tag color="success" style={{ marginInlineEnd: 0 }}>Đủ điều kiện</Tag>
         return <Space orientation="vertical" size={2}>{[...k.loi.map((l) => <Text key={l} type="danger" style={{ fontSize: 12.5 }}>• {l}</Text>), ...k.canhBao.map((l) => <Text key={l} type="warning" style={{ fontSize: 12.5 }}>• {l}</Text>)]}</Space>
       },
@@ -280,6 +301,14 @@ export default function DeXuatDetailPage() {
   const canXetDuyet = dx.trangThai === 'CHO_XET_DUYET' && (laQuanTri || (hasPermission('deXuat', 'thamDinh') && !scopeDonViId && trongPhamVi(dx.donViId)))
   const canPheDuyet = dx.trangThai === 'CHO_PHE_DUYET' && (laQuanTri || (hasPermission('deXuat', 'pheDuyet') && !scopeDonViId && trongPhamVi(dx.donViId)))
 
+  // Người vượt chỉ tiêu chỉ được đi tiếp khi Quản trị đã duyệt bổ sung từ chỉ tiêu dư, hoặc Phòng chọn Không đồng ý
+  const chanVuot = (ds?: ChiTietDeXuat[]) => {
+    const vt = viTriChiTieu(ds ?? [], soSuatToiDa(dx.hoSoTruocHan?.soNguoiTraLuong ?? 0))
+    const n = [...vt.values()].filter((x) => x === 'VUOT').length
+    if (n) message.warning(`Còn ${n} người vượt chỉ tiêu: chờ Quản trị duyệt bổ sung ở thẻ "Chỉ tiêu bổ sung", hoặc chọn Không đồng ý`)
+    return n > 0
+  }
+
   const handleAction = async () => {
     if (!currentUser) return
     setLoading(true)
@@ -303,6 +332,7 @@ export default function DeXuatDetailPage() {
         if (laTruocHan) {
           const chua = moi?.chiTiet.filter((c) => !c.thamDinh).length ?? 0
           if (chua) { message.warning(`Còn ${chua} người chưa thẩm định - chọn Đồng ý / Không đồng ý cho từng người`); return }
+          if (chanVuot(moi?.chiTiet)) return
         }
         if (!moi?.chiTiet.some((c) => c.thamDinh !== 'KHONG_DONG_Y')) { message.warning('Không có người nào được đồng ý - chọn Từ chối hồ sơ thay vì trình Lãnh đạo Phòng đạo'); return }
         xetDuyetDeXuat(id!, 'DONG_Y', ghiChu, currentUser.id, currentUser.fullName)
@@ -314,6 +344,7 @@ export default function DeXuatDetailPage() {
         xetDuyetDeXuat(id!, 'YEU_CAU_BO_SUNG', ghiChu, currentUser.id, currentUser.fullName)
         message.info('Đã yêu cầu bổ sung hồ sơ')
       } else if (modalAction === 'pd_approve') {
+        if (laTruocHan && chanVuot(useDeXuatStore.getState().getById(id!)?.chiTiet)) return
         pheDuyetDeXuat(id!, 'PHE_DUYET', ghiChu, currentUser.id, currentUser.fullName)
         message.success(laPctn ? 'Phê duyệt thành công - phụ cấp thâm niên đã cập nhật' : 'Phê duyệt thành công - hồ sơ lương đã cập nhật')
       } else if (modalAction === 'pd_reject') {
@@ -356,6 +387,7 @@ export default function DeXuatDetailPage() {
                 return <span>Danh sách trả lương {n} người → tối đa <b>{toiDa}</b> suất; đề nghị <Text strong type={dx.chiTiet.length > toiDa ? 'danger' : undefined}>{dx.chiTiet.length}</Text>{dongY ? <>; VHXH đồng ý <b>{dongY}</b></> : null}</span>
               })()}
             </Descriptions.Item>
+            {dx.hoSoTruocHan?.lyDoThuTu && <Descriptions.Item label="Lý do xếp khác thứ tự ưu tiên" span={2}>{dx.hoSoTruocHan.lyDoThuTu}</Descriptions.Item>}
             <Descriptions.Item label="Tờ trình"><DanhSachMinhChung value={dx.hoSoTruocHan?.toTrinh} /></Descriptions.Item>
             <Descriptions.Item label="Biên bản họp xét của đơn vị"><DanhSachMinhChung value={dx.hoSoTruocHan?.bienBan} /></Descriptions.Item>
             <Descriptions.Item label="Quy chế của đơn vị"><DanhSachMinhChung value={dx.hoSoTruocHan?.quyChe} /></Descriptions.Item>

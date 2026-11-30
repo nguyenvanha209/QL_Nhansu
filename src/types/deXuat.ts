@@ -82,6 +82,16 @@ export interface ChiTietDeXuat {
   thanhTich?: ThanhTichTruocHan
   /** Số tháng được nâng trước (theo Quy chế của trường, tối đa 12) */
   soThangTruocHan?: number
+  /** Cán bộ quản lý: thành tích tập thể của đơn vị */
+  tapThe?: ThanhTichTapThe
+  /** Kỳ trước đủ điều kiện nhưng chưa được xét do vượt chỉ tiêu (điểm b khoản 2 Điều 4) */
+  vuotChiTieuKyTruoc?: boolean
+  /** Thứ tự ưu tiên theo Quy định, phần mềm tính lúc lưu - đối chiếu với thứ tự trường đề xuất (vị trí trong chiTiet) */
+  thuTuQuyChe?: number
+  /** Quản trị duyệt bổ sung cho người vượt chỉ tiêu của trường: từ chỉ tiêu dư của cấp học hoặc của toàn phường */
+  boSungChiTieu?: BoSungChiTieu
+  /** Ghi chú của trường cho người vượt chỉ tiêu */
+  ghiChuVuot?: string
   /** Phòng VHXH thẩm định từng người - người không đồng ý không được ghi hồ sơ khi phê duyệt */
   thamDinh?: 'DONG_Y' | 'KHONG_DONG_Y'
   yKienThamDinh?: string
@@ -120,6 +130,42 @@ export interface ThanhTichTruocHan {
   coQuan?: string
   /** Nội dung thành tích (năm học, lĩnh vực…) */
   noiDung?: string
+  /** Số thành tích khác ngoài thành tích cao nhất - tiêu chí ưu tiên "nhiều thành tích hơn" (điểm a khoản 2 Điều 4) */
+  soKhac?: number
+  /** Liệt kê các thành tích khác */
+  khac?: string
+}
+
+export type BoSungChiTieu = 'CAP_HOC' | 'PHUONG'
+export const TEN_BO_SUNG: Record<BoSungChiTieu, string> = { CAP_HOC: 'Bổ sung từ chỉ tiêu dư cấp học', PHUONG: 'Bổ sung từ chỉ tiêu dư phường' }
+
+export type DanhHieuTapThe = 'TREN_LDXS' | 'LDXS' | 'LDTT' | 'KHONG'
+export const TEN_DANH_HIEU_TAP_THE: Record<DanhHieuTapThe, string> = {
+  TREN_LDXS: 'Cao hơn Tập thể lao động xuất sắc (bằng khen, cờ thi đua…)',
+  LDXS: 'Tập thể lao động xuất sắc',
+  LDTT: 'Tập thể lao động tiên tiến',
+  KHONG: 'Không đạt danh hiệu',
+}
+export type XepLoaiToChucDang = 'HTXSNV' | 'HTTNV' | 'DUOI' | 'KHONG_CHI_BO'
+export const TEN_XEP_LOAI_DANG: Record<XepLoaiToChucDang, string> = {
+  HTXSNV: 'Hoàn thành xuất sắc nhiệm vụ',
+  HTTNV: 'Hoàn thành tốt nhiệm vụ',
+  DUOI: 'Dưới mức hoàn thành tốt',
+  KHONG_CHI_BO: 'Đơn vị không có tổ chức đảng cấp chi bộ',
+}
+
+/** Thành tích tập thể của đơn vị - điều kiện thêm khi xét cán bộ quản lý (khoản 4 Điều 3 Quy định kèm QĐ 1720/QĐ-UBND) */
+export interface ThanhTichTapThe {
+  namHoc1?: string
+  danhHieu1?: DanhHieuTapThe
+  namHoc2?: string
+  danhHieu2?: DanhHieuTapThe
+  toChucDang?: XepLoaiToChucDang
+  /** Không để xảy ra vi phạm trong lĩnh vực quản lý */
+  khongViPham?: boolean
+  /** Số, ngày các quyết định công nhận */
+  soQd?: string
+  minhChung?: MinhChung[]
 }
 
 /** Hồ sơ chung của đợt xét nâng lương trước thời hạn */
@@ -132,6 +178,10 @@ export interface HoSoTruocHan {
   quyChe?: MinhChung[]
   /** Số người trong danh sách trả lương (xếp lương theo hệ số) lúc lập hồ sơ - căn cứ tỷ lệ 10% */
   soNguoiTraLuong?: number
+  /** Trường đã tự chỉnh thứ tự - phần mềm thôi tự xếp theo thứ tự ưu tiên */
+  thuTuTay?: boolean
+  /** Lý do trường xếp thứ tự khác thứ tự ưu tiên theo Quy định */
+  lyDoThuTu?: string
 }
 
 /** Một mức trong bảng gợi ý "hình thức khen → số tháng nâng trước" (Phòng VHXH khai, trường sửa theo Quy chế) */
@@ -143,16 +193,24 @@ export interface MucNangTruocHan {
   active: boolean
 }
 
-/**
- * Gợi ý mặc định (Phòng VHXH sửa được): Thông tư 08/2013 không quy định số tháng theo hình thức khen - điểm e
- * khoản 1 Điều 3 giao Quy chế của từng đơn vị (tối đa 12 tháng). Đây chỉ là mức gợi ý phổ biến.
- */
+/** Cấp độ thành tích theo Điều 3 Quy định nâng bậc lương trước thời hạn kèm QĐ 1720/QĐ-UBND ngày 25/11/2025 của UBND phường */
 export const MUC_NANG_TRUOC_HAN_MAC_DINH: MucNangTruocHan[] = [
-  { id: 'mth_1', ten: 'Huân chương các loại; danh hiệu Chiến sĩ thi đua toàn quốc; Nhà giáo Nhân dân, Nhà giáo Ưu tú', soThang: 12, thuTu: 1, active: true },
-  { id: 'mth_2', ten: 'Bằng khen của Thủ tướng Chính phủ; Chiến sĩ thi đua cấp tỉnh, thành phố', soThang: 9, thuTu: 2, active: true },
-  { id: 'mth_3', ten: 'Bằng khen của Bộ trưởng, Chủ tịch UBND thành phố; Chiến sĩ thi đua cơ sở', soThang: 6, thuTu: 3, active: true },
-  { id: 'mth_4', ten: 'Giấy khen của Chủ tịch UBND phường, Thủ trưởng đơn vị', soThang: 3, thuTu: 4, active: true },
+  { id: 'qc_12a', ten: 'Huân chương các loại', soThang: 12, thuTu: 1, active: true },
+  { id: 'qc_12b', ten: 'Danh hiệu vinh dự nhà nước: Anh hùng Lao động; Nhà giáo nhân dân, Thầy thuốc nhân dân, Nghệ sĩ nhân dân, Nghệ nhân nhân dân; Nhà giáo ưu tú, Thầy thuốc ưu tú, Nghệ sĩ ưu tú, Nghệ nhân ưu tú', soThang: 12, thuTu: 2, active: true },
+  { id: 'qc_12c', ten: 'Giải thưởng Hồ Chí Minh', soThang: 12, thuTu: 3, active: true },
+  { id: 'qc_12d', ten: 'Giải thưởng Nhà nước', soThang: 12, thuTu: 4, active: true },
+  { id: 'qc_12dd', ten: 'Chiến sĩ thi đua toàn quốc', soThang: 12, thuTu: 5, active: true },
+  { id: 'qc_12e', ten: 'Bằng khen của Thủ tướng Chính phủ', soThang: 12, thuTu: 6, active: true },
+  { id: 'qc_12g', ten: 'Chiến sĩ thi đua thành phố', soThang: 12, thuTu: 7, active: true },
+  { id: 'qc_9a', ten: 'Bằng khen của bộ, ban, ngành, đoàn thể trung ương, Thành ủy, Chủ tịch UBND thành phố về thành tích xuất sắc trong công tác đúng với chức trách nhiệm vụ được giao và thường xuyên đảm nhiệm', soThang: 9, thuTu: 8, active: true },
+  { id: 'qc_9b', ten: 'Chiến sĩ thi đua cơ sở 02 năm liên tục', soThang: 9, thuTu: 9, active: true },
+  { id: 'qc_6a', ten: '01 năm đạt danh hiệu Chiến sĩ thi đua cơ sở', soThang: 6, thuTu: 10, active: true },
+  { id: 'qc_6b', ten: 'Trong thời gian giữ bậc lương, 02 năm đạt danh hiệu Lao động tiên tiến, trong đó có ít nhất 01 năm xếp loại hoàn thành xuất sắc nhiệm vụ', soThang: 6, thuTu: 11, active: true },
 ]
+
+/** Bảng mức đang lưu còn là bộ gợi ý cũ (mth_1..mth_4, sai số tháng so với Điều 3) → dùng bảng theo Quy định */
+export const mucTheoQuyDinh = (mucs?: MucNangTruocHan[]): MucNangTruocHan[] =>
+  (!mucs?.length || mucs.some((m) => /^mth_[1-4]$/.test(m.id)) ? MUC_NANG_TRUOC_HAN_MAC_DINH : mucs)
 
 /** Dòng phụ cấp thâm niên vượt khung (người ở bậc cuối) trong phiếu nâng bậc thường xuyên */
 export const laDongVuotKhung = (r: Pick<ChiTietDeXuat, 'tnvkMoi'>) => r.tnvkMoi != null

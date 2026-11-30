@@ -1,3 +1,4 @@
+import { du5NamTuHoSo, tapSuToiDa } from '@/utils/pctnLanDau'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
@@ -174,6 +175,19 @@ export default function VienChucFormPage() {
   const watchDonViSom = Form.useWatch('donViId', form) as string | undefined
   const khoiForm = khoiCuaLoai(donVis.find((d) => d.id === (watchDonViSom ?? scopeDonViId ?? vc?.donViId))?.loai)
   const watchVtvl = Form.useWatch('vtvl', form) as string | undefined
+  // Mốc PCTN gợi ý từ BHXH: ngày kỷ niệm gần nhất của ngày đủ 5 năm (chưa đủ thì chính ngày dự kiến đủ) - chỉ tham khảo
+  const watchMocPctn = Form.useWatch('mocHuongPctn', { form, preserve: true }) as dayjs.Dayjs | undefined
+  const watchBhxhGd = Form.useWatch('batDauBhxhGd', form) as dayjs.Dayjs | undefined
+  const watchTapSu = Form.useWatch('thangTapSu', form) as number | string | null | undefined
+  const goiYMocPctn = useMemo(() => {
+    if (!watchBhxhGd) return undefined
+    const loaiDv = donVis.find((d) => d.id === (watchDonViSom ?? scopeDonViId ?? vc?.donViId))?.loai
+    const tapSu = watchTapSu == null || watchTapSu === '' ? tapSuToiDa(loaiDv) : Number(watchTapSu)
+    const du = du5NamTuHoSo(dayjs(watchBhxhGd).format('YYYY-MM'), tapSu)
+    if (!du) return undefined
+    const soNam = dayjs().diff(dayjs(du), 'year')
+    return soNam > 0 ? dayjs(du).add(soNam, 'year').format('YYYY-MM-DD') : du
+  }, [watchBhxhGd, watchTapSu, watchDonViSom, scopeDonViId, vc?.donViId, donVis])
   const watchKhongBhxh = Form.useWatch('khongThamGiaBhxh', form) as boolean | undefined
   const watchChucDanhIdRaw = Form.useWatch('chucDanhId', form) as string | undefined
   const duocHuongPctn = coPhuCapThamNien(watchVtvl, chucDanhs.find((c) => c.id === watchChucDanhIdRaw)?.nhom)
@@ -608,6 +622,17 @@ export default function VienChucFormPage() {
       ? phuCapsRaw
       : (phuCapsRaw || []).filter((pc: any) => pc?.loaiPhuCapId !== pcThamNienId)
     const mocHuongLuongStr: string | undefined = mocHuongLuong?.format('YYYY-MM-DD')
+
+    // Mốc xét nâng PCTN không nhập tay: theo "Từ ngày" của dòng PC thâm niên khi mới ghi hoặc khi ngày / mức vừa được sửa;
+    // không sửa gì thì giữ mốc đang lưu (VD xếp lần đầu hưởng muộn hơn mốc xét)
+    const dongPctn = huongPctn ? (phuCaps || []).find((pc: any) => pc?.loaiPhuCapId === pcThamNienId) : undefined
+    if (dongPctn) {
+      const ngayPc = dongPctn.ngayHieuLuc ? dayjs(dongPctn.ngayHieuLuc).format('YYYY-MM-DD') : undefined
+      const goc = dongPctn.id ? luongState.getActivePhuCaps(id!).find((x) => x.id === dongPctn.id) : undefined
+      if (!goc && !ngayPc) { message.error('Chọn "Từ ngày" (ngày bắt đầu hưởng mức hiện tại) cho phụ cấp thâm niên'); return }
+      const vuaSua = !goc || (ngayPc !== goc.ngayHieuLuc)
+      if (ngayPc && (vuaSua || !vcData.mocHuongPctn)) vcData.mocHuongPctn = ngayPc
+    }
 
     // Mỗi loại phụ cấp chỉ một dòng (các mức ưu đãi tính là một loại)
     const daCo = new Map<string, string>()
@@ -1270,12 +1295,14 @@ export default function VienChucFormPage() {
           </>)}
           {duocHuongPctn && (
             <Col xs={24} sm={12} md={8}>
+              {/* Mốc đang lưu giữ ẩn (căn cứ xét nâng hằng năm), không nhập tay: phiếu được duyệt hoặc ô "Từ ngày" của PC thâm niên cập nhật */}
+              <Form.Item name="mocHuongPctn" hidden><Input /></Form.Item>
               <Form.Item
-                name="mocHuongPctn"
-                label="Mốc hưởng PCTN"
-                tooltip="Căn cứ nâng phụ cấp thâm niên kỳ sau (CBQL, giáo viên)."
+                label="Mốc hưởng PCTN (gợi ý từ BHXH)"
+                tooltip="Phần mềm tính từ tháng bắt đầu đóng BHXH + thời gian tập sự + 60 tháng, chỉ để tham khảo, không nhập. Mốc xét nâng thực tế lấy theo ngày hưởng phụ cấp thâm niên."
+                extra={watchMocPctn ? `Mốc đang dùng để xét nâng: ${dayjs(watchMocPctn).format('DD/MM/YYYY')}` : undefined}
               >
-                <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn mốc hưởng PCTN" />
+                <Input disabled value={goiYMocPctn ? dayjs(goiYMocPctn).format('DD/MM/YYYY') : ''} placeholder="Chưa khai tháng đóng BHXH" />
               </Form.Item>
             </Col>
           )}

@@ -151,7 +151,7 @@ export default function DeXuatDetailPage() {
   const ctxKiemTra = (r: ChiTietDeXuat) => {
     const vc = vienChucs.find((v) => v.id === r.vienChucId)
     const bang = bacLuongs.filter((b) => b.chucDanhId === r.chucDanhCuId).sort((a, b) => a.bac - b.bac)
-    return { cd: chucDanhs.find((c) => c.id === r.chucDanhCuId), hs: vc ? heSoDangHuong(vc, heSoLuongs) : undefined, bacCuoi: bang.length ? bang[bang.length - 1].bac : undefined, tenNguoi: vc ? `${vc.ho} ${vc.ten}` : r.vienChucId, vc, mucs }
+    return { cd: chucDanhs.find((c) => c.id === r.chucDanhCuId), hs: vc ? heSoDangHuong(vc, heSoLuongs) : undefined, bacCuoi: bang.length ? bang[bang.length - 1].bac : undefined, tenNguoi: vc ? `${vc.ho} ${vc.ten}` : r.vienChucId, vc, mucs, luongs: heSoLuongs.filter((h) => h.vienChucId === r.vienChucId) }
   }
   const coDuLieu = laTruocHan ? namCoDuLieu(namDaNhap, vienChucs) : new Set<number>()
   const viTri = laTruocHan ? viTriChiTieu(dx.chiTiet, soSuatToiDa(dx.hoSoTruocHan?.soNguoiTraLuong ?? 0)) : new Map()
@@ -181,8 +181,8 @@ export default function DeXuatDetailPage() {
       },
     },
     ...(dx.trangThai === 'DA_PHE_DUYET' ? [] : [{
-      title: 'Soát các đợt gần nhất', key: 'soat', width: 200,
-      render: (_: any, r: ChiTietDeXuat) => <SoatTruocHan vc={vienChucs.find((v) => v.id === r.vienChucId)} hs={ctxKiemTra(r).hs} nam={dx.namXet ?? dayjs(dx.ngayDeXuat).year()} coDuLieu={coDuLieu} />,
+      title: <span>Soát các đợt gần nhất<div style={{ fontWeight: 400, fontSize: 12 }}>02 năm cho biên bản, năm thứ ba để xác định bậc đang hưởng</div></span>, key: 'soat', width: 200,
+      render: (_: any, r: ChiTietDeXuat) => <SoatTruocHan vc={vienChucs.find((v) => v.id === r.vienChucId)} hs={ctxKiemTra(r).hs} nam={dx.namXet ?? dayjs(dx.ngayDeXuat).year()} coDuLieu={coDuLieu} luongs={heSoLuongs} maNgach={ctxKiemTra(r).cd?.ma} />,
     }]),
     {
       title: 'Thành tích', key: 'tt', width: 260,

@@ -77,7 +77,7 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
         if (k !== 'VUOT' && k !== 'BO_SUNG') return
         const vc = vcTheoId.get(ct.vienChucId)
         const bang = bacLuongs.filter((b) => b.chucDanhId === ct.chucDanhCuId).sort((a, b) => a.bac - b.bac)
-        const loi = t.dx!.trangThai === 'DA_PHE_DUYET' ? [] : kiemTraDong(ct, nam, { vc, hs: vc ? heSoDangHuong(vc, heSoLuongs) : undefined, cd: chucDanhs.find((c) => c.id === ct.chucDanhCuId), bacCuoi: bang[bang.length - 1]?.bac, tenNguoi: '', mucs }).loi
+        const loi = t.dx!.trangThai === 'DA_PHE_DUYET' ? [] : kiemTraDong(ct, nam, { vc, hs: vc ? heSoDangHuong(vc, heSoLuongs) : undefined, cd: chucDanhs.find((c) => c.id === ct.chucDanhCuId), bacCuoi: bang[bang.length - 1]?.bac, tenNguoi: '', mucs, luongs: heSoLuongs.filter((h) => h.vienChucId === ct.vienChucId) }).loi
         goc.push({ key: `${t.dx!.id}|${ct.vienChucId}`, dx: t.dx!, ct, ten: vc ? `${vc.ho} ${vc.ten}` : ct.vienChucId, truong: t.ten, cap: t.cap, thuTuTruong: i + 1, loi })
       })
     }

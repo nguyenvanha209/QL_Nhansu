@@ -117,6 +117,28 @@ export function lanLienTiep(vc: VienChuc | undefined, hs: HeSoLuong | undefined)
   return hs.lyDo === 'NANG_TRUOC_HAN' ? 'BAN_LUONG' : undefined
 }
 
+/** So mã ngạch bỏ qua cách ghi dấu chấm, số 0 đầu nhóm: "V.07.3.28" = "V.07.03.28" = "V07.03.28" */
+const cungNgach = (a?: string, b?: string) => {
+  const nhom = (m?: string) => (m ?? '').toUpperCase().match(/\d+/g)?.map(Number).join('.') ?? ''
+  return !!a && !!b && nhom(a) === nhom(b)
+}
+
+/**
+ * Lần nâng trước thời hạn gần nhất mà sau đó KHÔNG thấy lần nâng bậc thường xuyên nào (VD đã đổi hạng, có mốc lương mới) -
+ * có thể là hai lần liên tiếp. TT 03/2021 bỏ cụm "trong cùng ngạch hoặc cùng chức danh" nên đổi hạng không mặc nhiên được xét;
+ * chỉ cảnh báo để Phòng VHXH xem. Trường hợp chắc chắn liên tiếp đã do lanLienTiep chặn.
+ */
+export function chuaThayNangThuongXuyen(vc: VienChuc | undefined, hs: HeSoLuong | undefined, luongCuaNguoi: HeSoLuong[], maNgach?: string): LanNangTruocHan | undefined {
+  const lan = cacLanDaNang(vc)[0]
+  if (!lan || !hs || lanLienTiep(vc, hs)) return undefined
+  const sau = (lan.ngayHuong ?? `${lan.nam}-12-31`).slice(0, 7)
+  // Có bản lương nâng bậc thường xuyên sau lần đó
+  if (luongCuaNguoi.some((h) => h.lyDo === 'NANG_BAC' && (h.ngayHieuLuc ?? '').slice(0, 7) > sau)) return undefined
+  // Cùng ngạch mà bậc đã cao hơn bậc được nâng trước thời hạn
+  if (lan.bacMoi != null && hs.bac > lan.bacMoi && cungNgach(lan.maNgach, maNgach)) return undefined
+  return lan
+}
+
 /**
  * Các năm phải soát khi xét năm `nam`: hai năm gần nhất (biên bản, Điều 10) và năm liền trước nữa - bậc hưởng từ 01-06/(nam-2)
  * có thể do đợt xét năm (nam-3) nâng lên, mà vẫn thuộc diện xét năm nay (36 tháng).
@@ -207,7 +229,7 @@ export interface KiemTraDong {
 /** Kiểm tra một người trong hồ sơ trước khi trình */
 export function kiemTraDong(
   ct: ChiTietDeXuat, nam: number,
-  ctx: { cd?: ChucDanhNgheNghiep; hs?: HeSoLuong; bacCuoi?: number; tenNguoi: string; vc?: VienChuc; mucs?: MucNangTruocHan[] },
+  ctx: { cd?: ChucDanhNgheNghiep; hs?: HeSoLuong; bacCuoi?: number; tenNguoi: string; vc?: VienChuc; mucs?: MucNangTruocHan[]; luongs?: HeSoLuong[] },
 ): KiemTraDong {
   const loi: string[] = []
   const canhBao: string[] = []
@@ -246,5 +268,7 @@ export function kiemTraDong(
   if (denHan && ct.ngayHieuLuc && ct.ngayHieuLuc < mocMoiTruocHan(denHan, SO_THANG_TOI_DA)) loi.push('mốc hưởng mới sớm hơn ngày đến hạn quá 12 tháng')
   const lt = lanLienTiep(ctx.vc, hs)
   if (lt) loi.push(`bậc đang hưởng là do nâng trước thời hạn${lt === 'BAN_LUONG' ? '' : ` năm ${lt.nam}`} - không nâng hai lần liên tiếp (TT 03/2021)`)
+  const chua = chuaThayNangThuongXuyen(ctx.vc, hs, ctx.luongs ?? [], cd?.ma)
+  if (chua) canhBao.push(`đã nâng trước thời hạn năm ${chua.nam}, sau đó chưa thấy lần nâng bậc thường xuyên nào - Phòng VHXH xem có phải hai lần liên tiếp`)
   return { loi, canhBao }
 }

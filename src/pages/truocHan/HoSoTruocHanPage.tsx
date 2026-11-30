@@ -148,7 +148,7 @@ export default function HoSoTruocHanPage() {
     const bang = bangCua(c.chucDanhCuId)
     return kiemTraDong(c, nam, {
       cd: cdTheoId.get(c.chucDanhCuId), hs, bacCuoi: bang.length ? bang[bang.length - 1].bac : undefined,
-      tenNguoi: vc ? `${vc.ho} ${vc.ten}` : c.vienChucId, vc, mucs,
+      tenNguoi: vc ? `${vc.ho} ${vc.ten}` : c.vienChucId, vc, mucs, luongs: heSoLuongs.filter((h) => h.vienChucId === c.vienChucId),
     })
   }
 
@@ -228,8 +228,8 @@ export default function HoSoTruocHanPage() {
       },
     },
     {
-      title: <Tooltip title="Bậc đang hưởng do nâng trước thời hạn thì không được xét (không nâng hai lần liên tiếp - TT 03/2021)">Soát các đợt gần nhất</Tooltip>, key: 'soat', width: 200,
-      render: (_, c) => { const vc = vcTheoId.get(c.vienChucId); return <SoatTruocHan vc={vc} hs={vc ? heSoDangHuong(vc, heSoLuongs) : undefined} nam={nam} coDuLieu={coDuLieu} /> },
+      title: <Tooltip title="Bậc đang hưởng do nâng trước thời hạn thì không được xét lần nữa (TT 03/2021). 02 năm gần nhất dùng cho tóm tắt trong biên bản (Điều 10); năm thứ ba để xác định bậc đang hưởng có do nâng trước thời hạn không.">Soát các đợt gần nhất<div style={{ fontWeight: 400, fontSize: 12 }}>02 năm cho biên bản, năm thứ ba để xác định bậc đang hưởng</div></Tooltip>, key: 'soat', width: 200,
+      render: (_, c) => { const vc = vcTheoId.get(c.vienChucId); return <SoatTruocHan vc={vc} hs={vc ? heSoDangHuong(vc, heSoLuongs) : undefined} nam={nam} coDuLieu={coDuLieu} luongs={heSoLuongs} maNgach={cdTheoId.get(c.chucDanhCuId)?.ma} /> },
     },
     {
       title: 'Hiện tại', key: 'cu', width: 170,

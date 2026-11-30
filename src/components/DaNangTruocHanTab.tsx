@@ -26,7 +26,7 @@ const hs2 = (n?: number) => (n == null ? '' : n.toFixed(2).replace('.', ','))
 /** Danh sách viên chức đã được nâng lương trước thời hạn các năm: Phòng VHXH nhập Excel, thêm, sửa; đơn vị xem */
 export default function DaNangTruocHanTab() {
   const { message } = App.useApp()
-  const { currentUser, scopeDonViId, hasPermission } = useAuth()
+  const { currentUser, scopeDonViId, isScopedToDonVi, hasPermission } = useAuth()
   const { trongPhamVi } = usePhamVi()
   const vienChucs = useVienChucStore((s) => s.vienChucs)
   const donVis = useDanhMucStore((s) => s.donVis)
@@ -38,7 +38,8 @@ export default function DaNangTruocHanTab() {
   const [namNhap, setNamNhap] = useState<number>(dayjs().year() - 1)
   const [suaDong, setSuaDong] = useState<Dong | 'MOI' | null>(null)
   const [form] = Form.useForm<GiaTriForm>()
-  const duocSua = !scopeDonViId && hasPermission('vienChuc', 'write')
+  // Đơn vị (kế toán, thủ trưởng) chỉ xem; Phòng VHXH và Quản trị mới nhập, sửa
+  const duocSua = !isScopedToDonVi && hasPermission('vienChuc', 'write')
 
   const trongPv = useMemo(() => vienChucs.filter((v) => v.active && trongPhamVi(v.donViId) && (!scopeDonViId || v.donViId === scopeDonViId)), [vienChucs, trongPhamVi, scopeDonViId])
   const tenDv = useMemo(() => new Map(donVis.map((d) => [d.id, d.ten])), [donVis])
@@ -148,7 +149,7 @@ export default function DaNangTruocHanTab() {
           </>}
         </Space>
       </Space>
-      <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>Dữ liệu lưu trong hồ sơ từng người; đây là bảng gộp để tra cứu, nhập Excel.</Text>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>{duocSua ? 'Dữ liệu lưu trong hồ sơ từng người; đây là bảng gộp để tra cứu, nhập Excel.' : 'Danh sách do Phòng VHXH cập nhật; đơn vị xem để soát, nếu sai báo Phòng VHXH.'}</Text>
       <Table<Dong> {...BANG_CHUAN} rowKey="key" dataSource={ds} columns={columns} pagination={phanTrang('lượt')} />
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
         Căn cứ không nâng bậc lương trước thời hạn hai lần liên tiếp (Thông tư 03/2021/TT-BNV) và ưu tiên người chưa được nâng (Điều 4 Quy định của phường). Phiếu được phê duyệt tự ghi vào danh sách này.

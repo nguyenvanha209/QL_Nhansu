@@ -96,7 +96,7 @@ export default function VienChucFormPage() {
   const isEdit = !!id
   const navigate = useNavigate()
   const [form] = Form.useForm()
-  const { currentUser, scopeDonViId, isCBTruong, hasPermission, laQuanTri } = useAuth()
+  const { currentUser, scopeDonViId, isCBTruong, hasPermission } = useAuth()
   // Phòng VHXH đang xem một khối thì ô Đơn vị chỉ liệt kê đơn vị của khối đó
   const { trongPhamVi } = usePhamVi()
   const { modal } = App.useApp()
@@ -395,6 +395,9 @@ export default function VienChucFormPage() {
   }, [duocHuongPctn, watchPhuCaps, loaiPhuCaps])
 
   const watchBacLuongId = Form.useWatch('bacLuongId', form)
+  const ngayPctnDangGhi = (watchPhuCaps as { loaiPhuCapId?: string; ngayHieuLuc?: dayjs.Dayjs }[] | undefined)
+    ?.find((p) => p?.loaiPhuCapId && loaiPhuCaps.find((l) => l.id === p.loaiPhuCapId)?.ma === 'PC_THAM_NIEN')?.ngayHieuLuc
+  const mocPctnLech = !!watchMocPctn && !!ngayPctnDangGhi && dayjs(watchMocPctn).format('YYYY-MM-DD') !== dayjs(ngayPctnDangGhi).format('YYYY-MM-DD')
   const watchMocHuongLuong = Form.useWatch('mocHuongLuong', form)
   const selectedBac = useMemo(() => bacLuongs.find((b) => b.id === watchBacLuongId), [watchBacLuongId])
   const watchLoaiLaoDong = Form.useWatch('loaiLaoDong', form) as LoaiLaoDong | undefined
@@ -631,13 +634,18 @@ export default function VienChucFormPage() {
     // Chốt chặn cuối: mốc lương đã khai thì giữ nguyên dù ô nhập bị đổi bằng cách khác
     const mocHuongLuongStr: string | undefined = khoaMocLuong ? heSoLucMo?.ngayHieuLuc : mocHuongLuong?.format('YYYY-MM-DD')
 
-    // Mốc xét nâng PCTN: kế toán soát và khai MỘT LẦN qua "Từ ngày" của dòng PC thâm niên. Hồ sơ đã có mốc thì lưu hồ sơ
-    // không bao giờ tự đổi mốc (kể cả khi sửa "Từ ngày"); chỉ phiếu nâng PCTN được phê duyệt mới chuyển mốc
+    // Mốc xét nâng PCTN theo "Từ ngày" của dòng PC thâm niên. Đơn vị khai MỘT LẦN (hồ sơ mới, chuyển đến), đã có mốc thì
+    // không đổi. Phòng VHXH, Quản trị sửa "Từ ngày" (hoặc hồ sơ đang thiếu mốc) thì mốc theo ngày đó. Không sửa thì giữ nguyên
+    // (VD xếp lần đầu hưởng muộn hơn mốc xét). Phiếu được phê duyệt tự chuyển mốc.
     const dongPctn = huongPctn ? (phuCaps || []).find((pc: any) => pc?.loaiPhuCapId === pcThamNienId) : undefined
     if (dongPctn) {
       const ngayPc = dongPctn.ngayHieuLuc ? dayjs(dongPctn.ngayHieuLuc).format('YYYY-MM-DD') : undefined
-      if (!dongPctn.id && !ngayPc) { message.error('Chọn "Từ ngày" (ngày bắt đầu hưởng mức hiện tại) cho phụ cấp thâm niên'); return }
-      if (ngayPc && !dongPctn.id && !khoaKhaiPctn && !vcData.mocHuongPctn) vcData.mocHuongPctn = ngayPc
+      const goc = dongPctn.id ? luongState.getActivePhuCaps(id!).find((x) => x.id === dongPctn.id) : undefined
+      if (!goc && !ngayPc) { message.error('Chọn "Từ ngày" (ngày bắt đầu hưởng mức hiện tại) cho phụ cấp thâm niên'); return }
+      const duocTheo = coQuyenSuaLuong
+        ? !vcData.mocHuongPctn || !goc || ngayPc !== goc.ngayHieuLuc
+        : !dongPctn.id && !khoaKhaiPctn && !vcData.mocHuongPctn
+      if (ngayPc && duocTheo) vcData.mocHuongPctn = ngayPc
     }
 
     // Mỗi loại phụ cấp chỉ một dòng (các mức ưu đãi tính là một loại)
@@ -655,8 +663,8 @@ export default function VienChucFormPage() {
     if (isEdit && vc) {
       updateVienChuc(id!, vcData, currentUser?.id, currentUser?.fullName)
 
-      // Mốc xét nâng PCTN do Quản trị nhập / sửa: ghi lịch sử
-      if (laQuanTri && huongPctn && (vc.mocHuongPctn ?? '') !== (vcData.mocHuongPctn ?? '')) {
+      // Mốc xét nâng PCTN đổi theo "Từ ngày" của PC thâm niên (Phòng VHXH, Quản trị sửa): ghi lịch sử
+      if (coQuyenSuaLuong && huongPctn && (vc.mocHuongPctn ?? '') !== (vcData.mocHuongPctn ?? '')) {
         luongState.addLichSuBienDong({
           vienChucId: id!, loai: 'PHU_CAP', truongThayDoi: 'Mốc xét nâng phụ cấp thâm niên',
           giaTriCu: formatDate(vc.mocHuongPctn) || '(trống)', giaTriMoi: formatDate(vcData.mocHuongPctn) || '(trống)',
@@ -1311,15 +1319,11 @@ export default function VienChucFormPage() {
           {duocHuongPctn && (
             <Col xs={24} sm={12} md={8}>
               {/* Mốc đang lưu giữ ẩn (căn cứ xét nâng hằng năm), không nhập tay: phiếu được duyệt hoặc ô "Từ ngày" của PC thâm niên cập nhật */}
-              {laQuanTri ? (
-                <Form.Item name="mocHuongPctn" label="Mốc xét nâng PCTN (Quản trị)" tooltip="Chỉ Quản trị nhập, để bổ sung hồ sơ thiếu mốc hoặc sửa theo quyết định. Có ghi lịch sử biến động.">
-                  <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chưa có mốc" />
-                </Form.Item>
-              ) : <Form.Item name="mocHuongPctn" hidden><Input /></Form.Item>}
+              <Form.Item name="mocHuongPctn" hidden><Input /></Form.Item>
               <Form.Item
                 label="Mốc hưởng PCTN (gợi ý từ BHXH)"
                 tooltip="Phần mềm tính từ tháng bắt đầu đóng BHXH + thời gian tập sự + 60 tháng, chỉ để tham khảo, không nhập. Mốc xét nâng thực tế lấy theo ngày hưởng phụ cấp thâm niên."
-                extra={watchMocPctn && !laQuanTri ? `Mốc đang dùng để xét nâng: ${dayjs(watchMocPctn).format('DD/MM/YYYY')}` : undefined}
+                extra={mocPctnLech ? <Text type="warning" style={{ fontSize: 13 }}>Mốc đang dùng để xét nâng {dayjs(watchMocPctn).format('DD/MM/YYYY')} khác "Từ ngày" của PC thâm niên</Text> : undefined}
               >
                 <Input disabled value={goiYMocPctn ? dayjs(goiYMocPctn).format('DD/MM/YYYY') : ''} placeholder="Chưa khai tháng đóng BHXH" />
               </Form.Item>

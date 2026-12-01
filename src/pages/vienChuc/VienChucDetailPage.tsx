@@ -315,7 +315,7 @@ export default function VienChucDetailPage() {
                     </Text>
                   </Descriptions.Item>
                 </>}
-                <Descriptions.Item label="Nâng lương trước thời hạn" span="filled">{vc.nangTruocHans?.length ? [...vc.nangTruocHans].sort((x, y) => y.nam - x.nam).map((l) => <div key={l.nam}><b>Năm {l.nam}</b>: {moTaLanNang(l)}</div>) : 'Chưa ghi nhận lần nào'}</Descriptions.Item>
+                <Descriptions.Item label="Nâng lương TTH (từ năm 2023)" span="filled">{vc.nangTruocHans?.length ? [...vc.nangTruocHans].sort((x, y) => y.nam - x.nam).map((l) => <div key={l.nam}><b>Năm {l.nam}</b>: {moTaLanNang(l)}</div>) : 'Chưa ghi nhận lần nào'}</Descriptions.Item>
                 <Descriptions.Item label="Ghi chú" span="filled">{vc.ghiChu || '-'}</Descriptions.Item>
               </Descriptions>
             ),

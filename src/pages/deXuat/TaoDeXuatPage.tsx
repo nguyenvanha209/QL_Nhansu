@@ -16,6 +16,7 @@ import PhuCapDieuChinhField from '@/components/PhuCapDieuChinhField'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
 import { nhanLuongTheoTien, duocTinhSoLieu } from '@/types/vienChuc'
 import type { VienChuc } from '@/types/vienChuc'
+import { mocPctnCua } from '@/utils/mocPctn'
 import { xuatExcelKiemTraDeXuat } from '@/utils/danhSachKiemTraDeXuat'
 import { soSanhTruong } from '@/utils/dinhMuc'
 import { soSanhVienChuc, formatDate, soSanhMaChucDanh } from '@/utils/helpers'
@@ -67,6 +68,8 @@ export default function TaoDeXuatPage() {
   const loaiPhuCaps = useDanhMucStore((s) => s.loaiPhuCaps)
   const loaiPctn = loaiPhuCaps.find((p) => p.ma === 'PC_THAM_NIEN')
   const loaiTnvk = loaiPhuCaps.find((p) => p.ma === 'PC_THAM_NIEN_VK')
+  // Mốc tăng PCTN hằng năm: một mốc duy nhất ở dòng PC thâm niên đang hưởng
+  const mocPctn = (vcId: string) => mocPctnCua(vcId, phuCapVienChucs, loaiPhuCaps)
   const nguoiTaiLen = currentUser?.fullName ?? ''
   // Bản PC thâm niên vượt khung đang hưởng (nếu có) - căn cứ % cũ và ngày đến hạn xét +1%
   const banTnvk = (vcId: string) => (loaiTnvk
@@ -177,8 +180,9 @@ export default function TaoDeXuatPage() {
       }])
       return
     }
-    // Phiếu PCTN: gợi ý mốc mới = mốc hưởng PCTN hiện tại + 1 năm, mức mới = mức cũ + 1%
-    const mocPctnMoi = vc.mocHuongPctn ? dayjs(vc.mocHuongPctn).add(1, 'year').format('YYYY-MM-DD') : undefined
+    // Phiếu PCTN: gợi ý mốc mới = mốc PC thâm niên đang hưởng + 1 năm, mức mới = mức cũ + 1%
+    const mocPctnCu = mocPctn(vc.id)
+    const mocPctnMoi = mocPctnCu ? dayjs(mocPctnCu).add(1, 'year').format('YYYY-MM-DD') : undefined
     // Mốc hưởng mặc định: nâng thường xuyên = ngày đến hạn nâng bậc; loại khác = hôm nay
     // Điều chỉnh: giữ mốc hưởng hiện tại (chỉ sửa khi văn bản đổi mốc) để phiếu chỉ đổi phụ cấp không tạo bản lương mới
     const mocMacDinh = laPctn ? mocPctnMoi : loaiDeXuat === 'NANG_BAC' ? denHan : loaiDeXuat === 'DIEU_CHINH' ? hsl.ngayHieuLuc : undefined
@@ -263,15 +267,16 @@ export default function TaoDeXuatPage() {
     setSelectedGoiY([])
   }
 
-  // ── Gợi ý viên chức đến kỳ nâng PCTN (mỗi năm +1% vào đúng ngày kỷ niệm mocHuongPctn) ──
+  // ── Gợi ý viên chức đến kỳ nâng PCTN (mỗi năm +1% vào đúng ngày kỷ niệm mốc PC thâm niên đang hưởng) ──
   const goiYPctnData = useMemo(() => {
     if (!laPctn) return []
     return vienChucs
       .filter((v) => !selectedDonVi || v.donViId === selectedDonVi)
-      .filter((v) => !!v.mocHuongPctn && duocHuongPctn(v))
+      .filter((v) => duocHuongPctn(v) && !!mocPctn(v.id))
       .filter((v) => !chiTiet.some((c) => c.vienChucId === v.id))
       .map((v) => {
-        const moc = dayjs(v.mocHuongPctn!)
+        const mocCu = mocPctn(v.id)!
+        const moc = dayjs(mocCu)
         // Ngày kỷ niệm trong năm được chọn (cùng tháng/ngày, khác năm)
         const anniversaryStr = `${dotNam}-${moc.format('MM-DD')}`
         const pctnHienTai = loaiPctn
@@ -280,7 +285,7 @@ export default function TaoDeXuatPage() {
         return {
           id: v.id,
           hoTen: `${v.ho} ${v.ten}`,
-          mocHuongPctn: v.mocHuongPctn!,
+          mocHuongPctn: mocCu,
           anniversaryStr,
           pctnHienTai,
           pctnMoi: pctnHienTai > 0 ? pctnHienTai + 1 : 5,
@@ -519,7 +524,7 @@ export default function TaoDeXuatPage() {
         {
           title: 'Mốc PCTN hiện tại', key: 'moc_cu', width: 130,
           render: (_: any, r: ChiTietDeXuat) => {
-            const moc = allVienChucs.find((v) => v.id === r.vienChucId)?.mocHuongPctn
+            const moc = mocPctn(r.vienChucId)
             return moc ? formatDate(moc) : <Text type="secondary">Chưa khai báo</Text>
           },
         },

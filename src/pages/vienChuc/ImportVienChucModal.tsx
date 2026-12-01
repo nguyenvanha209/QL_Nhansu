@@ -707,10 +707,20 @@ export default function ImportVienChucModal({ open, onClose }: Props) {
           const rMocTnn = readDate(row[COL.MOC_TNN])
           if (!rMocTnn.ok) warns.push(`Dòng ${i + 2} (${vc.ho} ${vc.ten}): "${COL.MOC_TNN}" sai định dạng ngày`)
           const mocTnnMoi = rMocTnn.ok ? rMocTnn.value : undefined
+          // Khai mới PC thâm niên qua file: bắt buộc có cột mốc, không tự lấy ngày nhập
+          const iThem = phuCapOps.findIndex((o) => o.action === 'add' && loaiPhuCaps.find((l) => l.id === o.loaiPhuCapId)?.ma === PC_THAM_NIEN)
+          if (iThem >= 0 && mocTnnMoi) {
+            phuCapOps[iThem].ngayHieuLuc = mocTnnMoi
+            patchVC.mocHuongPctn = mocTnnMoi
+          } else if (iThem >= 0) {
+            phuCapOps.splice(iThem, 1)
+            warns.push(`Dòng ${i + 2} (${vc.ho} ${vc.ten}): PC thâm niên chưa ghi "${COL.MOC_TNN}" - bỏ qua`)
+          }
           if (mocTnnMoi && pcRecs.tnn && mocTnnMoi !== cur.mocTnn && !coQuyenSuaLuong) {
             warns.push(`Dòng ${i + 2} (${vc.ho} ${vc.ten}): mốc PC thâm niên không sửa qua file - lập phiếu đề xuất`)
           } else if (mocTnnMoi && pcRecs.tnn && mocTnnMoi !== cur.mocTnn) {
             phuCapOps.push({ action: 'update', pcId: pcRecs.tnn.id, ngayHieuLuc: mocTnnMoi })
+            patchVC.mocHuongPctn = mocTnnMoi
             fieldChanges.push({
               key: 'mocTnn', nhom: 'Phụ cấp', label: 'Mốc thâm niên',
               oldDisplay: formatDate(cur.mocTnn ?? '') || '(trống)',

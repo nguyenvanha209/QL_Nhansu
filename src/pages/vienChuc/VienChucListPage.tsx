@@ -1,3 +1,4 @@
+import GopMocPctnModal from '@/components/GopMocPctnModal'
 import { useEffect, useState, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Table, Button, Input, Select, Space, Tag, Typography, Card, Tooltip, Popconfirm, App } from 'antd'
@@ -222,6 +223,8 @@ export default function VienChucListPage() {
           ]}
         />
       </Space>
+
+      <GopMocPctnModal />
 
       <Table
         dataSource={data}

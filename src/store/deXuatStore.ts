@@ -286,8 +286,9 @@ export const useDeXuatStore = create<DeXuatState>()(
               vienChucId: ct.vienChucId,
               loaiPhuCapId: loaiPctn.id,
               giaTri: cuoi.tyLe,
-              ngayHieuLuc: cuoi.thoiGianHuong,
-              ghiChu: `Xếp lần đầu theo đề xuất ${dx.ma}`,
+              // Một mốc duy nhất để tăng hằng năm; hưởng muộn hơn thì ghi ở ghi chú (truy lĩnh tính theo phiếu)
+              ngayHieuLuc: cuoi.mocXet,
+              ghiChu: `Xếp lần đầu theo đề xuất ${dx.ma}${cuoi.thoiGianHuong !== cuoi.mocXet ? ` - hưởng từ ${ngayVN(cuoi.thoiGianHuong)}` : ''}`,
               isActive: true,
               createdBy: actorId,
             })

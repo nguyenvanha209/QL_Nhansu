@@ -75,11 +75,12 @@ function xetNguoi(loai: LoaiDeXuat, v: VienChuc, k: KyPhieu, d: DuLieuGoiY): { t
     if (!dienPctn) return { trongKy: false, lyDo: 'Nhân viên - không hưởng phụ cấp thâm niên' }
     const pctn = ban('PC_THAM_NIEN')?.giaTri ?? 0
     if (!pctn) return { trongKy: false, lyDo: 'Chưa hưởng PCTN - xét xếp lần đầu' }
-    if (!v.mocHuongPctn) return { trongKy: false, lyDo: 'Hồ sơ chưa có mốc hưởng PCTN' }
-    const moc = `${k.nam}-${dayjs(v.mocHuongPctn).format('MM-DD')}`
-    if (moc < dayjs(v.mocHuongPctn).add(1, 'year').format('YYYY-MM-DD')) return { trongKy: false, moc, lyDo: `Mốc hưởng ${formatDate(v.mocHuongPctn)} - chưa đủ 12 tháng` }
+    const mocPctn = ban('PC_THAM_NIEN')?.ngayHieuLuc
+    if (!mocPctn) return { trongKy: false, lyDo: 'Chưa có ngày ở dòng PC thâm niên' }
+    const moc = `${k.nam}-${dayjs(mocPctn).format('MM-DD')}`
+    if (moc < dayjs(mocPctn).add(1, 'year').format('YYYY-MM-DD')) return { trongKy: false, moc, lyDo: `Mốc hưởng ${formatDate(mocPctn)} - chưa đủ 12 tháng` }
     const trongKy = moc >= tu && moc <= den
-    return { trongKy, moc, lyDo: trongKy ? `Đến mốc ${formatDate(moc)} (đang ${pctn}%)` : `Mốc hưởng ${formatDate(v.mocHuongPctn)} - nâng ngoài kỳ` }
+    return { trongKy, moc, lyDo: trongKy ? `Đến mốc ${formatDate(moc)} (đang ${pctn}%)` : `Mốc hưởng ${formatDate(mocPctn)} - nâng ngoài kỳ` }
   }
   // Xếp PCTN lần đầu: CBQL, giáo viên chưa hưởng, đã khai BHXH, đủ 5 năm đến hết kỳ
   if (!dienPctn) return { trongKy: false, lyDo: 'Nhân viên - không hưởng phụ cấp thâm niên' }

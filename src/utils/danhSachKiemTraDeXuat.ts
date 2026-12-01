@@ -1,5 +1,8 @@
 // Danh sách Excel (A4 ngang) để kế toán in ra kiểm tra trước khi trình duyệt: phiếu nâng bậc lương thường xuyên,
 // nâng phụ cấp thâm niên, xếp phụ cấp thâm niên nhà giáo lần đầu. Xuất theo dữ liệu đang có trên màn hình (kể cả chưa lưu).
+import { mocPctnCua } from '@/utils/mocPctn'
+import { useLuongStore } from '@/store/luongStore'
+import { useDanhMucStore } from '@/store/danhMucStore'
 import dayjs from 'dayjs'
 import { vietHoaDauTu } from '@/utils/helpers'
 import type { ChiTietDeXuat, LoaiDeXuat } from '@/types/deXuat'
@@ -53,7 +56,7 @@ function cacCot(loai: LoaiDeXuat): Cot[] {
     const cu = 'Phụ cấp thâm niên đang hưởng'
     return [...dau,
       { nhom: cu, ten: 'Mức (%)', rong: 9, giua: true, lay: (c) => c.pctnCu ?? 0 },
-      { nhom: cu, ten: 'Mốc hưởng', rong: 12, giua: true, lay: (_, vc) => ngay(vc?.mocHuongPctn) },
+      { nhom: cu, ten: 'Mốc hưởng', rong: 12, giua: true, lay: (c) => ngay(mocPctnCua(c.vienChucId, useLuongStore.getState().phuCapVienChucs, useDanhMucStore.getState().loaiPhuCaps)) },
       { nhom: 'Đề nghị', ten: 'Mức (%)', rong: 9, giua: true, lay: (c) => c.pctnMoi ?? 0 },
       { nhom: 'Đề nghị', ten: 'Mốc hưởng mới', rong: 12, giua: true, lay: (c) => ngay(c.ngayHieuLuc) },
       { ten: 'Lý do / ghi chú', rong: 34, lay: (c, vc) => ghep(c.lyDo, gc(c, vc)) },

@@ -1,4 +1,3 @@
-import { du5NamTuHoSo, tapSuToiDa } from '@/utils/pctnLanDau'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
@@ -179,19 +178,6 @@ export default function VienChucFormPage() {
   const watchDonViSom = Form.useWatch('donViId', form) as string | undefined
   const khoiForm = khoiCuaLoai(donVis.find((d) => d.id === (watchDonViSom ?? scopeDonViId ?? vc?.donViId))?.loai)
   const watchVtvl = Form.useWatch('vtvl', form) as string | undefined
-  // Mốc PCTN gợi ý từ BHXH: ngày kỷ niệm gần nhất của ngày đủ 5 năm (chưa đủ thì chính ngày dự kiến đủ) - chỉ tham khảo
-  const watchMocPctn = Form.useWatch('mocHuongPctn', { form, preserve: true }) as dayjs.Dayjs | undefined
-  const watchBhxhGd = Form.useWatch('batDauBhxhGd', form) as dayjs.Dayjs | undefined
-  const watchTapSu = Form.useWatch('thangTapSu', form) as number | string | null | undefined
-  const goiYMocPctn = useMemo(() => {
-    if (!watchBhxhGd) return undefined
-    const loaiDv = donVis.find((d) => d.id === (watchDonViSom ?? scopeDonViId ?? vc?.donViId))?.loai
-    const tapSu = watchTapSu == null || watchTapSu === '' ? tapSuToiDa(loaiDv) : Number(watchTapSu)
-    const du = du5NamTuHoSo(dayjs(watchBhxhGd).format('YYYY-MM'), tapSu)
-    if (!du) return undefined
-    const soNam = dayjs().diff(dayjs(du), 'year')
-    return soNam > 0 ? dayjs(du).add(soNam, 'year').format('YYYY-MM-DD') : du
-  }, [watchBhxhGd, watchTapSu, watchDonViSom, scopeDonViId, vc?.donViId, donVis])
   const watchKhongBhxh = Form.useWatch('khongThamGiaBhxh', form) as boolean | undefined
   const watchChucDanhIdRaw = Form.useWatch('chucDanhId', form) as string | undefined
   const duocHuongPctn = coPhuCapThamNien(watchVtvl, chucDanhs.find((c) => c.id === watchChucDanhIdRaw)?.nhom)
@@ -395,9 +381,6 @@ export default function VienChucFormPage() {
   }, [duocHuongPctn, watchPhuCaps, loaiPhuCaps])
 
   const watchBacLuongId = Form.useWatch('bacLuongId', form)
-  const ngayPctnDangGhi = (watchPhuCaps as { loaiPhuCapId?: string; ngayHieuLuc?: dayjs.Dayjs }[] | undefined)
-    ?.find((p) => p?.loaiPhuCapId && loaiPhuCaps.find((l) => l.id === p.loaiPhuCapId)?.ma === 'PC_THAM_NIEN')?.ngayHieuLuc
-  const mocPctnLech = !!watchMocPctn && !!ngayPctnDangGhi && dayjs(watchMocPctn).format('YYYY-MM-DD') !== dayjs(ngayPctnDangGhi).format('YYYY-MM-DD')
   const watchMocHuongLuong = Form.useWatch('mocHuongLuong', form)
   const selectedBac = useMemo(() => bacLuongs.find((b) => b.id === watchBacLuongId), [watchBacLuongId])
   const watchLoaiLaoDong = Form.useWatch('loaiLaoDong', form) as LoaiLaoDong | undefined
@@ -443,7 +426,6 @@ export default function VienChucFormPage() {
       ngayVaoDonVi: dayjs(vc.ngayVaoDonVi),
       ngayHetTapSu: vc.ngayHetTapSu ? dayjs(vc.ngayHetTapSu) : undefined,
       ngayVaoBienChe: vc.ngayVaoBienChe ? dayjs(vc.ngayVaoBienChe) : undefined,
-      mocHuongPctn: vc.mocHuongPctn ? dayjs(vc.mocHuongPctn) : undefined,
       batDauBhxhGd: vc.batDauBhxhGd ? dayjs(`${vc.batDauBhxhGd}-01`) : undefined,
       thangTapSu: vc.thangTapSu,
       ngayBoNhiemKeToan: vc.boNhiemKeToan?.ngay ? dayjs(vc.boNhiemKeToan.ngay) : undefined,
@@ -588,7 +570,7 @@ export default function VienChucFormPage() {
       ngayVaoDonVi: values.ngayVaoDonVi?.format('YYYY-MM-DD'),
       ngayHetTapSu: values.ngayHetTapSu?.format('YYYY-MM-DD'),
       ngayVaoBienChe: values.ngayVaoBienChe?.format('YYYY-MM-DD'),
-      mocHuongPctn: values.mocHuongPctn?.format('YYYY-MM-DD'),
+      mocHuongPctn: vc?.mocHuongPctn,
       batDauBhxhGd: values.khongThamGiaBhxh ? undefined : values.batDauBhxhGd ? values.batDauBhxhGd.format('YYYY-MM') : undefined,
       khongThamGiaBhxh: values.khongThamGiaBhxh ? true : undefined,
       thangTapSu: values.thangTapSu == null || values.thangTapSu === '' ? undefined : Number(values.thangTapSu),
@@ -642,10 +624,8 @@ export default function VienChucFormPage() {
       const ngayPc = dongPctn.ngayHieuLuc ? dayjs(dongPctn.ngayHieuLuc).format('YYYY-MM-DD') : undefined
       const goc = dongPctn.id ? luongState.getActivePhuCaps(id!).find((x) => x.id === dongPctn.id) : undefined
       if (!goc && !ngayPc) { message.error('Chọn "Từ ngày" (ngày bắt đầu hưởng mức hiện tại) cho phụ cấp thâm niên'); return }
-      const duocTheo = coQuyenSuaLuong
-        ? !vcData.mocHuongPctn || !goc || ngayPc !== goc.ngayHieuLuc
-        : !dongPctn.id && !khoaKhaiPctn && !vcData.mocHuongPctn
-      if (ngayPc && duocTheo) vcData.mocHuongPctn = ngayPc
+      // Ngày vừa khai mới, hoặc Phòng / Quản trị vừa sửa: bản lưu mocHuongPctn đi theo
+      if (ngayPc && (!goc || (coQuyenSuaLuong && ngayPc !== goc.ngayHieuLuc)) && !(khoaKhaiPctn && !goc)) vcData.mocHuongPctn = ngayPc
     }
 
     // Mỗi loại phụ cấp chỉ một dòng (các mức ưu đãi tính là một loại)
@@ -1316,19 +1296,6 @@ export default function VienChucFormPage() {
             </Col>
           )}
           </>)}
-          {duocHuongPctn && (
-            <Col xs={24} sm={12} md={8}>
-              {/* Mốc đang lưu giữ ẩn (căn cứ xét nâng hằng năm), không nhập tay: phiếu được duyệt hoặc ô "Từ ngày" của PC thâm niên cập nhật */}
-              <Form.Item name="mocHuongPctn" hidden><Input /></Form.Item>
-              <Form.Item
-                label="Mốc hưởng PCTN (gợi ý từ BHXH)"
-                tooltip="Phần mềm tính từ tháng bắt đầu đóng BHXH + thời gian tập sự + 60 tháng, chỉ để tham khảo, không nhập. Mốc xét nâng thực tế lấy theo ngày hưởng phụ cấp thâm niên."
-                extra={mocPctnLech ? <Text type="warning" style={{ fontSize: 13 }}>Mốc đang dùng để xét nâng {dayjs(watchMocPctn).format('DD/MM/YYYY')} khác "Từ ngày" của PC thâm niên</Text> : undefined}
-              >
-                <Input disabled value={goiYMocPctn ? dayjs(goiYMocPctn).format('DD/MM/YYYY') : ''} placeholder="Chưa khai tháng đóng BHXH" />
-              </Form.Item>
-            </Col>
-          )}
         </Row>
         {!duocHuongPctn && watchVtvl && (
           <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 12 }}>
@@ -1455,9 +1422,6 @@ export default function VienChucFormPage() {
                             if (selected) {
                               const current = form.getFieldValue('phuCaps')
                               current[name].giaTri = selected.giaTri
-                              // Dòng mới PC thâm niên: mặc định từ mốc hưởng PCTN
-                              const moc = form.getFieldValue('mocHuongPctn')
-                              if (!current[name].id && selected.ma === 'PC_THAM_NIEN' && moc) current[name].ngayHieuLuc = moc
                               form.setFieldsValue({ phuCaps: [...current] })
                             }
                           }}

@@ -1,3 +1,4 @@
+import { pctnDangHuong } from '@/utils/mocPctn'
 import { moTaLanNang } from '@/utils/nangTruocHan'
 import { useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
@@ -74,6 +75,8 @@ export default function VienChucDetailPage() {
   if (!vc) return <Result status="404" title="Không tìm thấy hồ sơ" extra={<Button onClick={() => navigate('/vien-chuc')}>Quay lại</Button>} />
   if (scopeDonViId && vc.donViId !== scopeDonViId) return <Result status="403" title="Không có quyền xem" />
 
+  // % và mốc PC thâm niên: đúng dữ liệu kế toán đã nhập ở dòng phụ cấp, không suy đoán
+  const pcTn = pctnDangHuong(vc.id, allPhuCaps, loaiPhuCaps)
   const donVi = donVis.find((d) => d.id === vc.donViId)
   const chucDanh = chucDanhs.find((c) => c.id === vc.chucDanhId)
   const activeHeSo = heSoHistory.find((h) => h.isActive)
@@ -287,7 +290,10 @@ export default function VienChucDetailPage() {
                 <Descriptions.Item label="Nhiệm vụ chính">{vc.nhiemVuChinh ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="Trình độ khác">{vc.trinhDoKhac ?? '-'}</Descriptions.Item>
                 {coPhuCapThamNien(vc.vtvl) && (
-                  <Descriptions.Item label="Mốc hưởng PCTN">{vc.mocHuongPctn ? formatDate(vc.mocHuongPctn) : '-'}</Descriptions.Item>
+                  <Descriptions.Item label="Phụ cấp thâm niên">{pcTn ? `${String(pcTn.giaTri).replace('.', ',')}%` : 'Chưa hưởng'}</Descriptions.Item>
+                )}
+                {coPhuCapThamNien(vc.vtvl) && (
+                  <Descriptions.Item label="Mốc tăng PCTN hằng năm">{pcTn ? formatDate(pcTn.ngayHieuLuc) : '-'}</Descriptions.Item>
                 )}
                 {vc.congViec === 'KE_TOAN' && (
                   <Descriptions.Item label="Mốc bổ nhiệm, phân công kế toán gần nhất">

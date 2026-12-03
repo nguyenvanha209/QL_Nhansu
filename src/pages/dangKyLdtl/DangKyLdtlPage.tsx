@@ -25,6 +25,7 @@ import { soSanhTruong } from '@/utils/dinhMuc'
 import { formatDate, formatDatetime, vietHoaDauTu } from '@/utils/helpers'
 import { laNguoiLap, laPheDuyet, laThamDinh, laThuTruong } from '@/utils/dangKyLdtlQuyTrinh'
 import type { QuyenDangKy } from '@/utils/dangKyLdtlQuyTrinh'
+import BaoTangGiamTab from './BaoTangGiamTab'
 
 const { Text, Title } = Typography
 
@@ -141,9 +142,17 @@ export default function DangKyLdtlPage() {
   }
 
   const dvDangChon = scopeDonViId ?? donViChon ?? ''
+  const theMo = params.get('tab') === 'bao' || params.get('bao') ? 'bao' : 'dk'
+  if (theMo === 'bao') return (
+    <Card>
+      <Title level={4} style={{ marginTop: 0 }}>Đăng ký lao động tiền lương</Title>
+      <Tabs activeKey="bao" onChange={(k) => setParams(k === 'bao' ? { tab: 'bao' } : {})} items={[{ key: 'dk', label: 'Đăng ký 6 tháng' }, { key: 'bao', label: 'Báo tăng, giảm', children: <BaoTangGiamTab /> }]} />
+    </Card>
+  )
   return (
     <Card>
       <Title level={4} style={{ marginTop: 0 }}>Đăng ký lao động tiền lương</Title>
+      <Tabs activeKey="dk" onChange={(k) => setParams(k === 'bao' ? { tab: 'bao' } : {})} items={[{ key: 'dk', label: 'Đăng ký 6 tháng' }, { key: 'bao', label: 'Báo tăng, giảm' }]} />
       <Text type="secondary">Lập từ hồ sơ lương hiện hưởng của đơn vị; Thủ trưởng duyệt, Phòng Văn hóa - Xã hội thẩm định, Lãnh đạo Phòng phê duyệt.</Text>
       <Space wrap style={{ margin: '16px 0' }}>
         <InputNumber value={nam} onChange={(v) => setNam(v ?? md.nam)} min={2020} max={2100} style={{ width: 100 }} aria-label="Năm" />

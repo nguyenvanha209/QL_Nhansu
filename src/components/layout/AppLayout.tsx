@@ -105,7 +105,9 @@ export default function AppLayout() {
     coLap: hasPermission('dangKyLdtl', 'write'), coThuTruong: hasPermission('dangKyLdtl', 'approve'),
     coThamDinh: hasPermission('dangKyLdtl', 'thamDinh'), coPheDuyet: hasPermission('dangKyLdtl', 'pheDuyet'),
   }
-  const soDangKyCho = dangKys.filter((b) => choToiXuLy(b, quyenDangKy)).length
+  const baoTangGiams = useDangKyLdtlStore((s) => s.baoTangGiams) ?? []
+  // Đăng ký và báo tăng, giảm lao động tiền lương chờ chính tài khoản này xử lý
+  const soDangKyCho = dangKys.filter((b) => choToiXuLy(b, quyenDangKy)).length + baoTangGiams.filter((b) => choToiXuLy(b as never, quyenDangKy)).length
   const coChucNangTruong = (q: boolean) => q && laDonViTruong
   const soThongBaoMoi = useThongBaoMoi()
   const soDeXuatCho = useDeXuatCanXuLy()
@@ -157,7 +159,7 @@ export default function AppLayout() {
       hasPermission('dangKyLdtl', 'read') && {
         key: '/dang-ky-ldtl', icon: <ScheduleOutlined />,
         label: <NhanMenu ten="Đăng ký LĐTL" soCho={soDangKyCho} />,
-        title: 'Đăng ký lao động tiền lương theo kỳ 6 tháng',
+        title: 'Đăng ký lao động tiền lương theo kỳ 6 tháng; báo tăng, giảm lao động tiền lương',
       },
       // Cuối nhóm, tên đầy đủ hai dòng; số đỏ = chờ bạn xử lý, số xanh = phiếu đang trong quy trình (cả tài khoản trường) để không quên
       hasPermission('deXuat', 'read') && {

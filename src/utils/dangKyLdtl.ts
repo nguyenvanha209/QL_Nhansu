@@ -43,7 +43,7 @@ export function lapDongDangKy(d: DuLieuLapDangKy): DongDangKy[] {
     if (v.ngaySinh && v.gioiTinh) {
       const huu = calcPensionStartDate(v.ngaySinh, v.gioiTinh)
       const ngay = `${huu.getFullYear()}-${String(huu.getMonth() + 1).padStart(2, '0')}-${String(huu.getDate()).padStart(2, '0')}`
-      if (ngay >= tu && ngay <= den) ghiChu.push(`Nghỉ hưu từ ${ngay.slice(5, 7)}/${ngay.slice(0, 4)}`)
+      if (ngay >= tu && ngay <= den) ghiChu.push(`Nghỉ hưu từ ${ngay.split('-').reverse().join('/')}`)
     }
     if (nhanLuongTheoTien(v) && v.mucLuongTien) ghiChu.push(`Lương ${v.mucLuongTien.toLocaleString('vi-VN')} đ/tháng`)
     return {

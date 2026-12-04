@@ -31,10 +31,19 @@ export function tinhHeSo(tp: Pick<ThanhPhanLuong, 'heSo' | 'pcChucVu' | 'vkPct' 
   return { vkHs, tnnHs, udHs, tong, tongTn }
 }
 
-/** Số tháng truy lĩnh: từ tháng hưởng đến tháng "tính đến", tính cả hai đầu */
+/** Ngày trong tháng của mốc hưởng từ đó trở về trước thì tính tròn tháng đó; sau ngày này tính từ tháng sau (anh Hạ chốt 04/12/2026) */
+export const NGAY_CHOT_TRUY_LINH = 15
+
+/**
+ * Số tháng truy lĩnh: từ tháng hưởng đến tháng "tính đến", tính cả hai đầu. Mốc hưởng từ ngày 01 đến ngày 15 tính tròn
+ * tháng đó; từ ngày 16 trở đi tính từ tháng sau (VD mốc 29/11/2026 tính đến 31/12/2026: 1 tháng).
+ */
 export function soThangTruyLinh(thoiGianHuong: string, tinhDen: string): number {
   if (!ngayHopLe(thoiGianHuong) || !ngayHopLe(tinhDen)) return 0
-  const [y1, m1] = thoiGianHuong.split('-').map(Number)
+  const [y0, m0, ngay] = thoiGianHuong.split('-').map(Number)
+  const sau = ngay > NGAY_CHOT_TRUY_LINH
+  const y1 = sau && m0 === 12 ? y0 + 1 : y0
+  const m1 = sau ? (m0 % 12) + 1 : m0
   const [y2, m2] = tinhDen.split('-').map(Number)
   return Math.max(0, (y2 - y1) * 12 + (m2 - m1) + 1)
 }
@@ -135,7 +144,7 @@ export function lapDongTruyLinh(d: DuLieuLapBang): { luong: DongTruyLinhLuong[];
       .map((ct) => ({ dx, ct })))
   /** Ghi chú cho người hưởng từ kỳ trước, phê duyệt muộn */
   const ghiChuTruyLinhMuon = (dx: DeXuatLuong, ct: ChiTietDeXuat) => (ct.ngayHieuLuc < tu
-    ? `Truy lĩnh từ ${ct.ngayHieuLuc.slice(5, 7)}/${ct.ngayHieuLuc.slice(0, 4)} (phê duyệt ${ngayDuyet(dx).split('-').reverse().join('/')})`
+    ? `Truy lĩnh từ ${ct.ngayHieuLuc.split('-').reverse().join('/')} (phê duyệt ${ngayDuyet(dx).split('-').reverse().join('/')})`
     : undefined)
   /**
    * Người nghỉ hưu trước khi hết kỳ (anh Hạ chốt 29/11/2026): vẫn nâng đúng mốc, truy lĩnh đến hết tháng nghỉ hưu.
@@ -283,7 +292,6 @@ export interface ThongTinKy {
   truongPhong?: string
 }
 
-const thangNam = (d?: string) => (d && ngayHopLe(d) ? `${d.slice(5, 7)}/${d.slice(0, 4)}` : '')
 const ngayVn = (d?: string) => (d && ngayHopLe(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '')
 const so = (n: number) => (n ? n : '')
 
@@ -339,7 +347,7 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
       return [i + 1, d.hoTen,
         d.cu.maNgach, d.cu.bac ?? '', d.cu.heSo, so(d.cu.pcChucVu), so(d.cu.pcTrachNhiem), d.cu.vkPct ? d.cu.vkPct / 100 : '', so(c.vkHs), d.cu.tnnPct ? d.cu.tnnPct / 100 : '', so(c.tnnHs), so(c.udHs), so(d.cu.baoLuu), c.tong,
         d.moi.maNgach, d.moi.bac ?? '', d.moi.heSo, so(d.moi.pcChucVu), so(d.moi.pcTrachNhiem), d.moi.vkPct ? d.moi.vkPct / 100 : '', so(m.vkHs), d.moi.tnnPct ? d.moi.tnnPct / 100 : '', so(m.tnnHs), so(m.udHs), so(d.moi.baoLuu), m.tong,
-        thangNam(d.thoiGianHuong), thangNam(d.mocLanSau), chenhLechLuong(d), d.soThang, truyLinhLuong(d)]
+        ngayVn(d.thoiGianHuong), ngayVn(d.mocLanSau), chenhLechLuong(d), d.soThang, truyLinhLuong(d)]
     })
     const tong = tongBang(b).luong
     const dongCong: O[] = [null, 'Cộng', ...Array(soCot - 2).fill(null)]
@@ -380,7 +388,7 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
         ...[5, 6, 7, 11].map((k) => g(rCong + k, 0, rCong + k, 9)),
         ...[4, 5, 6, 7, 11].map((k) => g(rCong + k, 16, rCong + k, soCot - 1)),
       ],
-      rongCot: [4, 20, 9, 4, 6, 5, 5, 4, 5, 4, 5, 5, 5, 6, 9, 4, 6, 5, 5, 4, 5, 4, 5, 5, 5, 6, 7, 7, 7, 6, 7],
+      rongCot: [4, 20, 9, 4, 6, 5, 5, 4, 5, 4, 5, 5, 5, 6, 9, 4, 6, 5, 5, 4, 5, 4, 5, 5, 5, 6, 10, 10, 7, 6, 7],
       bang: [{ tu: bdTd, den: rCong, soDongTieuDe: td.length, soCot }],
       tieuDe: [3, 4],
       dam: [1, rCong, rCong + 5, rCong + 6, rCong + 7, rCong + 11],
@@ -414,8 +422,8 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
       const c = tinhHeSo(d.cu)
       const m = tinhHeSo(d.moi)
       return [i + 1, d.hoTen, d.gioiTinh === 'NAM' ? ngayVn(d.ngaySinh) : '', d.gioiTinh === 'NAM' ? '' : ngayVn(d.ngaySinh), d.thamNien ?? '',
-        d.maNgach, d.cu.bac ?? '', d.cu.heSo, d.cu.vkPct ? d.cu.vkPct / 100 : '', so(c.vkHs), so(d.cu.pcChucVu), d.cu.tnnPct ? d.cu.tnnPct / 100 : '', so(c.tnnHs), c.tongTn, thangNam(d.mocCu),
-        d.moi.bac ?? '', d.moi.heSo, d.moi.vkPct ? d.moi.vkPct / 100 : '', so(m.vkHs), so(d.moi.pcChucVu), d.moi.tnnPct ? d.moi.tnnPct / 100 : '', so(m.tnnHs), m.tongTn, thangNam(d.mocLanSau), thangNam(d.thoiGianHuong),
+        d.maNgach, d.cu.bac ?? '', d.cu.heSo, d.cu.vkPct ? d.cu.vkPct / 100 : '', so(c.vkHs), so(d.cu.pcChucVu), d.cu.tnnPct ? d.cu.tnnPct / 100 : '', so(c.tnnHs), c.tongTn, ngayVn(d.mocCu),
+        d.moi.bac ?? '', d.moi.heSo, d.moi.vkPct ? d.moi.vkPct / 100 : '', so(m.vkHs), so(d.moi.pcChucVu), d.moi.tnnPct ? d.moi.tnnPct / 100 : '', so(m.tnnHs), m.tongTn, ngayVn(d.mocLanSau), ngayVn(d.thoiGianHuong),
         chenhLechPctn(d), d.soThang, truyLinhPctn(d)]
     })
     const tong = tongBang(b).pctn
@@ -452,7 +460,7 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
         ...[5, 6, 7, 11].map((k) => g(rCong + k, 0, rCong + k, 9)),
         ...[4, 5, 6, 7, 11].map((k) => g(rCong + k, 15, rCong + k, soCot - 1)),
       ],
-      rongCot: [4, 20, 9, 9, 9, 9, 4, 6, 6, 6, 6, 6, 6, 7, 7, 4, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 8],
+      rongCot: [4, 20, 9, 9, 9, 9, 4, 6, 6, 6, 6, 6, 6, 7, 10, 4, 6, 6, 6, 6, 6, 6, 7, 10, 10, 7, 7, 8],
       bang: [{ tu: bdTd, den: rCong, soDongTieuDe: td.length, soCot }],
       tieuDe: [3, 4],
       dam: [1, rCong, rCong + 5, rCong + 6, rCong + 7, rCong + 11],

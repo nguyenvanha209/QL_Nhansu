@@ -26,7 +26,7 @@ const { Text, Title } = Typography
 
 const d3 = (n?: number) => (n ? Number(n.toFixed(3)).toLocaleString('vi-VN', { maximumFractionDigits: 3 }) : '')
 const pct = (n?: number) => (n ? `${n}%` : '')
-const thangNam = (d?: string) => (d ? `${d.slice(5, 7)}/${d.slice(0, 4)}` : '')
+const thangNam = (d?: string) => formatDate(d)
 const CHUC_VU_THU_TRUONG = ['HT', 'GD', 'TRP', 'CVP']
 
 /**
@@ -205,6 +205,11 @@ function ChiTietBang(p: {
     pctn: ban.pctn.map((x) => ({ ...x, soThang: soThangTruyLinh(x.thoiGianHuong, x.huongDen && x.huongDen < d ? x.huongDen : d) })),
   })
 
+  // Số tháng khác quy tắc hiện hành (bảng lập trước khi chốt ngày 15, hoặc sửa tay) - cho kế toán tính lại
+  const thangDung = (x: DongTruyLinhLuong | DongTruyLinhPctn) => soThangTruyLinh(x.thoiGianHuong, x.huongDen && x.huongDen < ban.tinhDen ? x.huongDen : ban.tinhDen)
+  const lechThang = [...ban.luong, ...ban.pctn].filter((x) => x.soThang !== thangDung(x))
+  const tinhLaiThang = () => doi({ ...ban, luong: ban.luong.map((x) => ({ ...x, soThang: thangDung(x) })), pctn: ban.pctn.map((x) => ({ ...x, soThang: thangDung(x) })) })
+
   const capNhatTuPhieu = () => {
     const moi = p.lapLai(ban.tinhDen)
     // Giữ ghi chú, thâm niên, số tháng đã sửa tay của người vẫn còn trong danh sách
@@ -237,7 +242,18 @@ function ChiTietBang(p: {
     })
   }
 
-  const xuat = () => xuatExcelTruyLinh(ban, { tenDonVi: p.tenDonVi, thuTruong: p.thuTruong, truongPhong: p.truongPhong })
+  // Excel lấy đúng số liệu đang hiện trên màn hình; còn người khác quy tắc số tháng thì hỏi trước khi xuất
+  const xuatBang = (b: BangTruyLinh) => xuatExcelTruyLinh(b, { tenDonVi: p.tenDonVi, thuTruong: p.thuTruong, truongPhong: p.truongPhong })
+  const xuat = () => {
+    if (!lechThang.length) { xuatBang(ban); return }
+    const daTinh = { ...ban, luong: ban.luong.map((x) => ({ ...x, soThang: thangDung(x) })), pctn: ban.pctn.map((x) => ({ ...x, soThang: thangDung(x) })) }
+    modal.confirm({
+      title: `${lechThang.length} người có số tháng truy lĩnh khác quy tắc ngày 15`,
+      content: suaDuoc ? 'Tính lại số tháng (cả trên màn hình) rồi xuất Excel? Nhớ bấm Lưu để giữ.' : 'Bảng chưa được tính lại - đơn vị phải tính lại và trình lại. Vẫn xuất theo số đang có?',
+      okText: suaDuoc ? 'Tính lại và xuất' : 'Vẫn xuất', cancelText: 'Huỷ',
+      onOk: () => { if (suaDuoc) { doi(daTinh); xuatBang(daTinh) } else xuatBang(ban) },
+    })
+  }
 
   // ── Cột bảng ──
   const cotLuong = (ten: string, k: 'cu' | 'moi') => ({
@@ -286,8 +302,8 @@ function ChiTietBang(p: {
     cotTen('luong'),
     cotLuong('Lương đang hưởng', 'cu'),
     cotLuong('Lương mới', 'moi'),
-    { title: 'Thời gian hưởng', key: 'tgh', width: 80, align: 'center' as const, render: (_: unknown, d: DongTruyLinhLuong) => thangNam(d.thoiGianHuong) },
-    { title: 'Mốc xét lần sau', key: 'moc', width: 80, align: 'center' as const, render: (_: unknown, d: DongTruyLinhLuong) => thangNam(d.mocLanSau) },
+    { title: 'Thời gian hưởng', key: 'tgh', width: 105, align: 'center' as const, render: (_: unknown, d: DongTruyLinhLuong) => thangNam(d.thoiGianHuong) },
+    { title: 'Mốc xét lần sau', key: 'moc', width: 105, align: 'center' as const, render: (_: unknown, d: DongTruyLinhLuong) => thangNam(d.mocLanSau) },
     { title: 'HS chênh lệch', key: 'cl', width: 76, align: 'right' as const, render: (_: unknown, d: DongTruyLinhLuong) => d3(chenhLechLuong(d)) },
     cotSoThang('luong'),
     { title: 'Tổng HS truy lĩnh', key: 'tl', width: 90, align: 'right' as const, onCell: () => ({ style: { background: '#eef4fd' } }), render: (_: unknown, d: DongTruyLinhLuong) => <b>{d3(truyLinhLuong(d))}</b> },
@@ -304,7 +320,7 @@ function ChiTietBang(p: {
       { title: 'PCCV', key: `${k}cv`, width: 54, align: 'right' as const, render: (_: unknown, d: DongTruyLinhPctn) => d3(d[k].pcChucVu) },
       { title: 'PC thâm niên', key: `${k}tn`, width: 96, align: 'right' as const, render: (_: unknown, d: DongTruyLinhPctn) => (d[k].tnnPct ? <span>{pct(d[k].tnnPct)} <Text type="secondary">({d3(tinhHeSo(d[k] as Tn).tnnHs)})</Text></span> : '') },
       { title: 'Tổng', key: `${k}tong`, width: 66, align: 'right' as const, render: (_: unknown, d: DongTruyLinhPctn) => <b>{d3(tinhHeSo(d[k] as Tn).tongTn)}</b> },
-      { title: tenMoc, key: `${k}moc`, width: 80, align: 'center' as const, render: (_: unknown, d: DongTruyLinhPctn) => thangNam(moc(d)) },
+      { title: tenMoc, key: `${k}moc`, width: 105, align: 'center' as const, render: (_: unknown, d: DongTruyLinhPctn) => thangNam(moc(d)) },
     ],
   })
   const colsPctn = [
@@ -321,7 +337,7 @@ function ChiTietBang(p: {
     { title: 'Mã CDNN', key: 'ma', width: 92, align: 'center' as const, render: (_: unknown, d: DongTruyLinhPctn) => d.maNgach },
     cotTn('Lương đã hưởng', 'cu', (d) => d.mocCu, 'Mốc hưởng'),
     cotTn('Lương được nâng', 'moi', (d) => d.mocLanSau, 'Mốc lần sau'),
-    { title: 'Thời gian hưởng', key: 'tgh', width: 80, align: 'center' as const, render: (_: unknown, d: DongTruyLinhPctn) => thangNam(d.thoiGianHuong) },
+    { title: 'Thời gian hưởng', key: 'tgh', width: 105, align: 'center' as const, render: (_: unknown, d: DongTruyLinhPctn) => thangNam(d.thoiGianHuong) },
     { title: 'HS chênh lệch', key: 'cl', width: 76, align: 'right' as const, render: (_: unknown, d: DongTruyLinhPctn) => d3(chenhLechPctn(d)) },
     cotSoThang('pctn'),
     { title: 'Tổng HS truy lĩnh', key: 'tl', width: 90, align: 'right' as const, onCell: () => ({ style: { background: '#eef4fd' } }), render: (_: unknown, d: DongTruyLinhPctn) => <b>{d3(truyLinhPctn(d))}</b> },
@@ -362,6 +378,12 @@ function ChiTietBang(p: {
               : <div style={{ marginTop: 4 }}>Bảng đang chờ duyệt - Trưởng phòng trả lại để đơn vị cập nhật, hoặc lập bổ sung ở kỳ sau.</div>}
           </>}
         />
+      )}
+      {ban.trangThai !== 'DA_DUYET' && lechThang.length > 0 && (
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+          title={`${lechThang.length} người có số tháng truy lĩnh khác quy tắc: mốc từ ngày 01 đến 15 tính tròn tháng, từ ngày 16 tính từ tháng sau`}
+          description={lechThang.map((x) => `${x.hoTen} (mốc ${formatDate(x.thoiGianHuong)}: ${x.soThang} → ${thangDung(x)} tháng)`).join('; ')}
+          action={suaDuoc ? <Button size="small" type="primary" onClick={tinhLaiThang}>Tính lại số tháng</Button> : undefined} />
       )}
       {ban.trangThai === 'TRA_LAI' && ban.yKienDuyet && (
         <Alert type="error" showIcon style={{ marginBottom: 12 }} title="Trưởng phòng trả lại để sửa" description={ban.yKienDuyet} />

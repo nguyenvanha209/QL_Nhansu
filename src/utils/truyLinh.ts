@@ -308,6 +308,15 @@ function khoiKy(soCot: number, cotPhai: number, ky: ThongTinKy, nam: number): O[
 }
 
 /** Hai trang tính: "Truy lĩnh nâng lương" và "Truy lĩnh PC thâm niên" */
+/** Dòng cộng chân bảng: điền tổng từng cột (số) rồi gán công thức SUM có lưới an toàn - ganDongTong cần ô sẵn giá trị */
+function dienDongTong(dong: O[][], rCong: number, rThan: number[], cot: number[]) {
+  for (const c of cot) {
+    const t = r3(rThan.reduce((s, r) => { const v = dong[r][c]; const n = typeof v === 'number' ? v : v && typeof v === 'object' && 'kq' in v ? (v as { kq: number }).kq : 0; return s + n }, 0))
+    dong[rCong][c] = t || null
+  }
+  ganDongTong(dong, rCong, rThan, cot)
+}
+
 export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
   const tenKy = `${TEN_KY_TRUY_LINH[b.ky].toUpperCase()} ${b.nam}`
   const tinhDen = `(Tính đến ngày ${ngayVn(b.tinhDen)})`
@@ -371,7 +380,7 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
     }
     ganCotTinh(dong, 28, rThan, (o) => `ROUND(${o(25)}-${o(13)},3)`, (s) => r3(s(25) - s(13)))
     ganCotTinh(dong, 30, rThan, (o) => `ROUND(${o(28)}*${o(29)},3)`, (s) => r3(s(28) * s(29)))
-    ganDongTong(dong, rCong, rThan, [4, 5, 6, 8, 10, 11, 12, 13, 16, 17, 18, 20, 22, 23, 24, 25, 28, 29, 30])
+    dienDongTong(dong, rCong, rThan, [4, 5, 6, 8, 10, 11, 12, 13, 16, 17, 18, 20, 22, 23, 24, 25, 28, 29, 30])
     const dinhDangO: Record<string, string> = {}
     for (const r of rThan) for (const c of [7, 9, 19, 21]) if (typeof dong[r][c] === 'number') dinhDangO[`${r}:${c}`] = '0%'
     trangs.push({
@@ -446,7 +455,7 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
     }
     ganCotTinh(dong, 25, rThan, (o) => `ROUND(${o(22)}-${o(13)},3)`, (s) => r3(s(22) - s(13)))
     ganCotTinh(dong, 27, rThan, (o) => `ROUND(${o(25)}*${o(26)},3)`, (s) => r3(s(25) * s(26)))
-    ganDongTong(dong, rCong, rThan, [7, 9, 10, 12, 13, 16, 18, 19, 21, 22, 25, 27])
+    dienDongTong(dong, rCong, rThan, [7, 9, 10, 12, 13, 16, 18, 19, 21, 22, 25, 27])
     const dinhDangO: Record<string, string> = {}
     for (const r of rThan) for (const c of [8, 11, 17, 20]) if (typeof dong[r][c] === 'number') dinhDangO[`${r}:${c}`] = '0%'
     trangs.push({

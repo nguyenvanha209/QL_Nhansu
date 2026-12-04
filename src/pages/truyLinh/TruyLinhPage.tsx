@@ -27,6 +27,7 @@ const { Text, Title } = Typography
 const d3 = (n?: number) => (n ? Number(n.toFixed(3)).toLocaleString('vi-VN', { maximumFractionDigits: 3 }) : '')
 const pct = (n?: number) => (n ? `${n}%` : '')
 const thangNam = (d?: string) => formatDate(d)
+const r3 = (n: number) => Math.round(n * 1000) / 1000
 const CHUC_VU_THU_TRUONG = ['HT', 'GD', 'TRP', 'CVP']
 
 /**
@@ -344,15 +345,28 @@ function ChiTietBang(p: {
     cotGhiChu('pctn'),
   ]
 
-  const dongTong = (soCotTruoc: number, giaTri: number, soNguoi: number): ReactNode => (
+  // Dòng cộng chân bảng: tổng từng cột hệ số, chênh lệch, số tháng, truy lĩnh (đúng thứ tự các cột lá của bảng)
+  const cong = <T,>(ds: T[], f: (x: T) => number) => r3(ds.reduce((t, x) => t + (f(x) || 0), 0))
+  const oTong = (cacO: (ReactNode | null)[], soNguoi: number): ReactNode => (
     <Table.Summary fixed>
       <Table.Summary.Row style={{ background: '#eef4fd', fontWeight: 700 }}>
-        <Table.Summary.Cell index={0} colSpan={soCotTruoc} align="right">Cộng ({soNguoi} người) - tổng hệ số truy lĩnh</Table.Summary.Cell>
-        <Table.Summary.Cell index={1} align="right">{d3(giaTri) || '0'}</Table.Summary.Cell>
-        <Table.Summary.Cell index={2} />
+        <Table.Summary.Cell index={0} colSpan={2} align="right">Cộng ({soNguoi} người)</Table.Summary.Cell>
+        {cacO.map((o, i) => <Table.Summary.Cell key={i} index={i + 1} align="right">{o}</Table.Summary.Cell>)}
       </Table.Summary.Row>
     </Table.Summary>
   )
+  const tongLuong = (ds: DongTruyLinhLuong[]) => {
+    const phan = (k: 'cu' | 'moi') => [null, null,
+      d3(cong(ds, (d) => d[k].heSo)), d3(cong(ds, (d) => d[k].pcChucVu)), d3(cong(ds, (d) => d[k].pcTrachNhiem ?? 0)),
+      d3(cong(ds, (d) => tinhHeSo(d[k]).vkHs)), d3(cong(ds, (d) => tinhHeSo(d[k]).tnnHs)), d3(cong(ds, (d) => tinhHeSo(d[k]).udHs)),
+      d3(cong(ds, (d) => d[k].baoLuu ?? 0)), d3(cong(ds, (d) => tinhHeSo(d[k]).tong))]
+    return oTong([...phan('cu'), ...phan('moi'), null, null, d3(cong(ds, chenhLechLuong)), cong(ds, (d) => d.soThang), d3(cong(ds, truyLinhLuong)), null], ds.length)
+  }
+  const tongPctn = (ds: DongTruyLinhPctn[]) => {
+    const phan = (k: 'cu' | 'moi') => [null, d3(cong(ds, (d) => d[k].heSo)), d3(cong(ds, (d) => tinhHeSo(d[k] as Tn).vkHs)), d3(cong(ds, (d) => d[k].pcChucVu)),
+      d3(cong(ds, (d) => tinhHeSo(d[k] as Tn).tnnHs)), d3(cong(ds, (d) => tinhHeSo(d[k] as Tn).tongTn)), null]
+    return oTong([null, null, null, ...phan('cu'), ...phan('moi'), null, d3(cong(ds, chenhLechPctn)), cong(ds, (d) => d.soThang), d3(cong(ds, truyLinhPctn)), null], ds.length)
+  }
 
   const tt = TRANG_THAI_TRUY_LINH[ban.trangThai]
   return (
@@ -448,7 +462,7 @@ function ChiTietBang(p: {
                 dataSource={ban.luong} rowKey={(d) => `${d.deXuatId}:${d.vienChucId}`} size="small" bordered pagination={false}
                 scroll={{ x: 2050 }} columns={colsLuong as never}
                 locale={{ emptyText: `Không có phiếu nâng lương đã phê duyệt có thời gian hưởng trong ${TEN_KY_TRUY_LINH[ban.ky]} ${ban.nam}` }}
-                summary={() => (ban.luong.length ? dongTong(2 + 20 + 4, tong.luong, ban.luong.length) : null)}
+                summary={() => (ban.luong.length ? tongLuong(ban.luong) : null)}
               />
             ),
           },
@@ -460,7 +474,7 @@ function ChiTietBang(p: {
                 dataSource={ban.pctn} rowKey={(d) => `${d.deXuatId}:${d.vienChucId}`} size="small" bordered pagination={false}
                 scroll={{ x: 1900 }} columns={colsPctn as never}
                 locale={{ emptyText: `Không có phiếu nâng phụ cấp thâm niên đã phê duyệt có thời gian hưởng trong ${TEN_KY_TRUY_LINH[ban.ky]} ${ban.nam}` }}
-                summary={() => (ban.pctn.length ? dongTong(5 + 14 + 3, tong.pctn, ban.pctn.length) : null)}
+                summary={() => (ban.pctn.length ? tongPctn(ban.pctn) : null)}
               />
             ),
           },

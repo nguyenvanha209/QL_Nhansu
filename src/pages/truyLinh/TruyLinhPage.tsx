@@ -183,9 +183,19 @@ function ChiTietBang(p: {
 }) {
   const { message, modal } = App.useApp()
   const { bang } = p
-  const [ban, setBan] = useState<BangTruyLinh>(bang)
+  // Số tháng truy lĩnh không nhập tay: luôn tính từ mốc hưởng theo quy tắc ngày 15, đến "tính đến" (hoặc hết tháng nghỉ hưu).
+  // Bảng đã duyệt giữ nguyên số đã duyệt; bảng chưa duyệt tự tính lại, lưu / trình / duyệt sẽ ghi số đúng.
+  const thangDung = (x: DongTruyLinhLuong | DongTruyLinhPctn, tinhDen: string) => soThangTruyLinh(x.thoiGianHuong, x.huongDen && x.huongDen < tinhDen ? x.huongDen : tinhDen)
+  const chuan = (b: BangTruyLinh): BangTruyLinh => (b.trangThai === 'DA_DUYET' ? b : {
+    ...b,
+    luong: b.luong.map((x) => ({ ...x, soThang: thangDung(x, b.tinhDen) })),
+    pctn: b.pctn.map((x) => ({ ...x, soThang: thangDung(x, b.tinhDen) })),
+  })
+  const khacSoCu = (b: BangTruyLinh) => [...b.luong, ...b.pctn].some((x) => x.soThang !== thangDung(x, b.tinhDen))
+  const [ban, setBan] = useState<BangTruyLinh>(() => chuan(bang))
   const [daDoi, setDaDoi] = useState(false)
-  useEffect(() => { setBan(bang); setDaDoi(false) }, [bang.updatedAt, bang.id])
+  // Bảng chưa duyệt lập trước quy tắc ngày 15: hiện số mới ngay, bật nút Lưu để đơn vị ghi lại
+  useEffect(() => { setBan(chuan(bang)); setDaDoi(bang.trangThai !== 'DA_DUYET' && khacSoCu(bang)) }, [bang.updatedAt, bang.id])
 
   const suaDuoc = p.coLap && (ban.trangThai === 'NHAP' || ban.trangThai === 'TRA_LAI')
   // Phiếu đã phê duyệt sau khi lập bảng mà chưa có trong bảng (VD lập bảng trước, duyệt phiếu thâm niên sau)
@@ -197,19 +207,13 @@ function ChiTietBang(p: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ban.luong, ban.pctn, ban.tinhDen, ban.trangThai, p.lapLai])
   const soPhieuMoi = phieuMoi.luong.length + phieuMoi.pctn.length
-  const doi = (b: BangTruyLinh) => { setBan(b); setDaDoi(true) }
+  const doi = (b: BangTruyLinh) => { setBan(chuan(b)); setDaDoi(true) }
   const tong = tongBang(ban)
 
-  const datTinhDen = (d: string) => doi({
-    ...ban, tinhDen: d,
-    luong: ban.luong.map((x) => ({ ...x, soThang: soThangTruyLinh(x.thoiGianHuong, x.huongDen && x.huongDen < d ? x.huongDen : d) })),
-    pctn: ban.pctn.map((x) => ({ ...x, soThang: soThangTruyLinh(x.thoiGianHuong, x.huongDen && x.huongDen < d ? x.huongDen : d) })),
-  })
+  const datTinhDen = (d: string) => doi({ ...ban, tinhDen: d })
 
-  // Số tháng khác quy tắc hiện hành (bảng lập trước khi chốt ngày 15, hoặc sửa tay) - cho kế toán tính lại
-  const thangDung = (x: DongTruyLinhLuong | DongTruyLinhPctn) => soThangTruyLinh(x.thoiGianHuong, x.huongDen && x.huongDen < ban.tinhDen ? x.huongDen : ban.tinhDen)
-  const lechThang = [...ban.luong, ...ban.pctn].filter((x) => x.soThang !== thangDung(x))
-  const tinhLaiThang = () => doi({ ...ban, luong: ban.luong.map((x) => ({ ...x, soThang: thangDung(x) })), pctn: ban.pctn.map((x) => ({ ...x, soThang: thangDung(x) })) })
+  // Bảng đã duyệt theo cách tính cũ: chỉ báo, không tự đổi số đã duyệt
+  const lechDaDuyet = ban.trangThai === 'DA_DUYET' ? [...ban.luong, ...ban.pctn].filter((x) => x.soThang !== thangDung(x, ban.tinhDen)) : []
 
   const capNhatTuPhieu = () => {
     const moi = p.lapLai(ban.tinhDen)
@@ -243,18 +247,8 @@ function ChiTietBang(p: {
     })
   }
 
-  // Excel lấy đúng số liệu đang hiện trên màn hình; còn người khác quy tắc số tháng thì hỏi trước khi xuất
-  const xuatBang = (b: BangTruyLinh) => xuatExcelTruyLinh(b, { tenDonVi: p.tenDonVi, thuTruong: p.thuTruong, truongPhong: p.truongPhong })
-  const xuat = () => {
-    if (!lechThang.length) { xuatBang(ban); return }
-    const daTinh = { ...ban, luong: ban.luong.map((x) => ({ ...x, soThang: thangDung(x) })), pctn: ban.pctn.map((x) => ({ ...x, soThang: thangDung(x) })) }
-    modal.confirm({
-      title: `${lechThang.length} người có số tháng truy lĩnh khác quy tắc ngày 15`,
-      content: suaDuoc ? 'Tính lại số tháng (cả trên màn hình) rồi xuất Excel? Nhớ bấm Lưu để giữ.' : 'Bảng chưa được tính lại - đơn vị phải tính lại và trình lại. Vẫn xuất theo số đang có?',
-      okText: suaDuoc ? 'Tính lại và xuất' : 'Vẫn xuất', cancelText: 'Huỷ',
-      onOk: () => { if (suaDuoc) { doi(daTinh); xuatBang(daTinh) } else xuatBang(ban) },
-    })
-  }
+  // Excel lấy đúng số liệu đang hiện trên màn hình (số tháng đã tính theo mốc)
+  const xuat = () => xuatExcelTruyLinh(ban, { tenDonVi: p.tenDonVi, thuTruong: p.thuTruong, truongPhong: p.truongPhong })
 
   // ── Cột bảng ──
   const cotLuong = (ten: string, k: 'cu' | 'moi') => ({
@@ -274,11 +268,10 @@ function ChiTietBang(p: {
   })
   const suaDong = <T extends DongTruyLinhLuong | DongTruyLinhPctn>(loai: 'luong' | 'pctn', i: number, patch: Partial<T>) =>
     doi({ ...ban, [loai]: (ban[loai] as T[]).map((x, j) => (j === i ? { ...x, ...patch } : x)) })
-  const cotSoThang = (loai: 'luong' | 'pctn') => ({
-    title: 'Số tháng', key: 'st', width: 78, align: 'center' as const,
-    render: (_: unknown, d: DongTruyLinhLuong | DongTruyLinhPctn, i: number) => (suaDuoc
-      ? <InputNumber size="small" min={0} max={60} value={d.soThang} style={{ width: 60 }} onChange={(v) => suaDong(loai, i, { soThang: v ?? 0 })} />
-      : d.soThang),
+  const cotSoThang = (_loai: 'luong' | 'pctn') => ({
+    title: <Tooltip title="Tự tính từ mốc hưởng: mốc ngày 01-15 tính tròn tháng đó, từ ngày 16 tính từ tháng sau; đến ngày &quot;Tính đến&quot; (người nghỉ hưu: hết tháng nghỉ hưu)">Số tháng</Tooltip>,
+    key: 'st', width: 78, align: 'center' as const,
+    render: (_: unknown, d: DongTruyLinhLuong | DongTruyLinhPctn) => d.soThang,
   })
   const cotTen = (loai: 'luong' | 'pctn') => ({
     title: 'Họ và tên', key: 'ht', width: 190, fixed: 'left' as const,
@@ -393,11 +386,10 @@ function ChiTietBang(p: {
           </>}
         />
       )}
-      {ban.trangThai !== 'DA_DUYET' && lechThang.length > 0 && (
-        <Alert type="warning" showIcon style={{ marginBottom: 12 }}
-          title={`${lechThang.length} người có số tháng truy lĩnh khác quy tắc: mốc từ ngày 01 đến 15 tính tròn tháng, từ ngày 16 tính từ tháng sau`}
-          description={lechThang.map((x) => `${x.hoTen} (mốc ${formatDate(x.thoiGianHuong)}: ${x.soThang} → ${thangDung(x)} tháng)`).join('; ')}
-          action={suaDuoc ? <Button size="small" type="primary" onClick={tinhLaiThang}>Tính lại số tháng</Button> : undefined} />
+      {lechDaDuyet.length > 0 && (
+        <Alert type="info" showIcon style={{ marginBottom: 12 }}
+          title={`Bảng đã duyệt theo cách tính số tháng trước ngày 04/12/2026 - ${lechDaDuyet.length} người khác quy tắc ngày 15`}
+          description={`${lechDaDuyet.map((x) => `${x.hoTen} (mốc ${formatDate(x.thoiGianHuong)}: ${x.soThang} tháng, nay tính ${thangDung(x, ban.tinhDen)})`).join('; ')}. Cần điều chỉnh thì Trưởng phòng mở lại để đơn vị lưu và trình lại.`} />
       )}
       {ban.trangThai === 'TRA_LAI' && ban.yKienDuyet && (
         <Alert type="error" showIcon style={{ marginBottom: 12 }} title="Trưởng phòng trả lại để sửa" description={ban.yKienDuyet} />

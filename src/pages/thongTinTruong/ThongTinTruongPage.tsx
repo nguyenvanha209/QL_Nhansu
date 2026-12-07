@@ -543,12 +543,14 @@ function QuyMoNamHoc({ donVi, namHoc }: { donVi: DonVi; namHoc: string }) {
           )}
           {(
             <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <Text>Số phân hiệu (điểm trường):</Text>
+              {/* Lưu là tổng số điểm trường (soDiemTruong = 1 trường chính + số phân hiệu); người dùng nhập số phân hiệu cho khỏi nhầm */}
+              <Text>Số phân hiệu (không tính trường chính):</Text>
               {coTheSua
-                ? <InputNumber value={nhap.soDiemTruong} min={1} max={20} precision={0} placeholder="1" onChange={(v) => setNhap((q) => ({ ...q, soDiemTruong: v ?? undefined }))} style={{ width: 88 }} />
-                : <Text strong>{nhap.soDiemTruong ?? 1}</Text>}
+                ? <InputNumber value={Math.max(0, (nhap.soDiemTruong ?? 1) - 1)} min={0} max={19} precision={0} onChange={(v) => setNhap((q) => ({ ...q, soDiemTruong: (v ?? 0) + 1 }))} style={{ width: 88 }} />
+                : <Text strong>{Math.max(0, (nhap.soDiemTruong ?? 1) - 1)}</Text>}
+              <Text>→ tổng <b>{nhap.soDiemTruong ?? 1}</b> điểm trường</Text>
               <Text type="secondary" style={{ fontSize: 13 }}>
-                Tính cả trường chính: chỉ có trường chính thì ghi 1, có 1 phân hiệu thì ghi 2. Là căn cứ định mức nhân viên (thư viện, y tế, giáo vụ...) và giáo viên Tổng phụ trách Đội theo Thông tư 100; để trống tính là 1.
+                Chỉ có trường chính thì ghi 0; có 2 phân hiệu thì ghi 2 (tổng 3 điểm trường). Là căn cứ định mức phó hiệu trưởng, nhân viên (thư viện, y tế, giáo vụ, cấp dưỡng...) và Tổng phụ trách Đội theo Thông tư 100.
               </Text>
             </div>
           )}

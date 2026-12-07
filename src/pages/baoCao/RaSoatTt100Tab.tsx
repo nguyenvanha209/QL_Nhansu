@@ -36,8 +36,12 @@ const oChenhLech = (v: number | null) => {
 const lam1 = (v: number) => Math.round(v * 10) / 10
 const cong = (a: number | null, b: number | null | undefined) => (b == null ? a : (a ?? 0) + b)
 
+const oToanTruong = (t: { cmToanTruong: number; cmVC: number; cmHD: number }) => (
+  <span>{fmt(t.cmToanTruong)}<br /><Text type="secondary" style={{ fontSize: 12 }}>BC {fmt(t.cmVC)} · HĐ {fmt(t.cmHD)}</Text></span>
+)
+
 interface DongCap { k: string; nhom: NhomTt100; ten: string; dm: number; dmCu: number | null; cm: number | null; cmVC: number | null; cmHD: number | null; cl: number | null }
-interface TongHopCap { cap: CapHoc; soTruong: number; daGui: number; dong: DongCap[]; tong: { dm: number; dmCu: number; cm: number; cl: number } }
+interface TongHopCap { cap: CapHoc; soTruong: number; daGui: number; dong: DongCap[]; tong: { dm: number; dmCu: number; cm: number; cl: number; cmNgoai: number; cmToanTruong: number; cmVC: number; cmHD: number } }
 
 /** Cộng từng vị trí của các trường cùng cấp học: biểu tổng hợp toàn phường theo cấp cho Phòng VHXH */
 function tongHopTheoCap(ds: KetQuaTruong[]): TongHopCap[] {
@@ -46,17 +50,18 @@ function tongHopTheoCap(ds: KetQuaTruong[]): TongHopCap[] {
     const truongs = ds.filter((k) => k.cap === cap)
     if (!truongs.length) return []
     const m = new Map<string, DongCap>()
-    const tong = { dm: 0, dmCu: 0, cm: 0, cl: 0 }
+    const tong = { dm: 0, dmCu: 0, cm: 0, cl: 0, cmNgoai: 0, cmToanTruong: 0, cmVC: 0, cmHD: 0 }
     for (const k of truongs) {
       tong.dm += k.kq.tong.dm; tong.dmCu += k.kq.tong.dmCu; tong.cm += k.kq.tong.cm
+      tong.cmNgoai += k.kq.tong.cmNgoai; tong.cmToanTruong += k.kq.tong.cmToanTruong; tong.cmVC += k.kq.tong.cmVC; tong.cmHD += k.kq.tong.cmHD
       for (const d of k.kq.dong) {
         const c = m.get(d.key) ?? { k: d.key, nhom: d.nhom, ten: d.ten, dm: 0, dmCu: null, cm: null, cmVC: null, cmHD: null, cl: null }
         c.dm += d.dm; c.dmCu = cong(c.dmCu, d.dmCu); c.cm = cong(c.cm, d.cm); c.cmVC = cong(c.cmVC, d.cmVC); c.cmHD = cong(c.cmHD, d.cmHD)
         m.set(d.key, c)
       }
     }
-    const dong = [...m.values()].map((c) => ({ ...c, dm: lam1(c.dm), dmCu: c.dmCu == null ? null : lam1(c.dmCu), cm: c.cm == null ? null : lam1(c.cm), cl: c.cm == null ? null : lam1(c.cm - c.dm) }))
-    return [{ cap, soTruong: truongs.length, daGui: truongs.filter((k) => k.xacNhan).length, dong, tong: { dm: lam1(tong.dm), dmCu: lam1(tong.dmCu), cm: lam1(tong.cm), cl: lam1(tong.cm - tong.dm) } }]
+    const dong = [...m.values()].map((c) => ({ ...c, dm: lam1(c.dm), dmCu: c.dmCu == null ? null : lam1(c.dmCu), cm: c.cm == null ? null : lam1(c.cm), cl: c.cm == null || c.nhom === 'NGOAI' ? null : lam1(c.cm - c.dm) }))
+    return [{ cap, soTruong: truongs.length, daGui: truongs.filter((k) => k.xacNhan).length, dong, tong: { ...tong, dm: lam1(tong.dm), dmCu: lam1(tong.dmCu), cm: lam1(tong.cm), cl: lam1(tong.cm - tong.dm) } }]
   })
 }
 
@@ -65,20 +70,23 @@ interface DongHien extends Partial<DongTt100> { k: string; laNhom?: boolean }
 /** Bảng chi tiết định mức TT 100 của một trường, chia ba nhóm */
 function BangChiTiet({ kq }: { kq: KetQuaTt100 }) {
   const rows: DongHien[] = []
-  for (const nhom of Object.keys(TEN_NHOM_TT100) as NhomTt100[]) {
+  const nhomDs = (nhom: NhomTt100) => {
     const ds = kq.dong.filter((d) => d.nhom === nhom)
-    if (!ds.length) continue
+    if (!ds.length) return
     rows.push({ k: `n-${nhom}`, laNhom: true, ten: TEN_NHOM_TT100[nhom] })
     ds.forEach((d) => rows.push({ ...d, k: d.key }))
   }
-  rows.push({ k: 'tong', laNhom: true, ten: 'CỘNG', dm: kq.tong.dm, dmCu: kq.tong.dmCu, cm: kq.tong.cm, cl: kq.tong.cl })
+  ;(['QUAN_LY', 'GIAO_VIEN', 'HO_TRO'] as NhomTt100[]).forEach(nhomDs)
+  rows.push({ k: 'tong', laNhom: true, ten: 'CỘNG (I + II + III)', dm: kq.tong.dm, dmCu: kq.tong.dmCu, cm: kq.tong.cm, cl: kq.tong.cl })
+  nhomDs('NGOAI')
+  rows.push({ k: 'toan', laNhom: true, ten: 'TỔNG SỐ NGƯỜI HIỆN CÓ TOÀN TRƯỜNG', cm: kq.tong.cmToanTruong, cmVC: kq.tong.cmVC, cmHD: kq.tong.cmHD, cl: null, nhom: 'NGOAI' })
   const columns: ColumnsType<DongHien> = [
     { title: 'Vị trí', dataIndex: 'ten', width: 300, render: (v, d) => (d.laNhom ? <b>{v}</b> : v) },
-    { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : <b>{fmt(v)}</b>) },
-    { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : fmt(v)) },
+    { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : d.nhom === 'NGOAI' ? '-' : <b>{fmt(v)}</b>) },
+    { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : v == null ? '-' : fmt(v)) },
     {
       title: 'Có mặt', dataIndex: 'cm', width: 110, align: 'center',
-      render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : <span>{fmt(v)}{d.cmVC != null && d.cm != null && d.cm > 0 && <><br /><Text type="secondary" style={{ fontSize: 12 }}>BC {fmt(d.cmVC)} · HĐ {fmt(d.cmHD)}</Text></>}</span>),
+      render: (v, d) => (d.laNhom && d.k !== 'tong' && d.k !== 'toan' ? '' : v == null ? '-' : <span>{fmt(v)}{d.cmVC != null && d.cm != null && d.cm > 0 && <><br /><Text type="secondary" style={{ fontSize: 12 }}>BC {fmt(d.cmVC)} · HĐ {fmt(d.cmHD)}</Text></>}</span>),
     },
     { title: 'Thừa (+) / thiếu (-)', dataIndex: 'cl', width: 120, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : oChenhLech(v ?? null)) },
     {
@@ -108,7 +116,10 @@ interface KetQuaTruong {
 
 /** Biểu tổng hợp toàn phường theo từng cấp học (Phòng VHXH, Quản trị): bảng theo cấp + bảng từng vị trí của mỗi cấp */
 function BieuTongHopCap({ ds }: { ds: TongHopCap[] }) {
-  const tongPhuong = ds.reduce((t, c) => ({ dm: t.dm + c.tong.dm, dmCu: t.dmCu + c.tong.dmCu, cm: t.cm + c.tong.cm }), { dm: 0, dmCu: 0, cm: 0 })
+  const tongPhuong = ds.reduce((t, c) => ({
+    dm: t.dm + c.tong.dm, dmCu: t.dmCu + c.tong.dmCu, cm: t.cm + c.tong.cm,
+    cmNgoai: t.cmNgoai + c.tong.cmNgoai, cmToanTruong: t.cmToanTruong + c.tong.cmToanTruong, cmVC: t.cmVC + c.tong.cmVC, cmHD: t.cmHD + c.tong.cmHD,
+  }), { dm: 0, dmCu: 0, cm: 0, cmNgoai: 0, cmToanTruong: 0, cmVC: 0, cmHD: 0 })
   const cotSo = (title: string, key: string, w = 95) => ({ title, key, width: w, align: 'center' as const })
   const bangCap: ColumnsType<TongHopCap | { cap: 'TONG' }> = [
     { title: 'Cấp học', key: 'cap', width: 140, render: (_, c) => ('soTruong' in c ? TEN_CAP[c.cap] : <b>Toàn phường</b>) },
@@ -118,22 +129,29 @@ function BieuTongHopCap({ ds }: { ds: TongHopCap[] }) {
     { ...cotSo('Định mức cũ', 'dmcu'), render: (_, c) => fmt('soTruong' in c ? c.tong.dmCu : lam1(tongPhuong.dmCu)) },
     { ...cotSo('Có mặt', 'cm'), render: (_, c) => fmt('soTruong' in c ? c.tong.cm : lam1(tongPhuong.cm)) },
     { ...cotSo('Thừa (+) / thiếu (-)', 'cl', 120), render: (_, c) => oChenhLech('soTruong' in c ? c.tong.cl : lam1(tongPhuong.cm - tongPhuong.dm)) },
+    { ...cotSo('Ngoài định mức (BV, PV...)', 'ngoai', 110), render: (_, c) => fmt('soTruong' in c ? c.tong.cmNgoai : tongPhuong.cmNgoai) },
+    { ...cotSo('Tổng số người hiện có', 'toan', 130), render: (_, c) => oToanTruong('soTruong' in c ? c.tong : tongPhuong) },
   ]
   const bangViTri = (c: TongHopCap) => {
-    const nhoms: NhomTt100[] = ['QUAN_LY', 'GIAO_VIEN', 'HO_TRO']
-    const dong: DongHien[] = nhoms.flatMap((n) => {
+    const theoNhom = (n: NhomTt100): DongHien[] => {
       const ct = c.dong.filter((d) => d.nhom === n)
       return ct.length ? [{ k: 'nhom-' + n, laNhom: true, ten: TEN_NHOM_TT100[n] } as DongHien, ...ct.map((d) => ({ ...d, k: d.k }))] : []
-    })
-    dong.push({ k: 'tong', ten: 'CỘNG', dm: c.tong.dm, dmCu: c.tong.dmCu, cm: c.tong.cm, cl: c.tong.cl })
+    }
+    const dong: DongHien[] = (['QUAN_LY', 'GIAO_VIEN', 'HO_TRO'] as NhomTt100[]).flatMap(theoNhom)
+    dong.push({ k: 'tong', ten: 'CỘNG (I + II + III)', dm: c.tong.dm, dmCu: c.tong.dmCu, cm: c.tong.cm, cl: c.tong.cl })
+    dong.push(...theoNhom('NGOAI'))
+    dong.push({ k: 'toan', ten: 'TỔNG SỐ NGƯỜI HIỆN CÓ', nhom: 'NGOAI', cm: c.tong.cmToanTruong, cmVC: c.tong.cmVC, cmHD: c.tong.cmHD, cl: null })
     return (
       <Table<DongHien>
-        size="small" bordered pagination={false} rowKey="k" dataSource={dong} scroll={{ x: 640 }}
+        size="small" bordered pagination={false} rowKey="k" dataSource={dong} scroll={{ x: 680 }}
         columns={[
-          { title: 'Vị trí', dataIndex: 'ten', render: (v, d) => (d.laNhom || d.k === 'tong' ? <b>{v}</b> : v) },
-          { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom ? '' : <b>{fmt(v)}</b>) },
+          { title: 'Vị trí', dataIndex: 'ten', render: (v, d) => (d.laNhom || d.k === 'tong' || d.k === 'toan' ? <b>{v}</b> : v) },
+          { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom ? '' : d.nhom === 'NGOAI' ? '-' : <b>{fmt(v)}</b>) },
           { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom ? '' : v == null ? '-' : fmt(v)) },
-          { title: 'Có mặt', dataIndex: 'cm', width: 80, align: 'center', render: (v, d) => (d.laNhom ? '' : v == null ? '-' : fmt(v)) },
+          {
+            title: 'Có mặt', dataIndex: 'cm', width: 110, align: 'center',
+            render: (v, d) => (d.laNhom ? '' : v == null ? '-' : <span>{fmt(v)}{d.cmVC != null && v > 0 && <><br /><Text type="secondary" style={{ fontSize: 12 }}>BC {fmt(d.cmVC)} · HĐ {fmt(d.cmHD)}</Text></>}</span>),
+          },
           { title: 'Thừa (+) / thiếu (-)', dataIndex: 'cl', width: 120, align: 'center', render: (v, d) => (d.laNhom ? '' : oChenhLech(v ?? null)) },
         ]}
       />
@@ -142,7 +160,7 @@ function BieuTongHopCap({ ds }: { ds: TongHopCap[] }) {
   return (
     <Tabs
       items={[
-        { key: 'tong', label: 'Toàn phường', children: <Table size="small" bordered pagination={false} rowKey={(c) => ('soTruong' in c ? c.cap : 'TONG')} dataSource={[...ds, { cap: 'TONG' as const }]} columns={bangCap} scroll={{ x: 700 }} /> },
+        { key: 'tong', label: 'Toàn phường', children: <Table size="small" bordered pagination={false} rowKey={(c) => ('soTruong' in c ? c.cap : 'TONG')} dataSource={[...ds, { cap: 'TONG' as const }]} columns={bangCap} scroll={{ x: 950 }} /> },
         ...ds.map((c) => ({ key: c.cap, label: TEN_CAP[c.cap], children: bangViTri(c) })),
       ]}
     />
@@ -325,13 +343,15 @@ export default function RaSoatTt100Tab() {
         for (const d of k.kq.dong) {
           rows.push({
             'Trường': k.dv.ten, 'Cấp học': TEN_CAP[k.cap], 'Nhóm': TEN_NHOM_TT100[d.nhom], 'Vị trí': d.ten,
-            'Định mức TT 100': d.dm, 'Định mức cũ': d.dmCu ?? '', 'Có mặt': d.cm ?? '', 'Thừa (+)/thiếu (-)': d.cl ?? '',
+            'Định mức TT 100': d.nhom === 'NGOAI' ? '' : d.dm, 'Định mức cũ': d.dmCu ?? '', 'Có mặt': d.cm ?? '',
+            'Biên chế': d.cmVC ?? '', 'Hợp đồng': d.cmHD ?? '', 'Thừa (+)/thiếu (-)': d.cl ?? '',
             'Căn cứ': d.canCu, 'Tình trạng': k.xacNhan ? `Đã gửi ${formatDate(k.xacNhan.guiLuc)}` : 'Chưa xác nhận',
           })
         }
         rows.push({
-          'Trường': k.dv.ten, 'Cấp học': TEN_CAP[k.cap], 'Nhóm': '', 'Vị trí': 'CỘNG',
-          'Định mức TT 100': k.kq.tong.dm, 'Định mức cũ': k.kq.tong.dmCu, 'Có mặt': k.kq.tong.cm, 'Thừa (+)/thiếu (-)': k.kq.tong.cl,
+          'Trường': k.dv.ten, 'Cấp học': TEN_CAP[k.cap], 'Nhóm': '', 'Vị trí': `CỘNG (có định mức); tổng số người hiện có ${k.kq.tong.cmToanTruong}`,
+          'Định mức TT 100': k.kq.tong.dm, 'Định mức cũ': k.kq.tong.dmCu, 'Có mặt': k.kq.tong.cm,
+          'Biên chế': k.kq.tong.cmVC, 'Hợp đồng': k.kq.tong.cmHD, 'Thừa (+)/thiếu (-)': k.kq.tong.cl,
           'Căn cứ': '', 'Tình trạng': k.xacNhan ? `Đã gửi ${formatDate(k.xacNhan.guiLuc)}` : 'Chưa xác nhận',
         })
       }
@@ -353,12 +373,17 @@ export default function RaSoatTt100Tab() {
       const rows: Record<string, string | number>[] = ketQua.map((k, i) => ({
         'STT': i + 1, 'Trường': k.dv.ten, 'Cấp học': TEN_CAP[k.cap], 'Tình trạng': tinhTrang(k),
         'Định mức TT 100': k.kq.tong.dm, 'Định mức cũ': k.kq.tong.dmCu, 'Có mặt': k.kq.tong.cm, 'Thừa (+)/thiếu (-)': k.kq.tong.cl ?? '',
+        'Ngoài định mức': k.kq.tong.cmNgoai, 'Tổng số người hiện có': k.kq.tong.cmToanTruong, 'Biên chế': k.kq.tong.cmVC, 'Hợp đồng': k.kq.tong.cmHD,
       }))
-      const t = ketQua.reduce((x, k) => ({ dm: x.dm + k.kq.tong.dm, dmCu: x.dmCu + k.kq.tong.dmCu, cm: x.cm + k.kq.tong.cm }), { dm: 0, dmCu: 0, cm: 0 })
+      const t = ketQua.reduce((x, k) => ({
+        dm: x.dm + k.kq.tong.dm, dmCu: x.dmCu + k.kq.tong.dmCu, cm: x.cm + k.kq.tong.cm,
+        ng: x.ng + k.kq.tong.cmNgoai, toan: x.toan + k.kq.tong.cmToanTruong, vc: x.vc + k.kq.tong.cmVC, hd: x.hd + k.kq.tong.cmHD,
+      }), { dm: 0, dmCu: 0, cm: 0, ng: 0, toan: 0, vc: 0, hd: 0 })
       rows.push({
         'STT': '', 'Trường': 'CỘNG TOÀN PHƯỜNG', 'Cấp học': '', 'Tình trạng': `Đã gửi ${daGui}/${ketQua.length} trường`,
         'Định mức TT 100': Math.round(t.dm * 10) / 10, 'Định mức cũ': Math.round(t.dmCu * 10) / 10, 'Có mặt': Math.round(t.cm * 10) / 10,
         'Thừa (+)/thiếu (-)': Math.round((t.cm - t.dm) * 10) / 10,
+        'Ngoài định mức': t.ng, 'Tổng số người hiện có': t.toan, 'Biên chế': t.vc, 'Hợp đồng': t.hd,
       })
       await exportToExcel(rows, `Tong-hop-ra-soat-TT100-${dot.namHoc}`, 'Tổng hợp', [
         'TỔNG HỢP RÀ SOÁT ĐỊNH MỨC SỐ LƯỢNG NGƯỜI LÀM VIỆC THEO THÔNG TƯ 100/2026/TT-BGDĐT',
@@ -377,20 +402,26 @@ export default function RaSoatTt100Tab() {
       const ds = tongHopTheoCap(ketQua)
       const v = (x: number | null) => (x == null ? '' : x)
       const rows: Record<string, string | number>[] = []
-      const dong = (ten: string, dm: number | string, dmCu: number | string, cm: number | string, cl: number | string) =>
-        rows.push({ 'Nội dung': ten, 'Định mức TT 100': dm, 'Định mức cũ': dmCu, 'Có mặt': cm, 'Thừa (+)/thiếu (-)': cl })
+      const dong = (ten: string, dm: number | string, dmCu: number | string, cm: number | string, cl: number | string, vc: number | string = '', hd: number | string = '') =>
+        rows.push({ 'Nội dung': ten, 'Định mức TT 100': dm, 'Định mức cũ': dmCu, 'Có mặt': cm, 'Biên chế': vc, 'Hợp đồng': hd, 'Thừa (+)/thiếu (-)': cl })
       for (const c of ds) {
         dong(`${TEN_CAP[c.cap].toUpperCase()} (${c.soTruong} trường, đã gửi ${c.daGui})`, '', '', '', '')
-        for (const n of ['QUAN_LY', 'GIAO_VIEN', 'HO_TRO'] as NhomTt100[]) {
+        const theoNhom = (n: NhomTt100) => {
           const ct = c.dong.filter((d) => d.nhom === n)
-          if (!ct.length) continue
+          if (!ct.length) return
           dong(TEN_NHOM_TT100[n], '', '', '', '')
-          for (const d of ct) dong(d.ten, d.dm, v(d.dmCu), v(d.cm), v(d.cl))
+          for (const d of ct) dong(d.ten, n === 'NGOAI' ? '' : d.dm, v(d.dmCu), v(d.cm), v(d.cl), v(d.cmVC), v(d.cmHD))
         }
-        dong(`CỘNG ${TEN_CAP[c.cap].toUpperCase()}`, c.tong.dm, c.tong.dmCu, c.tong.cm, c.tong.cl)
+        ;(['QUAN_LY', 'GIAO_VIEN', 'HO_TRO'] as NhomTt100[]).forEach(theoNhom)
+        dong(`CỘNG ${TEN_CAP[c.cap].toUpperCase()} (I + II + III)`, c.tong.dm, c.tong.dmCu, c.tong.cm, c.tong.cl)
+        theoNhom('NGOAI')
+        dong(`TỔNG SỐ NGƯỜI HIỆN CÓ - ${TEN_CAP[c.cap].toUpperCase()}`, '', '', c.tong.cmToanTruong, '', c.tong.cmVC, c.tong.cmHD)
       }
-      const t = ds.reduce((x, c) => ({ dm: x.dm + c.tong.dm, dmCu: x.dmCu + c.tong.dmCu, cm: x.cm + c.tong.cm }), { dm: 0, dmCu: 0, cm: 0 })
-      dong('CỘNG TOÀN PHƯỜNG', lam1(t.dm), lam1(t.dmCu), lam1(t.cm), lam1(t.cm - t.dm))
+      const t = ds.reduce((x, c) => ({
+        dm: x.dm + c.tong.dm, dmCu: x.dmCu + c.tong.dmCu, cm: x.cm + c.tong.cm, toan: x.toan + c.tong.cmToanTruong, vc: x.vc + c.tong.cmVC, hd: x.hd + c.tong.cmHD,
+      }), { dm: 0, dmCu: 0, cm: 0, toan: 0, vc: 0, hd: 0 })
+      dong('CỘNG TOÀN PHƯỜNG (I + II + III)', lam1(t.dm), lam1(t.dmCu), lam1(t.cm), lam1(t.cm - t.dm))
+      dong('TỔNG SỐ NGƯỜI HIỆN CÓ TOÀN PHƯỜNG', '', '', t.toan, '', t.vc, t.hd)
       await xuatExcelA4(`Tong-hop-theo-cap-TT100-${dot.namHoc}`, [trangTuDanhSach(rows, 'Toàn phường', {
         tieuDe: [
           'TỔNG HỢP TOÀN PHƯỜNG THEO CẤP HỌC - RÀ SOÁT ĐỊNH MỨC SỐ LƯỢNG NGƯỜI LÀM VIỆC THEO THÔNG TƯ 100/2026/TT-BGDĐT',
@@ -502,6 +533,8 @@ export default function RaSoatTt100Tab() {
     { title: 'Định mức cũ', key: 'dmcu', width: 90, align: 'center', render: (_, k) => fmt(k.kq.tong.dmCu) },
     { title: 'Có mặt', key: 'cm', width: 80, align: 'center', render: (_, k) => fmt(k.kq.tong.cm) },
     { title: 'Thừa (+) / thiếu (-)', key: 'cl', width: 115, align: 'center', render: (_, k) => oChenhLech(k.kq.tong.cl) },
+    { title: 'Ngoài định mức (BV, PV...)', key: 'ngoai', width: 110, align: 'center', render: (_, k) => fmt(k.kq.tong.cmNgoai) },
+    { title: 'Tổng số người hiện có', key: 'toan', width: 125, align: 'center', render: (_, k) => oToanTruong(k.kq.tong) },
     {
       title: '', key: 'thaoTac', width: 170,
       render: (_, k) => (coQuyenQuanLy

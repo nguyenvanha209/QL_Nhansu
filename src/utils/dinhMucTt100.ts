@@ -6,11 +6,12 @@ import { type CapHoc, type KetQuaDinhMuc, KHOI, lamTron1 } from './dinhMuc'
 // Mầm non: Chương II (Điều 5-8); Tiểu học: Chương III (Điều 9-12); THCS: Chương IV (Điều 13-16).
 // Hợp đồng bảo vệ, phục vụ do Hiệu trưởng tự xác định (Điều 8, 12, 16) nên không tính định mức.
 
-export type NhomTt100 = 'QUAN_LY' | 'GIAO_VIEN' | 'HO_TRO'
+export type NhomTt100 = 'QUAN_LY' | 'GIAO_VIEN' | 'HO_TRO' | 'NGOAI'
 export const TEN_NHOM_TT100: Record<NhomTt100, string> = {
   QUAN_LY: 'I. Cán bộ quản lý',
   GIAO_VIEN: 'II. Giáo viên',
   HO_TRO: 'III. Nhân sự hỗ trợ giáo dục',
+  NGOAI: 'IV. Ngoài định mức (bảo vệ, phục vụ, vị trí khác)',
 }
 
 export interface DongTt100 {
@@ -36,7 +37,8 @@ export interface DongTt100 {
 
 export interface KetQuaTt100 {
   dong: DongTt100[]
-  tong: { dm: number; cm: number; cl: number; dmCu: number }
+  /** dm, cm, cl, dmCu: các vị trí có định mức (nhóm I-III); cmNgoai: người ở nhóm IV; cmVC, cmHD, cmToanTruong: toàn trường */
+  tong: { dm: number; cm: number; cl: number; dmCu: number; cmNgoai: number; cmToanTruong: number; cmVC: number; cmHD: number }
   /** Các căn cứ phần mềm chưa chắc chắn - hiện cho người rà soát đối chiếu */
   ghiChu: string[]
 }
@@ -127,8 +129,8 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
   const dieu = cap === 'MAM_NON' ? 7 : cap === 'TIEU_HOC' ? 11 : 15
   const canCuHs = (khoan: string) => `${khoan} Điều ${dieu}`
   // Phần cứng của cấp học: 'moi cơ sở 01 người' cho vị trí nào cũng như nhau
-  const moiCoSo = (key: string, ten: string, cm: number | null, dmCu: number | null, khoan: string) =>
-    them({ key, nhom: 'HO_TRO', ten, dm: coSo, cm, dmCu, canCu: `01 người${ph ? ` tại trường chính và mỗi phân hiệu (${coSo})` : ''} - ${canCuHs(khoan)}` })
+  const moiCoSo = (key: string, ten: string, ma: string[] | null, khoan: string) =>
+    them({ key, nhom: 'HO_TRO', ten, dm: coSo, cm: ma ? cmCua(...ma) : null, ma: ma ?? undefined, dmCu: ma ? dmCuCua(...ma) : null, canCu: `01 người${ph ? ` tại trường chính và mỗi phân hiệu (${coSo})` : ''} - ${canCuHs(khoan)}` })
 
   const khuyetTat = (() => {
     const n = Math.max(0, Math.floor(cc.soKhuyetTat || 0))
@@ -166,10 +168,10 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
       })
     }
     them({ key: 'HTKT', nhom: 'HO_TRO', ten: 'Hỗ trợ giáo dục người khuyết tật', dm: khuyetTat.dm, cm: cmCua('HO_TRO_KT'), ma: ['HO_TRO_KT'], dmCu: dmCuCua('HO_TRO_KT'), canCu: `${khuyetTat.tx} - Điều 7.2` })
-    moiCoSo('CNTT', 'Ứng dụng công nghệ thông tin và chuyển đổi số', cmCua('CNTT_CDS'), dmCuCua('CNTT_CDS'), 'khoản 3')
-    moiCoSo('YTE', 'Y tế trường học', cmCua('Y_TE'), dmCuCua('Y_TE'), 'khoản 4')
+    moiCoSo('CNTT', 'Ứng dụng công nghệ thông tin và chuyển đổi số', ['CNTT_CDS'], 'khoản 3')
+    moiCoSo('YTE', 'Y tế trường học', ['Y_TE'], 'khoản 4')
     them({ key: 'CAP_DUONG', nhom: 'HO_TRO', ten: 'Cấp dưỡng', dm: capDuong.dm, cm: cmCua('NAU_AN'), ma: ['NAU_AN'], dmCu: null, canCu: `${capDuong.tx} - Điều 7.5`, luuY: capDuong.luuY })
-    moiCoSo('HT_HDGD', 'Hỗ trợ tổ chức hoạt động giáo dục', null, null, 'khoản 6')
+    moiCoSo('HT_HDGD', 'Hỗ trợ tổ chức hoạt động giáo dục', null, 'khoản 6')
   } else {
     const laTH = cap === 'TIEU_HOC'
     const banTruNhieu = cc.coBanTru && tongLop >= 40
@@ -191,9 +193,9 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
         luuY: 'Là mức tối đa được bố trí',
       })
     }
-    if (!laTH) moiCoSo('THIET_BI', 'Thiết bị, thí nghiệm', cmCua('THIET_BI'), dmCuCua('THIET_BI'), 'khoản 2')
-    moiCoSo('GIAO_VU', 'Giáo vụ', cmCua('GIAO_VU'), dmCuCua('GIAO_VU'), laTH ? 'khoản 2' : 'khoản 3')
-    moiCoSo('TU_VAN', 'Tư vấn học sinh', cmCua('TU_VAN'), dmCuCua('TU_VAN'), laTH ? 'khoản 3' : 'khoản 4')
+    if (!laTH) moiCoSo('THIET_BI', 'Thiết bị, thí nghiệm', ['THIET_BI'], 'khoản 2')
+    moiCoSo('GIAO_VU', 'Giáo vụ', ['GIAO_VU'], laTH ? 'khoản 2' : 'khoản 3')
+    moiCoSo('TU_VAN', 'Tư vấn học sinh', ['TU_VAN'], laTH ? 'khoản 3' : 'khoản 4')
     them({ key: 'HTKT', nhom: 'HO_TRO', ten: 'Hỗ trợ giáo dục người khuyết tật', dm: khuyetTat.dm, cm: cmCua('HO_TRO_KT'), ma: ['HO_TRO_KT'], dmCu: dmCuCua('HO_TRO_KT'), canCu: `${khuyetTat.tx} - ${canCuHs(laTH ? 'khoản 4' : 'khoản 5')}` })
     // Thư viện + ứng dụng CNTT và chuyển đổi số
     const tvCntt = ph > 0 ? 2 * coSo : (tongLop >= 28 ? 2 : 1)
@@ -202,14 +204,32 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
       cm: cmCua('THU_VIEN', 'CNTT_CDS'), ma: ['THU_VIEN', 'CNTT_CDS'], dmCu: dmCuCua('THU_VIEN', 'CNTT_CDS'),
       canCu: ph > 0 ? `Mỗi vị trí 01 người tại trường chính và mỗi phân hiệu (2 × ${coSo}) - ${canCuHs(laTH ? 'khoản 5b' : 'khoản 6b')}` : `${tongLop >= 28 ? 'Từ 28 lớp: tối đa 02' : 'Còn lại: 01'} người (${tongLop} lớp) - ${canCuHs(laTH ? 'khoản 5a' : 'khoản 6a')}`,
     })
-    moiCoSo('YTE', 'Y tế trường học', cmCua('Y_TE'), dmCuCua('Y_TE'), laTH ? 'khoản 6' : 'khoản 7')
+    moiCoSo('YTE', 'Y tế trường học', ['Y_TE'], laTH ? 'khoản 6' : 'khoản 7')
     them({ key: 'CAP_DUONG', nhom: 'HO_TRO', ten: 'Cấp dưỡng', dm: capDuong.dm, cm: cmCua('NAU_AN'), ma: ['NAU_AN'], dmCu: null, canCu: `${capDuong.tx} - ${canCuHs(laTH ? 'khoản 7' : 'khoản 8')}`, luuY: capDuong.luuY })
-    moiCoSo('QLHS', 'Quản lý học sinh', null, null, laTH ? 'khoản 8' : 'khoản 9')
+    moiCoSo('QLHS', 'Quản lý học sinh', null, laTH ? 'khoản 8' : 'khoản 9')
   }
 
-  const tong = dong.reduce((s, d) => ({ dm: s.dm + d.dm, cm: s.cm + (d.cm ?? 0), cl: 0, dmCu: s.dmCu + (d.dmCu ?? 0) }), { dm: 0, cm: 0, cl: 0, dmCu: 0 })
+  // ── IV. Người đang làm việc ở vị trí không thuộc các dòng trên (bảo vệ, phục vụ, lao công, vị trí khác): vẫn đếm có mặt
+  // để số người hiện có (biên chế, hợp đồng) đủ toàn trường; không tính định mức, không cộng vào thừa / thiếu
+  const daDem = new Set(dong.flatMap((d) => d.ma ?? []))
+  for (const x of kq.dong) {
+    if (x.trongGv || x.coMat <= 0 || daDem.has(x.ma)) continue
+    const bvpv = ['BAO_VE', 'PHUC_VU', 'LAO_CONG'].includes(x.ma)
+    them({
+      key: 'NGOAI_' + x.ma, nhom: 'NGOAI', ten: x.ten, dm: 0, cm: x.coMat, ma: [x.ma], dmCu: null,
+      canCu: bvpv ? `Hợp đồng bảo vệ, phục vụ do Hiệu trưởng tự xác định, không tính định mức (Điều ${cap === 'MAM_NON' ? 8 : cap === 'TIEU_HOC' ? 12 : 16})` : 'Vị trí không có trong định mức TT 100 - đơn vị rà soát, bố trí lại',
+    })
+    dong[dong.length - 1].cl = null
+  }
+
+  const trongDm = dong.filter((d) => d.nhom !== 'NGOAI')
+  const cmNgoai = dong.filter((d) => d.nhom === 'NGOAI').reduce((a, d) => a + (d.cm ?? 0), 0)
+  const tong = trongDm.reduce((s, d) => ({ ...s, dm: s.dm + d.dm, cm: s.cm + (d.cm ?? 0), dmCu: s.dmCu + (d.dmCu ?? 0) }), { dm: 0, cm: 0, cl: 0, dmCu: 0, cmNgoai, cmToanTruong: 0, cmVC: 0, cmHD: 0 })
   tong.dm = lamTron1(tong.dm); tong.cm = lamTron1(tong.cm); tong.dmCu = lamTron1(tong.dmCu)
   tong.cl = lamTron1(tong.cm - tong.dm)
+  tong.cmToanTruong = lamTron1(tong.cm + cmNgoai)
+  // Biên chế / hợp đồng toàn trường: theo người (dòng nào cũng đếm đúng một lần mỗi người)
+  tong.cmVC = kq.toanTruong.coMatVC; tong.cmHD = kq.toanTruong.coMatHD
   if (dong.some((d) => d.cm == null)) ghiChu.push('Vị trí chưa có trong khung vị trí việc làm của phần mềm (hỗ trợ tổ chức hoạt động giáo dục, quản lý học sinh) tính có mặt bằng 0 - đơn vị đối chiếu thực tế.')
   return { dong, tong, ghiChu }
 }

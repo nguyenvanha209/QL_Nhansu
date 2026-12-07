@@ -4,7 +4,7 @@ import type { ChucDanhNgheNghiep } from '@/types/danhMuc'
 import { formatDate } from '@/utils/helpers'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { hienMucPhuCap } from '@/utils/phuCapDangHuong'
-import { coDoiLuong } from '@/types/deXuat'
+import { coDoiLuong, laChiSuaNgayPhuCap } from '@/types/deXuat'
 
 const { Text } = Typography
 
@@ -44,6 +44,14 @@ export default function NoiDungDieuChinh({ r, chucDanhs, chiPhuCap }: { r: ChiTi
       {pcs.map((p) => {
         const lMoi = loai(p.loaiPhuCapId)
         const lCu = loai(p.loaiPhuCapCuId ?? p.loaiPhuCapId)
+        if (laChiSuaNgayPhuCap(p)) {
+          return (
+            <div key={p.loaiPhuCapId} style={{ whiteSpace: 'normal' }}>
+              <Text type="secondary">{lMoi?.ten ?? 'Phụ cấp'}: </Text>{hienMucPhuCap(lMoi, p.giaTriMoi)} (giữ nguyên mức), ngày hưởng{' '}
+              {formatDate(p.ngayHieuLucCu!)} <Text type="secondary">→</Text> <Text strong style={{ color: '#0958d9' }}>{formatDate(p.ngayHieuLuc)}</Text>
+            </div>
+          )
+        }
         return (
           <div key={p.loaiPhuCapId} style={{ whiteSpace: 'normal' }}>
             <Text type="secondary">{lMoi?.ten ?? 'Phụ cấp'}: </Text>

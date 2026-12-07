@@ -1,9 +1,11 @@
+import { useEffect } from 'react'
 import { Button, DatePicker, InputNumber, Select, Space, Tooltip, Typography } from 'antd'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useLuongStore } from '@/store/luongStore'
-import type { DieuChinhPhuCap } from '@/types/deXuat'
+import { type DieuChinhPhuCap, laChiSuaNgayPhuCap } from '@/types/deXuat'
+import { formatDate } from '@/utils/helpers'
 import { chonBanDangHuong, hienMucPhuCap, hoPhuCap } from '@/utils/phuCapDangHuong'
 import { sapXepLoaiPhuCap } from '@/utils/phuCapThuTu'
 
@@ -27,13 +29,20 @@ export default function PhuCapDieuChinhField({ vienChucId, value, ngayMacDinh, o
     const ho = hoPhuCap(loaiId, loaiPhuCaps)
     return chonBanDangHuong(phuCapVienChucs.filter((p) => p.vienChucId === vienChucId && p.isActive && hoPhuCap(p.loaiPhuCapId, loaiPhuCaps) === ho))
   }
+  // Phiếu lập trước khi có "ngày hưởng cũ": bổ sung từ bản đang hưởng để nhận ra dòng chỉ sửa ngày hưởng
+  const thieuNgayCu = ds.some((d) => d.giaTriCu != null && !d.ngayHieuLucCu && dangHuong(d.loaiPhuCapId)?.ngayHieuLuc)
+  useEffect(() => {
+    if (!thieuNgayCu) return
+    onChange(ds.map((d) => (d.giaTriCu != null && !d.ngayHieuLucCu ? { ...d, ngayHieuLucCu: dangHuong(d.loaiPhuCapId)?.ngayHieuLuc || undefined } : d)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thieuNgayCu])
   const daChon = new Set(ds.map((d) => hoPhuCap(d.loaiPhuCapId, loaiPhuCaps)))
   const doi = (i: number, patch: Partial<DieuChinhPhuCap>) => onChange(ds.map((d, j) => (j === i ? { ...d, ...patch } : d)))
   const them = (loaiId: string) => {
     const cu = dangHuong(loaiId)
     const l = loaiTheoId.get(loaiId)
     onChange([...ds, {
-      loaiPhuCapId: loaiId, loaiPhuCapCuId: cu?.loaiPhuCapId, giaTriCu: cu?.giaTri,
+      loaiPhuCapId: loaiId, loaiPhuCapCuId: cu?.loaiPhuCapId, giaTriCu: cu?.giaTri, ngayHieuLucCu: cu?.ngayHieuLuc || undefined,
       giaTriMoi: cu && cu.loaiPhuCapId === loaiId ? cu.giaTri : l?.giaTri || 0,
       ngayHieuLuc: ngayMacDinh || dayjs().format('YYYY-MM-DD'),
     }])
@@ -63,7 +72,8 @@ export default function PhuCapDieuChinhField({ vienChucId, value, ngayMacDinh, o
             </Space>
             <Space size={4} wrap style={{ marginTop: 4 }}>
               <Text type="secondary" style={{ fontSize: 13 }}>
-                {d.giaTriCu != null ? hienMucPhuCap(loaiTheoId.get(d.loaiPhuCapCuId ?? d.loaiPhuCapId), d.giaTriCu) : 'chưa hưởng'} →
+                {d.giaTriCu != null ? hienMucPhuCap(loaiTheoId.get(d.loaiPhuCapCuId ?? d.loaiPhuCapId), d.giaTriCu) : 'chưa hưởng'}
+                {d.ngayHieuLucCu ? ` từ ${formatDate(d.ngayHieuLucCu)}` : ''} →
               </Text>
               <Tooltip title="Mức mới; ghi 0 nếu thôi hưởng">
                 <InputNumber size="small" style={{ width: 96 }} min={0} step={l?.loaiCongThuc === 'HE_SO' ? 0.01 : 1} value={d.giaTriMoi}
@@ -72,6 +82,7 @@ export default function PhuCapDieuChinhField({ vienChucId, value, ngayMacDinh, o
               <DatePicker size="small" format="DD/MM/YYYY" style={{ width: 118 }} value={d.ngayHieuLuc ? dayjs(d.ngayHieuLuc) : null}
                 onChange={(v) => doi(i, { ngayHieuLuc: v ? v.format('YYYY-MM-DD') : '' })} placeholder="Hưởng từ" />
             </Space>
+            {laChiSuaNgayPhuCap(d) && <div><Text type="warning" style={{ fontSize: 12.5 }}>Giữ nguyên mức, sửa ngày hưởng {formatDate(d.ngayHieuLucCu!)} → {formatDate(d.ngayHieuLuc)}</Text></div>}
           </div>
         )
       })}

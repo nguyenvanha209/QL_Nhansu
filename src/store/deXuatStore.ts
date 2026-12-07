@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { nanoid } from 'nanoid'
 import type { DeXuatLuong, TrangThaiDeXuat, ChiTietDeXuat, LoaiDeXuat } from '@/types/deXuat'
 import { laDongVuotKhung, coDoiLuong } from '@/types/deXuat'
-import { hoPhuCap, hienMucPhuCap, ngayKetThucKhiThay } from '@/utils/phuCapDangHuong'
+import { chonBanDangHuong, hoPhuCap, hienMucPhuCap, ngayKetThucKhiThay } from '@/utils/phuCapDangHuong'
 import type { LyDoNangLuong } from '@/types/luong'
 import { laDienPhuCapThamNien } from '@/utils/nhomViTri'
 import { persistStorage } from '@/lib/supabase'
@@ -392,14 +392,27 @@ export const useDeXuatStore = create<DeXuatState>()(
               })
               return
             }
-            // Phiếu Điều chỉnh: ghi các phụ cấp đổi mức (addPhuCap tự đóng bản đang hưởng cùng họ; mức 0 = thôi hưởng)
-            if (dx.loai === 'DIEU_CHINH' && ct.phuCaps?.length) {
+            // Phiếu Điều chỉnh = đính chính thông tin đang hưởng: sửa thẳng bản đang hưởng (hệ số, mốc lương, mức và mốc
+            // từng phụ cấp), không tạo bản mới; lịch sử ghi cũ → mới. Phụ cấp chưa hưởng thì thêm mới; mức 0 = thôi hưởng.
+            if (dx.loai === 'DIEU_CHINH') {
               const lg = useLuongStore.getState()
               const loais = useDanhMucStore.getState().loaiPhuCaps
-              for (const p of ct.phuCaps) {
+              const ngayVN = (d?: string) => (d ? d.split('-').reverse().join('/') : '')
+              for (const p of ct.phuCaps ?? []) {
                 const ho = hoPhuCap(p.loaiPhuCapId, loais)
                 const dangHuong = lg.getActivePhuCaps(ct.vienChucId).filter((x) => hoPhuCap(x.loaiPhuCapId, loais) === ho)
-                if (p.giaTriMoi > 0) {
+                const ban = chonBanDangHuong(dangHuong)
+                const lMoi = loais.find((l) => l.id === p.loaiPhuCapId)
+                const lCu = loais.find((l) => l.id === (ban?.loaiPhuCapId ?? p.loaiPhuCapCuId ?? p.loaiPhuCapId))
+                const laPctnNghe = lMoi?.ma === 'PC_THAM_NIEN'
+                if (p.giaTriMoi > 0 && ban) {
+                  lg.updatePhuCap(ban.id, {
+                    loaiPhuCapId: p.loaiPhuCapId, giaTri: p.giaTriMoi, ngayHieuLuc: p.ngayHieuLuc,
+                    ghiChu: `${ban.ghiChu ? `${ban.ghiChu}; ` : ''}Điều chỉnh theo đề xuất ${dx.ma}`,
+                  })
+                  // Bản trùng họ còn lại (dữ liệu cũ) thôi hưởng để chỉ còn một bản đang hưởng
+                  for (const x of dangHuong) if (x.id !== ban.id) lg.updatePhuCap(x.id, { isActive: false })
+                } else if (p.giaTriMoi > 0) {
                   lg.addPhuCap({
                     vienChucId: ct.vienChucId, loaiPhuCapId: p.loaiPhuCapId, giaTri: p.giaTriMoi, ngayHieuLuc: p.ngayHieuLuc,
                     ghiChu: `Theo đề xuất ${dx.ma}`, isActive: true, createdBy: actorId,
@@ -407,21 +420,43 @@ export const useDeXuatStore = create<DeXuatState>()(
                 } else {
                   for (const x of dangHuong) lg.updatePhuCap(x.id, { isActive: false, ngayHetHan: ngayKetThucKhiThay(x.ngayHieuLuc, p.ngayHieuLuc) })
                 }
-                const lMoi = loais.find((l) => l.id === p.loaiPhuCapId)
-                const lCu = loais.find((l) => l.id === (p.loaiPhuCapCuId ?? p.loaiPhuCapId))
+                // PC thâm niên nghề: một mốc duy nhất - hồ sơ theo ngày hưởng sau điều chỉnh
+                if (laPctnNghe && p.giaTriMoi > 0) updateVienChuc(ct.vienChucId, { mocHuongPctn: p.ngayHieuLuc })
                 addLichSuBienDong({
                   vienChucId: ct.vienChucId,
                   loai: 'PHU_CAP',
-                  truongThayDoi: lMoi?.ten ?? 'Phụ cấp',
-                  giaTriCu: p.giaTriCu != null ? `${lCu && lCu.id !== lMoi?.id ? `${lCu.ten} ` : ''}${hienMucPhuCap(lCu, p.giaTriCu)}` : 'Chưa hưởng',
-                  giaTriMoi: p.giaTriMoi > 0 ? hienMucPhuCap(lMoi, p.giaTriMoi) : 'Thôi hưởng',
+                  truongThayDoi: `${lMoi?.ten ?? 'Phụ cấp'} (điều chỉnh)`,
+                  giaTriCu: ban ? `${lCu && lCu.id !== lMoi?.id ? `${lCu.ten} ` : ''}${hienMucPhuCap(lCu, ban.giaTri)} từ ${ngayVN(ban.ngayHieuLuc)}` : 'Chưa hưởng',
+                  giaTriMoi: p.giaTriMoi > 0 ? `${hienMucPhuCap(lMoi, p.giaTriMoi)} từ ${ngayVN(p.ngayHieuLuc)}` : `Thôi hưởng từ ${ngayVN(p.ngayHieuLuc)}`,
                   ngayThayDoi: p.ngayHieuLuc,
                   nguoiThayDoiId: actorId,
                   deXuatId: id,
                 })
               }
-              // Chỉ đổi phụ cấp: giữ nguyên bản lương đang hưởng
               if (!coDoiLuong(ct)) return
+              const curDc = getActiveHeSo(ct.vienChucId)
+              if (curDc) {
+                const tg = thoiGianNangBac(ct.chucDanhMoiId, ct.bacMoi)
+                const keTiep = new Date(ct.ngayHieuLuc)
+                keTiep.setFullYear(keTiep.getFullYear() + tg)
+                lg.updateHeSoLuong(curDc.id, {
+                  chucDanhId: ct.chucDanhMoiId, bac: ct.bacMoi, heSo: ct.heSoMoi, ngayHieuLuc: ct.ngayHieuLuc,
+                  ngayNangLuongTiepTheo: keTiep.toISOString().slice(0, 10), deXuatId: id,
+                })
+                updateVienChuc(ct.vienChucId, { chucDanhId: ct.chucDanhMoiId })
+                addLichSuBienDong({
+                  vienChucId: ct.vienChucId,
+                  loai: 'LUONG',
+                  truongThayDoi: 'Hệ số lương, mốc hưởng (điều chỉnh)',
+                  giaTriCu: `Bậc ${curDc.bac} - Hệ số ${curDc.heSo} từ ${ngayVN(curDc.ngayHieuLuc)}`,
+                  giaTriMoi: `Bậc ${ct.bacMoi} - Hệ số ${ct.heSoMoi} từ ${ngayVN(ct.ngayHieuLuc)}`,
+                  ngayThayDoi: ct.ngayHieuLuc,
+                  nguoiThayDoiId: actorId,
+                  deXuatId: id,
+                })
+                return
+              }
+              // Chưa có bản lương đang hưởng: tạo mới như bình thường (bên dưới)
             }
             const cur = getActiveHeSo(ct.vienChucId)
             if (cur) deactivateHeSoLuong(cur.id)
@@ -440,7 +475,7 @@ export const useDeXuatStore = create<DeXuatState>()(
               ngayHieuLuc: ct.ngayHieuLuc,
               ngayNangLuongTiepTheo: ngayTiepTheo.toISOString().slice(0, 10),
               // Ghi đúng lý do để nhận ra "không nâng trước hạn hai lần liên tiếp" (TT 03/2021)
-              lyDo: (dx.loai === 'NANG_TRUOC_HAN' ? 'NANG_TRUOC_HAN' : 'NANG_BAC') as LyDoNangLuong,
+              lyDo: (dx.loai === 'NANG_TRUOC_HAN' ? 'NANG_TRUOC_HAN' : dx.loai === 'DIEU_CHINH' ? 'DIEU_CHINH' : 'NANG_BAC') as LyDoNangLuong,
               deXuatId: id,
               isActive: true,
               createdBy: actorId,

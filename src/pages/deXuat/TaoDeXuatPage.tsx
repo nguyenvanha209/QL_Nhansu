@@ -380,7 +380,7 @@ export default function TaoDeXuatPage() {
         for (const p of r.phuCaps ?? []) {
           const tenPc = loaiPhuCaps.find((l) => l.id === p.loaiPhuCapId)?.ten ?? 'phụ cấp'
           if (!p.ngayHieuLuc) loi.push(`${ten}: ${tenPc} chưa có ngày hưởng`)
-          if (!coDoiPhuCap(p)) loi.push(`${ten}: ${tenPc} mức mới giống mức đang hưởng - bỏ dòng hoặc sửa mức`)
+          if (!coDoiPhuCap(p)) loi.push(`${ten}: ${tenPc} giữ nguyên mức và ngày hưởng - bỏ dòng, hoặc sửa mức / ngày hưởng`)
         }
         if (!coDoiLuong(r) && !r.phuCaps?.length) loi.push(`${ten}: chưa có nội dung điều chỉnh (lương giữ nguyên, chưa thêm phụ cấp)`)
       }
@@ -622,7 +622,7 @@ export default function TaoDeXuatPage() {
           },
         },
         ...(loaiDeXuat === 'DIEU_CHINH' ? [{
-          title: <Tooltip title="Thêm phụ cấp cần đổi mức: chức vụ, ưu đãi, trách nhiệm, thâm niên… Mức 0 = thôi hưởng">Phụ cấp điều chỉnh</Tooltip>, key: 'pc', width: 300,
+          title: <Tooltip title="Thêm phụ cấp cần đổi mức hoặc sửa ngày hưởng: chức vụ, ưu đãi, trách nhiệm, thâm niên… Giữ nguyên mức, đổi ngày = chỉ sửa ngày hưởng; mức 0 = thôi hưởng">Phụ cấp điều chỉnh</Tooltip>, key: 'pc', width: 300,
           render: (_: any, r: ChiTietDeXuat, idx: number) => (
             <PhuCapDieuChinhField vienChucId={r.vienChucId} value={r.phuCaps} ngayMacDinh={r.ngayHieuLuc} onChange={(v) => updateChiTiet(idx, { phuCaps: v })} />
           ),

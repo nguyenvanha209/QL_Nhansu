@@ -103,8 +103,15 @@ export interface ChiTietDeXuat {
 export const coDoiLuong = (ct: ChiTietDeXuat) => ct.chucDanhMoiId !== ct.chucDanhCuId || ct.bacMoi !== ct.bacCu
   || Math.abs(Number(ct.heSoMoi) - Number(ct.heSoCu)) > 0.0005 || (ct.ngayHieuLuc || '') !== (ct.ngayHieuLucCu || '')
 
-/** Phụ cấp có thay đổi thật (đổi loại trong họ hoặc đổi mức) */
-export const coDoiPhuCap = (p: DieuChinhPhuCap) => p.loaiPhuCapId !== (p.loaiPhuCapCuId ?? p.loaiPhuCapId) || p.giaTriMoi !== (p.giaTriCu ?? 0)
+/** Phụ cấp đổi mức hoặc đổi loại trong họ */
+export const coDoiMucPhuCap = (p: DieuChinhPhuCap) => p.loaiPhuCapId !== (p.loaiPhuCapCuId ?? p.loaiPhuCapId) || p.giaTriMoi !== (p.giaTriCu ?? 0)
+
+/** Giữ nguyên loại và mức, chỉ sửa ngày hưởng của bản đang hưởng (VD mốc PC thâm niên nhập sai) */
+export const laChiSuaNgayPhuCap = (p: DieuChinhPhuCap) => !coDoiMucPhuCap(p) && p.giaTriCu != null && p.giaTriMoi > 0
+  && !!p.ngayHieuLucCu && !!p.ngayHieuLuc && p.ngayHieuLuc !== p.ngayHieuLucCu
+
+/** Phụ cấp có thay đổi thật: đổi loại, đổi mức hoặc sửa ngày hưởng */
+export const coDoiPhuCap = (p: DieuChinhPhuCap) => coDoiMucPhuCap(p) || laChiSuaNgayPhuCap(p)
 
 /** Một phụ cấp điều chỉnh trong phiếu Điều chỉnh hệ số lương - phụ cấp */
 export interface DieuChinhPhuCap {
@@ -113,6 +120,8 @@ export interface DieuChinhPhuCap {
   /** Loại và mức đang hưởng lúc lập phiếu (trống = chưa hưởng) */
   loaiPhuCapCuId?: string
   giaTriCu?: number
+  /** Ngày hưởng của bản đang hưởng lúc lập phiếu - để nhận ra phiếu chỉ sửa ngày hưởng */
+  ngayHieuLucCu?: string
   /** Mức mới theo đơn vị của loại (%, hệ số, đồng); 0 = thôi hưởng */
   giaTriMoi: number
   ngayHieuLuc: string

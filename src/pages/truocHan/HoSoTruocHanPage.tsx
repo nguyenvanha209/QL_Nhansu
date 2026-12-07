@@ -91,9 +91,10 @@ export default function HoSoTruocHanPage() {
     .filter(({ vc, hs }) => hs && !daChon.has(vc.id) && trongDienXet(hs.ngayNangLuongTiepTheo, nam) && bacKeTiep(bangCua(hs.chucDanhId), hs.bac))
     .sort((a, b) => (a.hs!.ngayNangLuongTiepTheo ?? '').localeCompare(b.hs!.ngayNangLuongTiepTheo ?? '')),
   [dsTraLuong, heSoLuongs, nam, chiTiet, bacLuongs])
-  // Bậc đang hưởng do nâng trước thời hạn → không xét (không nâng hai lần liên tiếp)
+  // Bậc đang hưởng do nâng trước thời hạn (kể cả xếp lại lương sau đó) → báo động, vẫn cho chọn (không nâng hai lần liên tiếp)
   const goiY = trongDien.filter(({ vc, hs }) => !lanLienTiep(vc, hs))
-  const khongXet = trongDien.filter(({ vc, hs }) => lanLienTiep(vc, hs))
+  const baoDong = trongDien.flatMap(({ vc, hs }) => { const l = lanLienTiep(vc, hs); return l ? [{ vc, hs, lan: l }] : [] })
+  const idBaoDong = useMemo(() => new Set(dsTraLuong.filter((v) => lanLienTiep(v, heSoDangHuong(v, heSoLuongs))).map((v) => v.id)), [dsTraLuong, heSoLuongs])
 
   // Kỳ trước có trong hồ sơ nhưng nằm ngoài số suất (tiêu chí ưu tiên điểm b khoản 2 Điều 4)
   const vuotKyTruoc = useMemo(() => {
@@ -293,7 +294,7 @@ export default function HoSoTruocHanPage() {
         return (
           <Space orientation="vertical" size={2}>
             {k.loi.map((l) => <Text key={l} type="danger" style={{ fontSize: 12.5 }}>• {l}</Text>)}
-            {k.canhBao.map((l) => <Text key={l} type="warning" style={{ fontSize: 12.5 }}>• {l}</Text>)}
+            {k.canhBao.map((l) => <Text key={l} type={l.startsWith('BÁO ĐỘNG') ? 'danger' : 'warning'} strong={l.startsWith('BÁO ĐỘNG')} style={{ fontSize: 12.5 }}>• {l}</Text>)}
           </Space>
         )
       },
@@ -412,7 +413,7 @@ export default function HoSoTruocHanPage() {
             <div key={n} style={{ marginBottom: 4 }}>
               <Text strong>Năm {n}: </Text>
               {ds.length
-                ? <>{ds.length} người - <Text type="secondary">{ds.map(({ vc, lan }) => `${vc.ho} ${vc.ten} (${lan.soThang ?? '?'} tháng)`).join(', ')}</Text></>
+                ? <>{ds.length} người - {ds.map(({ vc, lan }, i) => <span key={vc.id}>{i ? ', ' : ''}<Text type={idBaoDong.has(vc.id) ? 'danger' : 'secondary'}>{`${vc.ho} ${vc.ten} (${lan.soThang ?? '?'} tháng)`}</Text></span>)}</>
                 : coDuLieu.has(n) ? <Text type="secondary">không có người đang công tác được nâng</Text> : <Text type="warning">chưa có danh sách trên phần mềm</Text>}
             </div>
           ))}
@@ -441,10 +442,24 @@ export default function HoSoTruocHanPage() {
               ))}
             </Space>
           ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có người trong diện xét" />}
-          {khongXet.length > 0 && (
-            <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
-              Không xét do lần nâng bậc gần nhất là nâng trước thời hạn (không nâng hai lần liên tiếp): {khongXet.map(({ vc, hs }) => { const l = lanLienTiep(vc, hs); return `${vc.ho} ${vc.ten}${l && l !== 'BAN_LUONG' ? ` (${l.nam})` : ''}` }).join(', ')}.
-            </Text>
+          {baoDong.length > 0 && (
+            <Alert type="error" showIcon style={{ marginTop: 12 }}
+              title={`Báo động (${baoDong.length}): lần nâng bậc gần nhất là nâng trước thời hạn - không nâng hai lần liên tiếp (TT 03/2021)`}
+              description={(
+                <>
+                  <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>
+                    Kể cả trường hợp đã xếp lại lương sau lần nâng đó. Vẫn chọn được nếu đơn vị xác định đủ điều kiện; phiếu sẽ hiện báo động để Hiệu trưởng, Phòng VHXH xem xét.
+                  </Text>
+                  <Space wrap>
+                    {baoDong.map(({ vc, hs, lan }) => (
+                      <Button key={vc.id} size="small" danger icon={<PlusOutlined />} onClick={() => them(vc)}>
+                        {vc.ho} {vc.ten} <Text type="secondary" style={{ fontSize: 12 }}>· {lan === 'BAN_LUONG' ? 'bậc hiện hưởng do nâng trước hạn' : `nâng trước hạn năm ${lan.nam}${lan.ngayHuong ? ` (hưởng ${formatDate(lan.ngayHuong)}${lan.bacMoi ? `, bậc ${lan.bacMoi}` : ''})` : ''}`} · đến hạn {formatDate(hs!.ngayNangLuongTiepTheo)}</Text>
+                      </Button>
+                    ))}
+                  </Space>
+                </>
+              )}
+            />
           )}
         </Card>
       )}

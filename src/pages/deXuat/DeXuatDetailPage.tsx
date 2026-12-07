@@ -210,7 +210,7 @@ export default function DeXuatDetailPage() {
         const k = kiemTraDong(r, dx.namXet ?? dayjs(dx.ngayDeXuat).year(), ctxKiemTra(r))
         if (dx.trangThai === 'DA_PHE_DUYET') return <Text type="secondary">Đã phê duyệt</Text>
         if (!k.loi.length && !k.canhBao.length) return <Tag color="success" style={{ marginInlineEnd: 0 }}>Đủ điều kiện</Tag>
-        return <Space orientation="vertical" size={2}>{[...k.loi.map((l) => <Text key={l} type="danger" style={{ fontSize: 12.5 }}>• {l}</Text>), ...k.canhBao.map((l) => <Text key={l} type="warning" style={{ fontSize: 12.5 }}>• {l}</Text>)]}</Space>
+        return <Space orientation="vertical" size={2}>{[...k.loi.map((l) => <Text key={l} type="danger" style={{ fontSize: 12.5 }}>• {l}</Text>), ...k.canhBao.map((l) => <Text key={l} type={l.startsWith('BÁO ĐỘNG') ? 'danger' : 'warning'} strong={l.startsWith('BÁO ĐỘNG')} style={{ fontSize: 12.5 }}>• {l}</Text>)]}</Space>
       },
     },
     colThamDinh,

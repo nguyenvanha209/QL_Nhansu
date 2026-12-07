@@ -131,7 +131,7 @@ const cungNgach = (a?: string, b?: string) => {
 /**
  * Lần nâng trước thời hạn gần nhất mà sau đó KHÔNG thấy lần nâng bậc thường xuyên nào (VD đã đổi hạng, có mốc lương mới) -
  * có thể là hai lần liên tiếp. TT 03/2021 bỏ cụm "trong cùng ngạch hoặc cùng chức danh" nên đổi hạng không mặc nhiên được xét;
- * chỉ cảnh báo để Phòng VHXH xem. Trường hợp chắc chắn liên tiếp đã do lanLienTiep chặn.
+ * chỉ cảnh báo để Phòng VHXH xem. Trường hợp chắc chắn liên tiếp đã do lanLienTiep báo động.
  */
 export function chuaThayNangThuongXuyen(vc: VienChuc | undefined, hs: HeSoLuong | undefined, luongCuaNguoi: HeSoLuong[], maNgach?: string): LanNangTruocHan | undefined {
   const lan = cacLanDaNang(vc)[0]
@@ -272,7 +272,8 @@ export function kiemTraDong(
   }
   if (denHan && ct.ngayHieuLuc && ct.ngayHieuLuc < mocMoiTruocHan(denHan, SO_THANG_TOI_DA)) loi.push('mốc hưởng mới sớm hơn ngày đến hạn quá 12 tháng')
   const lt = lanLienTiep(ctx.vc, hs)
-  if (lt) loi.push(`lần nâng bậc gần nhất là nâng trước thời hạn${lt === 'BAN_LUONG' ? '' : ` năm ${lt.nam}`} - không nâng hai lần liên tiếp (TT 03/2021)`)
+  // Báo động nhưng không chặn: Hiệu trưởng, Phòng VHXH, Lãnh đạo xem và quyết (anh Hạ chốt 07/12/2026)
+  if (lt) canhBao.push(`BÁO ĐỘNG: lần nâng bậc gần nhất là nâng trước thời hạn${lt === 'BAN_LUONG' ? '' : ` năm ${lt.nam}`} (kể cả đã xếp lại lương sau đó) - không nâng hai lần liên tiếp (TT 03/2021)`)
   const chua = chuaThayNangThuongXuyen(ctx.vc, hs, ctx.luongs ?? [], cd?.ma)
   if (chua) canhBao.push(`đã nâng trước thời hạn năm ${chua.nam}, sau đó chưa thấy lần nâng bậc thường xuyên nào - Phòng VHXH xem có phải hai lần liên tiếp`)
   return { loi, canhBao }

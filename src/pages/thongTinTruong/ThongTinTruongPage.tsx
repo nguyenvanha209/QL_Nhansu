@@ -45,7 +45,7 @@ function vanTay(q: NhapQuyMo, cap: CapHoc): string {
       return [o?.soLop ?? 0, o?.soHocSinh ?? 0, ...(CO_HAI_BUOI[cap] ? [o?.soLop2Buoi ?? 0, o?.soHocSinh2Buoi ?? 0] : [])]
     }),
     b: cap === 'TIEU_HOC' ? [...(q.khoiDayTinThem ?? [])].sort() : [],
-    d: cap === 'MAM_NON' ? q.soDiemTruong ?? 0 : 0,
+    d: q.soDiemTruong ?? 0,
     g: (q.ghiChu ?? '').trim(),
   })
 }
@@ -405,7 +405,7 @@ function QuyMoNamHoc({ donVi, namHoc }: { donVi: DonVi; namHoc: string }) {
         khoiDayTinThem: tinThem.length ? tinThem : undefined,
         dinhMucNhapTay: moiNhat?.dinhMucNhapTay,
         kiemNhiemNhapTay: moiNhat?.kiemNhiemNhapTay,
-        soDiemTruong: cap === 'MAM_NON' ? nhap.soDiemTruong || undefined : undefined,
+        soDiemTruong: nhap.soDiemTruong || undefined,
         ghiChu: nhap.ghiChu?.trim() || undefined,
         nguoiCapNhatId: currentUser.id,
         nguoiCapNhat: currentUser.fullName,
@@ -541,14 +541,14 @@ function QuyMoNamHoc({ donVi, namHoc }: { donVi: DonVi; namHoc: string }) {
               title="Chưa nhập số lớp học 2 buổi/ngày - định mức đang tính toàn bộ là lớp 1 buổi (1,2 giáo viên/lớp)"
             />
           )}
-          {cap === 'MAM_NON' && (
+          {(
             <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <Text>Số phân hiệu (điểm trường):</Text>
               {coTheSua
                 ? <InputNumber value={nhap.soDiemTruong} min={1} max={20} precision={0} placeholder="1" onChange={(v) => setNhap((q) => ({ ...q, soDiemTruong: v ?? undefined }))} style={{ width: 88 }} />
                 : <Text strong>{nhap.soDiemTruong ?? 1}</Text>}
               <Text type="secondary" style={{ fontSize: 13 }}>
-                Căn cứ chỉ tiêu nhân viên thư viện: 01 người/phân hiệu, tối đa 03. Để trống tính là 01.
+                Tính cả trường chính: chỉ có trường chính thì ghi 1, có 1 phân hiệu thì ghi 2. Là căn cứ định mức nhân viên (thư viện, y tế, giáo vụ...) và giáo viên Tổng phụ trách Đội theo Thông tư 100; để trống tính là 1.
               </Text>
             </div>
           )}

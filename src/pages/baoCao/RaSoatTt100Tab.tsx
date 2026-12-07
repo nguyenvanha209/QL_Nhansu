@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Switch, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Switch, Table, Tag, Typography } from 'antd'
 import { FileExcelOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '@/hooks/useAuth'
@@ -9,7 +9,7 @@ import { chuHan, soNgayDenHan } from '@/hooks/useRaSoatCanLam'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
 import { useRaSoatTt100Store, dotDangMo } from '@/store/raSoatTt100Store'
-import { type CapHoc, TEN_CAP, dsNamHoc, fmt, idQuyMo, laCapHoc, namHocHienHanh, soSanhTruong, tinhDinhMuc } from '@/utils/dinhMuc'
+import { type CapHoc, CO_HAI_BUOI, KHOI, TEN_CAP, dsNamHoc, fmt, idQuyMo, laCapHoc, namHocHienHanh, soSanhTruong, tinhDinhMuc } from '@/utils/dinhMuc'
 import type { ChucDanhTra } from '@/utils/dinhMuc'
 import {
   CAN_CU_MAC_DINH, TEN_NHOM_TT100, phanHieuMacDinh, tinhDinhMucTt100,
@@ -48,7 +48,10 @@ function BangChiTiet({ kq }: { kq: KetQuaTt100 }) {
     { title: 'Vị trí', dataIndex: 'ten', width: 300, render: (v, d) => (d.laNhom ? <b>{v}</b> : v) },
     { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : <b>{fmt(v)}</b>) },
     { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : fmt(v)) },
-    { title: 'Có mặt', dataIndex: 'cm', width: 80, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : fmt(v)) },
+    {
+      title: 'Có mặt', dataIndex: 'cm', width: 110, align: 'center',
+      render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : <span>{fmt(v)}{d.cmVC != null && d.cm != null && d.cm > 0 && <><br /><Text type="secondary" style={{ fontSize: 12 }}>BC {fmt(d.cmVC)} · HĐ {fmt(d.cmHD)}</Text></>}</span>),
+    },
     { title: 'Thừa (+) / thiếu (-)', dataIndex: 'cl', width: 120, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : oChenhLech(v ?? null)) },
     {
       title: 'Căn cứ', dataIndex: 'canCu',
@@ -74,6 +77,72 @@ interface KetQuaTruong {
   canCu: CanCuTruong
   kq: KetQuaTt100
 }
+
+/** Chi tiết một trường cho Phòng VHXH, Quản trị: quy mô lấy từ Thông tin trường, căn cứ xác nhận, từng vị trí kèm diễn giải */
+function ChiTietTruong({ k, dot }: { k: KetQuaTruong; dot: DotRaSoat }) {
+  const { kq } = k
+  const khois = KHOI[k.cap].map((kh) => {
+    const o = k.quyMo?.khoi[kh.ma]
+    const lop = o?.soLop ?? 0
+    const hs = o?.soHocSinh ?? 0
+    return { ma: kh.ma, ten: kh.ten, lop, hs, lop2: Math.min(o?.soLop2Buoi ?? 0, lop), bq: lop ? hs / lop : 0 }
+  })
+  const tongLop = khois.reduce((s, x) => s + x.lop, 0)
+  const tongHs = khois.reduce((s, x) => s + x.hs, 0)
+  const tongLop2 = khois.reduce((s, x) => s + x.lop2, 0)
+  const nhom = (n: NhomTt100) => {
+    const ds = kq.dong.filter((d) => d.nhom === n)
+    return { dm: ds.reduce((s, d) => s + d.dm, 0), cm: ds.reduce((s, d) => s + (d.cm ?? 0), 0), dmCu: ds.reduce((s, d) => s + (d.dmCu ?? 0), 0) }
+  }
+  const ql = nhom('QUAN_LY'), gv = nhom('GIAO_VIEN'), ht = nhom('HO_TRO')
+  const doi = [...kq.dong].filter((d) => d.dmCu != null && Math.abs(d.dm - (d.dmCu ?? 0)) >= 0.5)
+    .sort((a, b) => Math.abs(b.dm - (b.dmCu ?? 0)) - Math.abs(a.dm - (a.dmCu ?? 0))).slice(0, 4)
+  const thieu = kq.dong.filter((d) => d.cl != null && d.cl <= -0.5)
+  const thua = kq.dong.filter((d) => d.cl != null && d.cl >= 0.5)
+  return (
+    <>
+      {!k.daKhaiQuyMo && <Alert type="warning" showIcon style={{ marginBottom: 12 }} title="Trường chưa khai báo quy mô năm học này ở Thông tin trường - định mức giáo viên chưa có căn cứ." />}
+      <Descriptions size="small" bordered column={2} style={{ marginBottom: 12 }}
+        items={[
+          { key: 'cap', label: 'Cấp học', children: TEN_CAP[k.cap] },
+          { key: 'nh', label: 'Năm học (quy mô)', children: dot.namHoc },
+          { key: 'ph', label: 'Số phân hiệu', children: `${k.canCu.soPhanHieu} (điểm trường ${k.canCu.soPhanHieu + 1}) - theo Thông tin trường` },
+          { key: 'tt', label: 'Tình trạng', children: nhanTrangThaiXacNhan(k, dot) },
+          { key: 'kt', label: `${k.cap === 'MAM_NON' ? 'Trẻ' : 'Học sinh'} khuyết tật hòa nhập`, children: k.xacNhan ? k.canCu.soKhuyetTat : <Text type="secondary">chưa xác nhận</Text> },
+          { key: 'bt', label: 'Bán trú', children: k.xacNhan ? (k.cap === 'MAM_NON' || k.canCu.coBanTru ? `${k.canCu.soBanTru} ${k.cap === 'MAM_NON' ? 'trẻ' : 'học sinh'}` : 'Không') : <Text type="secondary">chưa xác nhận</Text> },
+          ...(k.xacNhan?.nguoiGui ? [{ key: 'ng', label: 'Người gửi', children: `${k.xacNhan.nguoiGui} - ${formatDate(k.xacNhan.guiLuc)}` }] : []),
+          ...(k.xacNhan?.ghiChu ? [{ key: 'gc', label: 'Ý kiến của trường', span: 2, children: k.xacNhan.ghiChu }] : []),
+        ]}
+      />
+      <Typography.Title level={5}>1. Quy mô (Thông tin trường)</Typography.Title>
+      <Table size="small" bordered pagination={false} rowKey="ma" style={{ marginBottom: 16 }} scroll={{ x: 520 }}
+        dataSource={[...khois, { ma: 'tong', ten: 'Cộng', lop: tongLop, hs: tongHs, lop2: tongLop2, bq: tongLop ? tongHs / tongLop : 0 }]}
+        columns={[
+          { title: k.cap === 'MAM_NON' ? 'Nhóm, lớp' : 'Khối', dataIndex: 'ten' },
+          { title: 'Số lớp', dataIndex: 'lop', align: 'center', width: 80 },
+          { title: k.cap === 'MAM_NON' ? 'Số trẻ' : 'Số học sinh', dataIndex: 'hs', align: 'center', width: 100 },
+          ...(CO_HAI_BUOI[k.cap] ? [{ title: 'Lớp 2 buổi/ngày', dataIndex: 'lop2', align: 'center' as const, width: 120 }] : []),
+          { title: 'Bình quân/lớp', dataIndex: 'bq', align: 'center', width: 110, render: (v: number) => fmt(v) },
+        ]}
+      />
+      <Typography.Title level={5}>2. Định mức từng vị trí theo TT 100 và diễn giải</Typography.Title>
+      <BangChiTiet kq={kq} />
+      <Typography.Title level={5} style={{ marginTop: 16 }}>3. Diễn giải kết quả</Typography.Title>
+      <ul style={{ paddingLeft: 20, margin: 0 }}>
+        <li>Định mức theo TT 100 là <b>{fmt(kq.tong.dm)}</b> người = cán bộ quản lý {fmt(ql.dm)} + giáo viên {fmt(gv.dm)} + nhân sự hỗ trợ {fmt(ht.dm)}. Định mức cũ (TT 19/20) là {fmt(kq.tong.dmCu)}, {kq.tong.dm >= kq.tong.dmCu ? 'tăng' : 'giảm'} {fmt(Math.abs(kq.tong.dm - kq.tong.dmCu))}.</li>
+        {doi.length > 0 && <li>Thay đổi lớn nhất so với định mức cũ: {doi.map((d) => `${d.ten} (${fmt(d.dmCu)} → ${fmt(d.dm)})`).join('; ')}.</li>}
+        <li>Có mặt hiện tại {fmt(kq.tong.cm)} người (cán bộ quản lý {fmt(ql.cm)}, giáo viên {fmt(gv.cm)}, hỗ trợ {fmt(ht.cm)}): <b>{Math.abs(kq.tong.cl) < 0.05 ? 'đúng định mức' : kq.tong.cl > 0 ? `thừa ${fmt(kq.tong.cl)}` : `thiếu ${fmt(-kq.tong.cl)}`}</b>.</li>
+        {thieu.length > 0 && <li>Vị trí còn thiếu: {thieu.map((d) => `${d.ten} (${fmt(d.cl)})`).join('; ')}.</li>}
+        {thua.length > 0 && <li>Vị trí đang thừa: {thua.map((d) => `${d.ten} (+${fmt(d.cl)})`).join('; ')}.</li>}
+        <li>Số có mặt lấy từ hồ sơ nhân sự đang công tác tại trường (biên chế và hợp đồng, kể cả hợp đồng lao động theo Nghị định 235/2026); vị trí chưa có trong khung của phần mềm thì để trống.</li>
+      </ul>
+    </>
+  )
+}
+
+const nhanTrangThaiXacNhan = (k: KetQuaTruong, dot: DotRaSoat) =>
+  k.xacNhan ? <Tag color="success">Đã gửi {formatDate(k.xacNhan.guiLuc)}</Tag>
+    : soNgayDenHan(dot.hanHoanThanh) < 0 ? <Tag color="error">Quá hạn, chưa gửi</Tag> : <Tag color="warning">Chưa gửi - số liệu mặc định</Tag>
 
 function ModalDot({ mo, dot, dong }: { mo: boolean; dot?: DotRaSoat; dong: () => void }) {
   const [form] = Form.useForm()
@@ -133,6 +202,7 @@ export default function RaSoatTt100Tab() {
   const [moModal, setMoModal] = useState<'tao' | 'sua' | null>(null)
   const [nhap, setNhap] = useState<{ dotId: string; v: CanCuTruong; ghiChu: string } | undefined>()
   const [dangXuat, setDangXuat] = useState(false)
+  const [chiTiet, setChiTiet] = useState<string | undefined>()
   const coQuyenQuanLy = laQuanTri || isVHXH
 
   const layCd = useMemo(() => {
@@ -154,9 +224,11 @@ export default function RaSoatTt100Tab() {
       const qm: QuyMoTruong = qmLuu ?? { id: idQuyMo(dv.id, dot.namHoc), donViId: dv.id, namHoc: dot.namHoc, khoi: {}, createdAt: '', updatedAt: '' }
       const xn = xacNhans.find((x) => x.id === idXacNhan(dot.id, dv.id))
       const dangNhap = nhap && nhap.dotId === dot.id && dv.id === scopeDonViId ? nhap.v : undefined
-      const canCu: CanCuTruong = dangNhap ?? (xn
-        ? { soPhanHieu: xn.soPhanHieu, soKhuyetTat: xn.soKhuyetTat, coBanTru: xn.coBanTru, soBanTru: xn.soBanTru }
-        : { ...CAN_CU_MAC_DINH, soPhanHieu: phanHieuMacDinh(qmLuu) })
+      // Số phân hiệu lấy từ trang Thông tin trường (không nhập lại ở đây); khuyết tật, bán trú do trường xác nhận
+      const phanHieu = phanHieuMacDinh(qmLuu)
+      const canCu: CanCuTruong = { ...(dangNhap ?? (xn
+        ? { soPhanHieu: 0, soKhuyetTat: xn.soKhuyetTat, coBanTru: xn.coBanTru, soBanTru: xn.soBanTru }
+        : CAN_CU_MAC_DINH)), soPhanHieu: phanHieu }
       const nhanSu = vienChucs.filter((v) => v.donViId === dv.id)
       const kqCu = tinhDinhMuc(cap, qm, nhanSu, layCd)
       return { dv, cap, quyMo: qmLuu, daKhaiQuyMo: !!qmLuu, xacNhan: xn, canCu, kq: tinhDinhMucTt100(cap, qm, canCu, kqCu) }
@@ -266,7 +338,7 @@ export default function RaSoatTt100Tab() {
         <Card size="small" title={`Căn cứ bổ sung của ${k.dv.ten} (${TEN_CAP[cap]})`} style={{ marginBottom: 12 }}
           extra={k.xacNhan ? <Tag color="success">Đã gửi {formatDate(k.xacNhan.guiLuc)}</Tag> : <Tag color="warning">Chưa gửi</Tag>}>
           <Space wrap size={[24, 12]} align="start">
-            <span>Số phân hiệu (không tính trường chính):<br /><InputNumber min={0} max={30} value={cc.soPhanHieu} onChange={(v) => dat({ soPhanHieu: v ?? 0 })} disabled={!dot.dangMo} /></span>
+            <span>Số phân hiệu (theo Thông tin trường):<br /><b>{cc.soPhanHieu}</b> <Text type="secondary" style={{ fontSize: 12 }}>(điểm trường {cc.soPhanHieu + 1}) - sửa ở mục Thông tin trường</Text></span>
             <span>Số {cap === 'MAM_NON' ? 'trẻ' : 'học sinh'} khuyết tật học hòa nhập:<br /><InputNumber min={0} value={cc.soKhuyetTat} onChange={(v) => dat({ soKhuyetTat: v ?? 0 })} disabled={!dot.dangMo} /></span>
             {cap !== 'MAM_NON' && (
               <span>Có ăn, ở tập trung cho học sinh bán trú:<br /><Switch checked={cc.coBanTru} onChange={(v) => dat({ coBanTru: v })} disabled={!dot.dangMo} /></span>
@@ -299,9 +371,14 @@ export default function RaSoatTt100Tab() {
     { title: 'Có mặt', key: 'cm', width: 80, align: 'center', render: (_, k) => fmt(k.kq.tong.cm) },
     { title: 'Thừa (+) / thiếu (-)', key: 'cl', width: 115, align: 'center', render: (_, k) => oChenhLech(k.kq.tong.cl) },
     {
-      title: '', key: 'thaoTac', width: 100,
-      render: (_, k) => (k.xacNhan && coQuyenQuanLy && dot.dangMo
-        ? <Popconfirm title="Mở lại để trường rà soát, gửi lại?" okText="Mở lại" cancelText="Hủy" onConfirm={() => huyXacNhan(dot.id, k.dv.id)}><Button size="small">Mở lại</Button></Popconfirm>
+      title: '', key: 'thaoTac', width: 170,
+      render: (_, k) => (coQuyenQuanLy
+        ? (
+          <Space size={4}>
+            <Button size="small" type="primary" ghost onClick={() => setChiTiet(k.dv.id)}>Chi tiết</Button>
+            {k.xacNhan && dot.dangMo && <Popconfirm title="Mở lại để trường rà soát, gửi lại?" okText="Mở lại" cancelText="Hủy" onConfirm={() => huyXacNhan(dot.id, k.dv.id)}><Button size="small">Mở lại</Button></Popconfirm>}
+          </Space>
+        )
         : null),
     },
   ]
@@ -323,12 +400,18 @@ export default function RaSoatTt100Tab() {
       )}
       <Table<KetQuaTruong>
         size="small" bordered pagination={false} rowKey={(k) => k.dv.id} dataSource={ketQua} columns={columns} scroll={{ x: 1000 }}
-        expandable={{ expandedRowRender: (k) => <BangChiTiet kq={k.kq} /> }}
+        expandable={coQuyenQuanLy ? undefined : { expandedRowRender: (k) => <BangChiTiet kq={k.kq} /> }}
       />
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
         Định mức tính theo Thông tư 100/2026/TT-BGDĐT từ quy mô trường lớp và căn cứ do trường xác nhận; số có mặt lấy từ hồ sơ (biên chế và hợp đồng). Trường chưa gửi được tính theo số liệu mặc định (chưa xác nhận). Vị trí bảo vệ, phục vụ do Hiệu trưởng tự xác định nên không tính định mức.
       </Text>
       {moModal && <ModalDot mo dot={moModal === 'sua' ? dot : undefined} dong={() => setMoModal(null)} />}
+      <Drawer
+        open={!!chiTiet} onClose={() => setChiTiet(undefined)} size="min(1000px, 96vw)" destroyOnHidden
+        title={ketQua.find((x) => x.dv.id === chiTiet)?.dv.ten}
+      >
+        {(() => { const k = ketQua.find((x) => x.dv.id === chiTiet); return k ? <ChiTietTruong k={k} dot={dot} /> : null })()}
+      </Drawer>
     </>
   )
 }

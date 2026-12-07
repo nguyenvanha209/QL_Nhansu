@@ -272,7 +272,7 @@ function ModalDot({ mo, dot, dong }: { mo: boolean; dot?: DotRaSoat; dong: () =>
  */
 export default function RaSoatTt100Tab() {
   const { message } = App.useApp()
-  const { scopeDonViId, laQuanTri, isVHXH } = useAuth()
+  const { scopeDonViId, laQuanTri } = useAuth()
   const { trongPhamVi } = usePhamVi()
   const donVis = useDanhMucStore((s) => s.donVis)
   const quyMos = useDanhMucStore((s) => s.quyMoTruongs)
@@ -292,7 +292,8 @@ export default function RaSoatTt100Tab() {
   const [nhap, setNhap] = useState<{ dotId: string; v: CanCuTruong; ghiChu: string } | undefined>()
   const [dangXuat, setDangXuat] = useState(false)
   const [chiTiet, setChiTiet] = useState<string | undefined>()
-  const coQuyenQuanLy = laQuanTri || isVHXH
+  // Tài khoản cấp phường (Phòng VHXH, Lãnh đạo) và Quản trị: cùng một giao diện tổng hợp, xem chi tiết, xuất Excel
+  const coQuyenQuanLy = laQuanTri || !scopeDonViId
 
   const layCd = useMemo(() => {
     const m = new Map(chucDanhs.map((c) => [c.id, c]))

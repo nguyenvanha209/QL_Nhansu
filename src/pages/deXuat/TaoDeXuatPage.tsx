@@ -10,7 +10,7 @@ import { useVienChucStore } from '@/store/vienChucStore'
 import { useLuongStore } from '@/store/luongStore'
 import { useAuth } from '@/hooks/useAuth'
 import type { ChiTietDeXuat, LoaiDeXuat, KhaiPctnLanDau, DongQuaTrinhPctn, GiaiDoanBhxh } from '@/types/deXuat'
-import { LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, NGHIEP_VU_LOAI, TEN_CHUC_NANG_DE_XUAT, laDongVuotKhung, coDoiLuong, coDoiPhuCap, laHoSoNangLuong, LOAI_HO_SO_NANG_LUONG, LOAI_DE_XUAT_DIEU_CHINH, trangDanhSachCuaLoai } from '@/types/deXuat'
+import { LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, NGHIEP_VU_LOAI, TEN_CHUC_NANG_DE_XUAT, laDongVuotKhung, coDoiLuong, coDoiPhuCap, laHoSoNangLuong, LOAI_HO_SO_NANG_LUONG, LOAI_DE_XUAT_DIEU_CHINH, trangDanhSachCuaLoai, truongSuaDuoc, laTraLaiTruong, laHtTuChoi } from '@/types/deXuat'
 import NoiDungDieuChinh from '@/components/NoiDungDieuChinh'
 import PhuCapDieuChinhField from '@/components/PhuCapDieuChinhField'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
@@ -77,7 +77,7 @@ export default function TaoDeXuatPage() {
     : undefined)
 
   // ── Sửa phiếu: chỉ bản nháp hoặc phiếu bị yêu cầu bổ sung ──
-  const duocSua = !editId || (!!dxSua && (dxSua.trangThai === 'NHAP' || dxSua.trangThai === 'YEU_CAU_BO_SUNG')
+  const duocSua = !editId || (!!dxSua && truongSuaDuoc(dxSua)
     && (!scopeDonViId || dxSua.donViId === scopeDonViId))
   useEffect(() => {
     if (!dxSua) return
@@ -440,7 +440,7 @@ export default function TaoDeXuatPage() {
 
     if (submitNow) {
       submitDeXuat(id!, currentUser.id, currentUser.fullName)
-      message.success(dxSua?.trangThai === 'YEU_CAU_BO_SUNG' ? 'Đã sửa và trình lại đề xuất' : 'Đã lưu và nộp đề xuất')
+      message.success(dxSua && laTraLaiTruong(dxSua) ? 'Đã sửa và trình lại đề xuất' : 'Đã lưu và nộp đề xuất')
     } else {
       message.success('Đã lưu bản nháp')
     }
@@ -643,12 +643,12 @@ export default function TaoDeXuatPage() {
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(editId ? `/de-xuat/${editId}` : trangDanhSachCuaLoai(loaiDeXuat))}>Quay lại</Button>
       </Space>
       <Title level={4}>{editId ? `Sửa đề xuất ${dxSua?.ma ?? ''}` : (laHoSoNangLuong(loaiDeXuat) ? `Lập phiếu ${LOAI_DE_XUAT_LABELS[loaiDeXuat].charAt(0).toLowerCase()}${LOAI_DE_XUAT_LABELS[loaiDeXuat].slice(1)}` : `Tạo ${TEN_CHUC_NANG_DE_XUAT.charAt(0).toLowerCase()}${TEN_CHUC_NANG_DE_XUAT.slice(1)}`)}</Title>
-      {dxSua?.trangThai === 'YEU_CAU_BO_SUNG' && (
+      {dxSua && laTraLaiTruong(dxSua) && (
         <Alert
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          title="Phiếu được yêu cầu bổ sung"
+          title={laHtTuChoi(dxSua) ? 'Thủ trưởng đơn vị trả lại phiếu (từ chối) - sửa, bổ sung rồi trình lại, hoặc xoá phiếu' : 'Phiếu được yêu cầu bổ sung'}
           description={dxSua.ghiChuXetDuyet || dxSua.ghiChuDuyetHT || 'Xem ý kiến trong lịch sử duyệt, sửa lại rồi bấm Lưu & Trình lại.'}
         />
       )}
@@ -836,7 +836,7 @@ export default function TaoDeXuatPage() {
           <Button htmlType="submit">Lưu bản nháp</Button>
           {dxSua && <NutXoaPhieuNhap dx={dxSua} sauKhiXoa={() => navigate(trangDanhSachCuaLoai(dxSua.loai), { replace: true })} />}
           <Button type="primary" icon={<SendOutlined />} onClick={() => form.validateFields().then((v) => onFinish(v, true))}>
-            {dxSua?.trangThai === 'YEU_CAU_BO_SUNG' ? 'Lưu & Trình lại' : 'Lưu & Nộp ngay'}
+            {dxSua && laTraLaiTruong(dxSua) ? 'Lưu & Trình lại' : 'Lưu & Nộp ngay'}
           </Button>
         </Space>
       </Form>

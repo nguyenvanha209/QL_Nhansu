@@ -17,7 +17,7 @@ import MinhChungField from '@/components/MinhChungField'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
 import type { MinhChung } from '@/lib/minhChung'
 import type { ChiTietDeXuat, DanhHieuTapThe, HoSoTruocHan, ThanhTichTapThe, XepLoaiToChucDang } from '@/types/deXuat'
-import { TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, mucTheoQuyDinh } from '@/types/deXuat'
+import { TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, mucTheoQuyDinh, truongSuaDuoc, laTraLaiTruong } from '@/types/deXuat'
 import type { VienChuc } from '@/types/vienChuc'
 import { CHUC_VU_LABELS, duocTinhSoLieu, laLanhDaoQuanLy } from '@/types/vienChuc'
 import { formatDate } from '@/utils/helpers'
@@ -66,7 +66,7 @@ export default function HoSoTruocHanPage() {
   }, [dxSua?.id])
 
   const nguoiTaiLen = currentUser?.fullName ?? ''
-  const duocSua = !editId || (!!dxSua && dxSua.loai === 'NANG_TRUOC_HAN' && (dxSua.trangThai === 'NHAP' || dxSua.trangThai === 'YEU_CAU_BO_SUNG')
+  const duocSua = !editId || (!!dxSua && dxSua.loai === 'NANG_TRUOC_HAN' && truongSuaDuoc(dxSua)
     && (!scopeDonViId || dxSua.donViId === scopeDonViId))
   const truongs = useMemo(() => donVis.filter((d) => d.active && d.loai !== 'OTHER').sort(soSanhTruong), [donVis])
   const donVi = donVis.find((d) => d.id === donViId)
@@ -525,7 +525,7 @@ export default function HoSoTruocHanPage() {
         <Button icon={<SaveOutlined />} loading={dangLuu} onClick={() => luu(false)}>Lưu bản nháp</Button>
         {dxSua && <NutXoaPhieuNhap dx={dxSua} sauKhiXoa={() => navigate('/ho-so-nang-luong?loai=NANG_TRUOC_HAN', { replace: true })} />}
         <Button type="primary" icon={<SendOutlined />} loading={dangLuu} onClick={() => luu(true)}>
-          {dxSua?.trangThai === 'YEU_CAU_BO_SUNG' ? 'Lưu và trình lại' : 'Lưu và trình Thủ trưởng đơn vị'}
+          {dxSua && laTraLaiTruong(dxSua) ? 'Lưu và trình lại' : 'Lưu và trình Thủ trưởng đơn vị'}
         </Button>
       </Space>
     </Card>

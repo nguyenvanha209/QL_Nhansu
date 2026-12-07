@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { usePhamVi } from '@/hooks/usePhamVi'
 import { useDeXuatStore } from '@/store/deXuatStore'
-import { LOAI_DE_XUAT_DIEU_CHINH } from '@/types/deXuat'
+import { LOAI_DE_XUAT_DIEU_CHINH, laHtTuChoi } from '@/types/deXuat'
 import type { LoaiDeXuat } from '@/types/deXuat'
 
 /**
@@ -37,6 +37,9 @@ export function useDeXuatCanXuLy(loais: LoaiDeXuat[] = LOAI_DE_XUAT_DIEU_CHINH):
         case 'YEU_CAU_BO_SUNG':
           // Trường lập phiếu sửa lại rồi trình lại (Admin không tính để số trên menu chỉ gồm việc chờ duyệt)
           return !!scopeDonViId && d.donViId === scopeDonViId && (coQuyenLap || coDuyetHT)
+        case 'TU_CHOI':
+          // Hiệu trưởng từ chối: trả về Kế toán sửa, trình lại hoặc xoá
+          return laHtTuChoi(d) && !!scopeDonViId && d.donViId === scopeDonViId && coQuyenLap
         default:
           return false
       }

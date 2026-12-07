@@ -224,6 +224,15 @@ export const mucTheoQuyDinh = (mucs?: MucNangTruocHan[]): MucNangTruocHan[] =>
 /** Dòng phụ cấp thâm niên vượt khung (người ở bậc cuối) trong phiếu nâng bậc thường xuyên */
 export const laDongVuotKhung = (r: Pick<ChiTietDeXuat, 'tnvkMoi'>) => r.tnvkMoi != null
 
+/** Hiệu trưởng từ chối: duyệt nội bộ của trường nên trả phiếu về cho Kế toán sửa, trình lại (hoặc xoá) */
+export const laHtTuChoi = (dx: Pick<DeXuatLuong, 'trangThai' | 'ketQuaDuyetHT'>) => dx.trangThai === 'TU_CHOI' && dx.ketQuaDuyetHT === 'TU_CHOI'
+
+/** Phiếu trả về cho trường: bị yêu cầu bổ sung, hoặc Hiệu trưởng từ chối - Kế toán sửa rồi trình lại */
+export const laTraLaiTruong = (dx: Pick<DeXuatLuong, 'trangThai' | 'ketQuaDuyetHT'>) => dx.trangThai === 'YEU_CAU_BO_SUNG' || laHtTuChoi(dx)
+
+/** Trường còn sửa được phiếu: bản nháp hoặc phiếu trả lại */
+export const truongSuaDuoc = (dx: Pick<DeXuatLuong, 'trangThai' | 'ketQuaDuyetHT'>) => dx.trangThai === 'NHAP' || laTraLaiTruong(dx)
+
 export function laDeXuatPhuCapThamNien(loai: LoaiDeXuat): boolean {
   return loai === 'PHU_CAP_THAM_NIEN' || loai === 'PCTN_LAN_DAU'
 }

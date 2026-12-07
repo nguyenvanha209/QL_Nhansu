@@ -14,7 +14,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { usePhamVi } from '@/hooks/usePhamVi'
 import { ngayDu5Nam, cacGiaiDoan, kiemTraGiaiDoan } from '@/utils/pctnLanDau'
 import { formatDate, vietHoaDauTu } from '@/utils/helpers'
-import { TEN_BO_SUNG, TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, TRANG_THAI_LABELS, TRANG_THAI_COLORS, LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, trangDanhSachCuaLoai, laHoSoNangLuong, coDoiLuong } from '@/types/deXuat'
+import { TEN_BO_SUNG, TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, TRANG_THAI_LABELS, TRANG_THAI_COLORS, LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, trangDanhSachCuaLoai, laHoSoNangLuong, coDoiLuong, truongSuaDuoc, laTraLaiTruong } from '@/types/deXuat'
 import { CHUC_VU_LABELS } from '@/types/vienChuc'
 import NoiDungDieuChinh from '@/components/NoiDungDieuChinh'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
@@ -291,7 +291,7 @@ export default function DeXuatDetailPage() {
 
   const canSubmit = dx.trangThai === 'NHAP' && dx.nguoiDeXuatId === currentUser?.id
   // Bản nháp và phiếu bị yêu cầu bổ sung: trường lập phiếu mở lại để sửa, rồi trình lại
-  const canSua = (dx.trangThai === 'NHAP' || dx.trangThai === 'YEU_CAU_BO_SUNG')
+  const canSua = truongSuaDuoc(dx)
     && (dx.nguoiDeXuatId === currentUser?.id || laQuanTri || (!!scopeDonViId && dx.donViId === scopeDonViId))
   // Quy trình: Kế toán lập → Hiệu trưởng duyệt → Phòng VH-XH thẩm định → Lãnh đạo Phòng VHXH (hoặc Admin) phê duyệt cuối.
   // Mỗi bước theo quyền riêng của bước đó (cấp / thu hồi được ở trang Tài khoản): approve = Thủ trưởng đơn vị duyệt
@@ -414,7 +414,7 @@ export default function DeXuatDetailPage() {
 
         <Divider style={{ marginBottom: 0 }} />
         <Space wrap className="thanh-thao-tac-phieu">
-          {canSua && <Button icon={<EditOutlined />} onClick={() => navigate(`${goc}/${dx.id}/edit`)}>{dx.trangThai === 'YEU_CAU_BO_SUNG' ? 'Sửa & trình lại' : 'Sửa phiếu'}</Button>}
+          {canSua && <Button icon={<EditOutlined />} onClick={() => navigate(`${goc}/${dx.id}/edit`)}>{laTraLaiTruong(dx) ? 'Sửa & trình lại' : 'Sửa phiếu'}</Button>}
           <NutXoaPhieuNhap dx={dx} sauKhiXoa={() => navigate(veDanhSach, { replace: true })} />
           {canSubmit && <Button type="primary" icon={<CheckOutlined />} onClick={() => openModal('submit')}>Trình Thủ trưởng đơn vị duyệt</Button>}
           {canDuyetHT && <>

@@ -196,10 +196,18 @@ export const useDeXuatStore = create<DeXuatState>()(
       // Lọc khỏi mảng: lớp đồng bộ nhận ra id bị xoá có chủ đích và không kéo lại từ máy chủ
       xoaDeXuatNhap: (id, actorId, actorName) => {
         const dx = get().deXuats.find((d) => d.id === id)
-        if (!dx || dx.trangThai !== 'NHAP') return false
+        // Chỉ xoá phiếu chưa ghi gì vào hồ sơ: bản nháp, hoặc phiếu bị từ chối (ở bất kỳ bước nào)
+        if (!dx || (dx.trangThai !== 'NHAP' && dx.trangThai !== 'TU_CHOI')) return false
         set((s) => ({ deXuats: s.deXuats.filter((d) => d.id !== id) }))
         const { addNhatKy } = useLuongStore.getState()
-        addNhatKy({ userId: actorId, userFullName: actorName, action: 'DELETE', entity: 'DeXuatLuong', entityId: id, moTa: `Xoá phiếu nháp ${dx.ma} - ${dx.tieuDe} (${dx.chiTiet.length} người)`, thoiGian: now() })
+        const lyDo = dx.ghiChuPheDuyet || dx.ghiChuXetDuyet || dx.ghiChuDuyetHT
+        addNhatKy({
+          userId: actorId, userFullName: actorName, action: 'DELETE', entity: 'DeXuatLuong', entityId: id,
+          moTa: dx.trangThai === 'NHAP'
+            ? `Xoá phiếu nháp ${dx.ma} - ${dx.tieuDe} (${dx.chiTiet.length} người)`
+            : `Xoá phiếu bị từ chối ${dx.ma} - ${dx.tieuDe} (${dx.chiTiet.length} người)${lyDo ? `; lý do từ chối: ${lyDo}` : ''}`,
+          thoiGian: now(),
+        })
         return true
       },
 

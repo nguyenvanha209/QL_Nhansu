@@ -1,0 +1,334 @@
+import { useMemo, useState } from 'react'
+import dayjs from 'dayjs'
+import { Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Switch, Table, Tag, Typography } from 'antd'
+import { FileExcelOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons'
+import type { ColumnsType } from 'antd/es/table'
+import { useAuth } from '@/hooks/useAuth'
+import { usePhamVi } from '@/hooks/usePhamVi'
+import { chuHan, soNgayDenHan } from '@/hooks/useRaSoatCanLam'
+import { useDanhMucStore } from '@/store/danhMucStore'
+import { useVienChucStore } from '@/store/vienChucStore'
+import { useRaSoatTt100Store, dotDangMo } from '@/store/raSoatTt100Store'
+import { type CapHoc, TEN_CAP, dsNamHoc, fmt, idQuyMo, laCapHoc, namHocHienHanh, soSanhTruong, tinhDinhMuc } from '@/utils/dinhMuc'
+import type { ChucDanhTra } from '@/utils/dinhMuc'
+import {
+  CAN_CU_MAC_DINH, TEN_NHOM_TT100, phanHieuMacDinh, tinhDinhMucTt100,
+  type DongTt100, type KetQuaTt100, type NhomTt100,
+} from '@/utils/dinhMucTt100'
+import { type CanCuTruong, type DotRaSoat, type XacNhanRaSoat, idXacNhan } from '@/types/raSoatTt100'
+import type { DonVi } from '@/types/donVi'
+import type { QuyMoTruong } from '@/types/quyMo'
+import { exportToExcel } from '@/utils/exportExcel'
+import { formatDate } from '@/utils/helpers'
+
+const { Text } = Typography
+const MAU_THUA = '#cf1322'
+const MAU_THIEU = '#1d4ed8'
+const TEN_DOT_MAC_DINH = 'Rà soát định mức số lượng người làm việc theo Thông tư 100/2026/TT-BGDĐT'
+
+const oChenhLech = (v: number | null) => {
+  if (v == null) return <Text type="secondary">-</Text>
+  if (Math.abs(v) < 0.05) return '0'
+  return <b style={{ color: v > 0 ? MAU_THUA : MAU_THIEU }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>
+}
+
+interface DongHien extends Partial<DongTt100> { k: string; laNhom?: boolean }
+
+/** Bảng chi tiết định mức TT 100 của một trường, chia ba nhóm */
+function BangChiTiet({ kq }: { kq: KetQuaTt100 }) {
+  const rows: DongHien[] = []
+  for (const nhom of Object.keys(TEN_NHOM_TT100) as NhomTt100[]) {
+    const ds = kq.dong.filter((d) => d.nhom === nhom)
+    if (!ds.length) continue
+    rows.push({ k: `n-${nhom}`, laNhom: true, ten: TEN_NHOM_TT100[nhom] })
+    ds.forEach((d) => rows.push({ ...d, k: d.key }))
+  }
+  rows.push({ k: 'tong', laNhom: true, ten: 'CỘNG', dm: kq.tong.dm, dmCu: kq.tong.dmCu, cm: kq.tong.cm, cl: kq.tong.cl })
+  const columns: ColumnsType<DongHien> = [
+    { title: 'Vị trí', dataIndex: 'ten', width: 300, render: (v, d) => (d.laNhom ? <b>{v}</b> : v) },
+    { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : <b>{fmt(v)}</b>) },
+    { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : fmt(v)) },
+    { title: 'Có mặt', dataIndex: 'cm', width: 80, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : fmt(v)) },
+    { title: 'Thừa (+) / thiếu (-)', dataIndex: 'cl', width: 120, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : oChenhLech(v ?? null)) },
+    {
+      title: 'Căn cứ', dataIndex: 'canCu',
+      render: (v, d) => (d.laNhom ? '' : <span>{v}{d.luuY && <><br /><Text type="warning" style={{ fontSize: 12 }}>{d.luuY}</Text></>}</span>),
+    },
+  ]
+  return (
+    <>
+      <Table<DongHien> size="small" bordered pagination={false} rowKey="k" dataSource={rows} columns={columns} scroll={{ x: 900 }}
+        rowClassName={(d) => (d.laNhom ? 'rs-nhom' : '')} />
+      {kq.ghiChu.map((g, i) => <Text key={i} type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>* {g}</Text>)}
+      <style>{`.rs-nhom td { background: #f1f5f9 !important; font-weight: 600; }`}</style>
+    </>
+  )
+}
+
+interface KetQuaTruong {
+  dv: DonVi
+  cap: CapHoc
+  quyMo?: QuyMoTruong
+  daKhaiQuyMo: boolean
+  xacNhan?: XacNhanRaSoat
+  canCu: CanCuTruong
+  kq: KetQuaTt100
+}
+
+function ModalDot({ mo, dot, dong }: { mo: boolean; dot?: DotRaSoat; dong: () => void }) {
+  const [form] = Form.useForm()
+  const taoDot = useRaSoatTt100Store((s) => s.taoDot)
+  const suaDot = useRaSoatTt100Store((s) => s.suaDot)
+  return (
+    <Modal
+      open={mo} onCancel={dong} destroyOnHidden title={dot ? 'Sửa đợt rà soát' : 'Mở đợt rà soát định mức theo TT 100'}
+      okText={dot ? 'Lưu' : 'Mở đợt'} cancelText="Hủy" onOk={() => form.submit()}
+    >
+      <Form
+        form={form} layout="vertical"
+        initialValues={dot
+          ? { ten: dot.ten, namHoc: dot.namHoc, han: dayjs(dot.hanHoanThanh), ghiChu: dot.ghiChu }
+          : { ten: TEN_DOT_MAC_DINH, namHoc: namHocHienHanh(), han: dayjs().add(7, 'day') }}
+        onFinish={(v) => {
+          const gt = { ten: String(v.ten).trim(), namHoc: v.namHoc as string, hanHoanThanh: (v.han as dayjs.Dayjs).format('YYYY-MM-DD'), ghiChu: v.ghiChu?.trim() || undefined }
+          if (dot) suaDot(dot.id, gt); else taoDot(gt)
+          dong()
+        }}
+      >
+        <Form.Item name="ten" label="Tên đợt" rules={[{ required: true, message: 'Nhập tên đợt' }]}><Input /></Form.Item>
+        <Form.Item name="namHoc" label="Năm học lấy quy mô trường lớp" rules={[{ required: true }]}>
+          <Select options={dsNamHoc().map((n) => ({ value: n, label: n }))} />
+        </Form.Item>
+        <Form.Item name="han" label="Hạn hoàn thành của các trường" rules={[{ required: true, message: 'Chọn hạn hoàn thành' }]}>
+          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+        </Form.Item>
+        <Form.Item name="ghiChu" label="Ghi chú / yêu cầu của thành phố (nếu có)"><Input.TextArea rows={3} /></Form.Item>
+      </Form>
+    </Modal>
+  )
+}
+
+/**
+ * Rà soát định mức số lượng người làm việc theo Thông tư 100/2026/TT-BGDĐT theo yêu cầu của thành phố.
+ * Quản trị mở đợt và đặt hạn; trường kiểm tra, bổ sung căn cứ, xác nhận gửi; Phòng VHXH tổng hợp, xuất Excel.
+ */
+export default function RaSoatTt100Tab() {
+  const { message } = App.useApp()
+  const { scopeDonViId, laQuanTri, isVHXH } = useAuth()
+  const { trongPhamVi } = usePhamVi()
+  const donVis = useDanhMucStore((s) => s.donVis)
+  const quyMos = useDanhMucStore((s) => s.quyMoTruongs)
+  const chucDanhs = useDanhMucStore((s) => s.chucDanhs)
+  const vienChucs = useVienChucStore((s) => s.vienChucs)
+  const dots = useRaSoatTt100Store((s) => s.dots)
+  const xacNhans = useRaSoatTt100Store((s) => s.xacNhans)
+  const suaDot = useRaSoatTt100Store((s) => s.suaDot)
+  const xoaDot = useRaSoatTt100Store((s) => s.xoaDot)
+  const guiXacNhan = useRaSoatTt100Store((s) => s.guiXacNhan)
+  const huyXacNhan = useRaSoatTt100Store((s) => s.huyXacNhan)
+
+  const dsDot = useMemo(() => [...dots].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [dots])
+  const [dotId, setDotId] = useState<string | undefined>()
+  const dot = dsDot.find((d) => d.id === dotId) ?? dotDangMo(dots)[0] ?? dsDot[0]
+  const [moModal, setMoModal] = useState<'tao' | 'sua' | null>(null)
+  const [nhap, setNhap] = useState<{ dotId: string; v: CanCuTruong; ghiChu: string } | undefined>()
+  const [dangXuat, setDangXuat] = useState(false)
+  const coQuyenQuanLy = laQuanTri || isVHXH
+
+  const layCd = useMemo(() => {
+    const m = new Map(chucDanhs.map((c) => [c.id, c]))
+    return (id?: string): ChucDanhTra | undefined => (id ? m.get(id) : undefined)
+  }, [chucDanhs])
+
+  const truongs = useMemo(
+    () => donVis.filter((d) => d.active && laCapHoc(d.loai) && trongPhamVi(d.id)).sort(soSanhTruong),
+    [donVis, trongPhamVi],
+  )
+
+  /** Kết quả từng trường: dùng căn cứ đã xác nhận; chưa gửi thì dùng bản đang nhập (trường mình) hoặc mặc định */
+  const ketQua = useMemo<KetQuaTruong[]>(() => {
+    if (!dot) return []
+    return truongs.map((dv) => {
+      const cap = dv.loai as CapHoc
+      const qmLuu = quyMos.find((q) => q.id === idQuyMo(dv.id, dot.namHoc))
+      const qm: QuyMoTruong = qmLuu ?? { id: idQuyMo(dv.id, dot.namHoc), donViId: dv.id, namHoc: dot.namHoc, khoi: {}, createdAt: '', updatedAt: '' }
+      const xn = xacNhans.find((x) => x.id === idXacNhan(dot.id, dv.id))
+      const dangNhap = nhap && nhap.dotId === dot.id && dv.id === scopeDonViId ? nhap.v : undefined
+      const canCu: CanCuTruong = dangNhap ?? (xn
+        ? { soPhanHieu: xn.soPhanHieu, soKhuyetTat: xn.soKhuyetTat, coBanTru: xn.coBanTru, soBanTru: xn.soBanTru }
+        : { ...CAN_CU_MAC_DINH, soPhanHieu: phanHieuMacDinh(qmLuu) })
+      const nhanSu = vienChucs.filter((v) => v.donViId === dv.id)
+      const kqCu = tinhDinhMuc(cap, qm, nhanSu, layCd)
+      return { dv, cap, quyMo: qmLuu, daKhaiQuyMo: !!qmLuu, xacNhan: xn, canCu, kq: tinhDinhMucTt100(cap, qm, canCu, kqCu) }
+    })
+  }, [dot, truongs, quyMos, vienChucs, xacNhans, layCd, nhap, scopeDonViId])
+
+  const daGui = ketQua.filter((k) => k.xacNhan).length
+  const nhanTrangThai = (k: KetQuaTruong) => {
+    if (k.xacNhan) return <Tag color="success">Đã gửi {formatDate(k.xacNhan.guiLuc)}</Tag>
+    if (dot && soNgayDenHan(dot.hanHoanThanh) < 0) return <Tag color="error">Quá hạn, chưa gửi</Tag>
+    return <Tag color="warning">Chưa gửi</Tag>
+  }
+
+  const xuatExcel = async () => {
+    if (!dot) return
+    setDangXuat(true)
+    try {
+      const rows: Record<string, string | number>[] = []
+      for (const k of ketQua) {
+        for (const d of k.kq.dong) {
+          rows.push({
+            'Trường': k.dv.ten, 'Cấp học': TEN_CAP[k.cap], 'Nhóm': TEN_NHOM_TT100[d.nhom], 'Vị trí': d.ten,
+            'Định mức TT 100': d.dm, 'Định mức cũ': d.dmCu ?? '', 'Có mặt': d.cm ?? '', 'Thừa (+)/thiếu (-)': d.cl ?? '',
+            'Căn cứ': d.canCu, 'Tình trạng': k.xacNhan ? `Đã gửi ${formatDate(k.xacNhan.guiLuc)}` : 'Chưa xác nhận',
+          })
+        }
+        rows.push({
+          'Trường': k.dv.ten, 'Cấp học': TEN_CAP[k.cap], 'Nhóm': '', 'Vị trí': 'CỘNG',
+          'Định mức TT 100': k.kq.tong.dm, 'Định mức cũ': k.kq.tong.dmCu, 'Có mặt': k.kq.tong.cm, 'Thừa (+)/thiếu (-)': k.kq.tong.cl,
+          'Căn cứ': '', 'Tình trạng': k.xacNhan ? `Đã gửi ${formatDate(k.xacNhan.guiLuc)}` : 'Chưa xác nhận',
+        })
+      }
+      await exportToExcel(rows, `Ra-soat-dinh-muc-TT100-${dot.namHoc}`, 'Rà soát TT 100', [
+        'RÀ SOÁT ĐỊNH MỨC SỐ LƯỢNG NGƯỜI LÀM VIỆC THEO THÔNG TƯ 100/2026/TT-BGDĐT',
+        `Năm học ${dot.namHoc} - hạn hoàn thành ${dayjs(dot.hanHoanThanh).format('DD/MM/YYYY')}`,
+      ])
+    } finally {
+      setDangXuat(false)
+    }
+  }
+
+  const khungDot = (
+    <Space wrap style={{ marginBottom: 12 }}>
+      <Select
+        style={{ minWidth: 340 }} placeholder="Chưa có đợt rà soát" value={dot?.id} onChange={setDotId}
+        options={dsDot.map((d) => ({ value: d.id, label: `${d.ten}${d.dangMo ? '' : ' (đã đóng)'}` }))}
+      />
+      {laQuanTri && <Button type="primary" icon={<PlusOutlined />} onClick={() => setMoModal('tao')}>Mở đợt rà soát</Button>}
+      {laQuanTri && dot && <Button onClick={() => setMoModal('sua')}>Sửa hạn, nội dung</Button>}
+      {laQuanTri && dot && (
+        <Button onClick={() => suaDot(dot.id, { dangMo: !dot.dangMo })}>{dot.dangMo ? 'Đóng đợt' : 'Mở lại đợt'}</Button>
+      )}
+      {laQuanTri && dot && (
+        <Popconfirm title="Xoá đợt rà soát?" description="Xoá luôn các xác nhận của trường trong đợt này." okText="Xoá" cancelText="Hủy" onConfirm={() => { xoaDot(dot.id); setDotId(undefined) }}>
+          <Button danger>Xoá đợt</Button>
+        </Popconfirm>
+      )}
+    </Space>
+  )
+
+  if (!dot) {
+    return (
+      <>
+        {khungDot}
+        <Alert
+          type="info" showIcon
+          title="Chưa có đợt rà soát định mức theo Thông tư 100/2026/TT-BGDĐT"
+          description={laQuanTri ? 'Bấm "Mở đợt rà soát" để đặt hạn hoàn thành; các trường sẽ thấy việc cần làm ở trang Tổng quan.' : 'Quản trị sẽ mở đợt và đặt hạn hoàn thành khi thành phố yêu cầu.'}
+        />
+        {moModal && <ModalDot mo dot={undefined} dong={() => setMoModal(null)} />}
+      </>
+    )
+  }
+
+  const thongTinDot = (
+    <Alert
+      style={{ marginBottom: 12 }} showIcon
+      type={!dot.dangMo ? 'info' : soNgayDenHan(dot.hanHoanThanh) < 0 ? 'error' : soNgayDenHan(dot.hanHoanThanh) <= 3 ? 'warning' : 'info'}
+      title={<span>{dot.ten} - năm học {dot.namHoc} - <b>{dot.dangMo ? chuHan(dot.hanHoanThanh) : 'đợt đã đóng'}</b></span>}
+      description={dot.ghiChu}
+    />
+  )
+
+  // ── Tài khoản trường: rà soát và xác nhận của trường mình ──
+  if (scopeDonViId) {
+    const k = ketQua.find((x) => x.dv.id === scopeDonViId)
+    if (!k) return <>{khungDot}<Alert type="warning" showIcon title="Đơn vị của tài khoản không thuộc khối trường học nên không thuộc phạm vi rà soát." /></>
+    const cap = k.cap
+    const cc = nhap && nhap.dotId === dot.id ? nhap.v : k.canCu
+    const ghiChu = nhap && nhap.dotId === dot.id ? nhap.ghiChu : (k.xacNhan?.ghiChu ?? '')
+    const dat = (p: Partial<CanCuTruong>, g = ghiChu) => setNhap({ dotId: dot.id, v: { ...cc, ...p }, ghiChu: g })
+    const gui = () => {
+      guiXacNhan({
+        dotId: dot.id, donViId: k.dv.id, ...cc, ghiChu: ghiChu.trim() || undefined,
+        tongDinhMuc: k.kq.tong.dm, tongCoMat: k.kq.tong.cm, dinhMucCu: k.kq.tong.dmCu,
+      })
+      setNhap(undefined)
+      message.success('Đã gửi xác nhận rà soát về Phòng Văn hóa - Xã hội')
+    }
+    return (
+      <>
+        {khungDot}
+        {thongTinDot}
+        {!k.daKhaiQuyMo && (
+          <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={`Đơn vị chưa khai báo quy mô năm học ${dot.namHoc}`} description='Vào mục "Quy mô, định mức" khai báo số lớp, số học sinh trước khi gửi rà soát để định mức giáo viên được tính đúng.' />
+        )}
+        <Card size="small" title={`Căn cứ bổ sung của ${k.dv.ten} (${TEN_CAP[cap]})`} style={{ marginBottom: 12 }}
+          extra={k.xacNhan ? <Tag color="success">Đã gửi {formatDate(k.xacNhan.guiLuc)}</Tag> : <Tag color="warning">Chưa gửi</Tag>}>
+          <Space wrap size={[24, 12]} align="start">
+            <span>Số phân hiệu (không tính trường chính):<br /><InputNumber min={0} max={30} value={cc.soPhanHieu} onChange={(v) => dat({ soPhanHieu: v ?? 0 })} disabled={!dot.dangMo} /></span>
+            <span>Số {cap === 'MAM_NON' ? 'trẻ' : 'học sinh'} khuyết tật học hòa nhập:<br /><InputNumber min={0} value={cc.soKhuyetTat} onChange={(v) => dat({ soKhuyetTat: v ?? 0 })} disabled={!dot.dangMo} /></span>
+            {cap !== 'MAM_NON' && (
+              <span>Có ăn, ở tập trung cho học sinh bán trú:<br /><Switch checked={cc.coBanTru} onChange={(v) => dat({ coBanTru: v })} disabled={!dot.dangMo} /></span>
+            )}
+            <span>Số {cap === 'MAM_NON' ? 'trẻ ăn bán trú buổi trưa' : 'học sinh bán trú'}:<br /><InputNumber min={0} value={cc.soBanTru} onChange={(v) => dat({ soBanTru: v ?? 0 })} disabled={!dot.dangMo || (cap !== 'MAM_NON' && !cc.coBanTru)} /></span>
+          </Space>
+          <div style={{ marginTop: 12 }}>
+            <Text type="secondary">Ý kiến, đề xuất của đơn vị (nếu có):</Text>
+            <Input.TextArea rows={2} value={ghiChu} onChange={(e) => dat({}, e.target.value)} disabled={!dot.dangMo} style={{ marginTop: 4 }} />
+          </div>
+          <Space style={{ marginTop: 12 }}>
+            <Popconfirm title={k.xacNhan ? 'Gửi lại xác nhận rà soát?' : 'Xác nhận số liệu rà soát và gửi về Phòng VHXH?'} okText="Gửi" cancelText="Hủy" onConfirm={gui} disabled={!dot.dangMo}>
+              <Button type="primary" icon={<SendOutlined />} disabled={!dot.dangMo}>{k.xacNhan ? 'Gửi lại xác nhận' : 'Xác nhận và gửi'}</Button>
+            </Popconfirm>
+            {!dot.dangMo && <Text type="secondary">Đợt đã đóng - không gửi thêm.</Text>}
+          </Space>
+        </Card>
+        <BangChiTiet kq={k.kq} />
+      </>
+    )
+  }
+
+  // ── Tài khoản cấp phường: tổng hợp các trường ──
+  const columns: ColumnsType<KetQuaTruong> = [
+    { title: 'Trường', key: 'ten', width: 250, render: (_, k) => k.dv.ten },
+    { title: 'Cấp học', key: 'cap', width: 90, render: (_, k) => TEN_CAP[k.cap] },
+    { title: 'Tình trạng', key: 'tt', width: 170, render: (_, k) => nhanTrangThai(k) },
+    { title: 'Định mức TT 100', key: 'dm', width: 105, align: 'center', render: (_, k) => <b>{fmt(k.kq.tong.dm)}</b> },
+    { title: 'Định mức cũ', key: 'dmcu', width: 90, align: 'center', render: (_, k) => fmt(k.kq.tong.dmCu) },
+    { title: 'Có mặt', key: 'cm', width: 80, align: 'center', render: (_, k) => fmt(k.kq.tong.cm) },
+    { title: 'Thừa (+) / thiếu (-)', key: 'cl', width: 115, align: 'center', render: (_, k) => oChenhLech(k.kq.tong.cl) },
+    {
+      title: '', key: 'thaoTac', width: 100,
+      render: (_, k) => (k.xacNhan && coQuyenQuanLy && dot.dangMo
+        ? <Popconfirm title="Mở lại để trường rà soát, gửi lại?" okText="Mở lại" cancelText="Hủy" onConfirm={() => huyXacNhan(dot.id, k.dv.id)}><Button size="small">Mở lại</Button></Popconfirm>
+        : null),
+    },
+  ]
+  const tongHop = ketQua.reduce((s, k) => ({ dm: s.dm + k.kq.tong.dm, dmCu: s.dmCu + k.kq.tong.dmCu, cm: s.cm + k.kq.tong.cm }), { dm: 0, dmCu: 0, cm: 0 })
+  const chuaKhai = ketQua.filter((k) => !k.daKhaiQuyMo)
+
+  return (
+    <>
+      {khungDot}
+      {thongTinDot}
+      <Space wrap size={24} style={{ marginBottom: 12 }}>
+        <span><Text type="secondary">Đã gửi: </Text><b>{daGui}/{ketQua.length}</b> trường</span>
+        <Progress percent={ketQua.length ? Math.round((daGui / ketQua.length) * 100) : 0} style={{ width: 200 }} size="small" />
+        <span><Text type="secondary">Cộng toàn phường: </Text>định mức TT 100 <b>{fmt(tongHop.dm)}</b>, định mức cũ {fmt(tongHop.dmCu)}, có mặt {fmt(tongHop.cm)}, chênh lệch {oChenhLech(Math.round((tongHop.cm - tongHop.dm) * 10) / 10)}</span>
+        {coQuyenQuanLy && <Button type="primary" icon={<FileExcelOutlined />} loading={dangXuat} onClick={xuatExcel}>Xuất Excel tổng hợp báo cáo thành phố</Button>}
+      </Space>
+      {chuaKhai.length > 0 && (
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={`${chuaKhai.length} trường chưa khai báo quy mô năm học ${dot.namHoc}: ${chuaKhai.map((c) => c.dv.ten).join(', ')}`} description="Định mức giáo viên của các trường này tính bằng 0 cho đến khi khai báo quy mô." />
+      )}
+      <Table<KetQuaTruong>
+        size="small" bordered pagination={false} rowKey={(k) => k.dv.id} dataSource={ketQua} columns={columns} scroll={{ x: 1000 }}
+        expandable={{ expandedRowRender: (k) => <BangChiTiet kq={k.kq} /> }}
+      />
+      <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
+        Định mức tính theo Thông tư 100/2026/TT-BGDĐT từ quy mô trường lớp và căn cứ do trường xác nhận; số có mặt lấy từ hồ sơ (biên chế và hợp đồng). Trường chưa gửi được tính theo số liệu mặc định (chưa xác nhận). Vị trí bảo vệ, phục vụ do Hiệu trưởng tự xác định nên không tính định mức.
+      </Text>
+      {moModal && <ModalDot mo dot={moModal === 'sua' ? dot : undefined} dong={() => setMoModal(null)} />}
+    </>
+  )
+}

@@ -14,6 +14,7 @@ import { useNhatKyStore } from '@/store/nhatKyStore'
 import { useThongBaoStore } from '@/store/thongBaoStore'
 import { useTruyLinhStore } from '@/store/truyLinhStore'
 import { useDangKyLdtlStore } from '@/store/dangKyLdtlStore'
+import { useRaSoatTt100Store } from '@/store/raSoatTt100Store'
 
 // Không đồng bộ useAuthStore: phiên đăng nhập là của riêng từng máy.
 const STORES = [
@@ -27,6 +28,7 @@ const STORES = [
   useThongBaoStore,
   useTruyLinhStore,
   useDangKyLdtlStore,
+  useRaSoatTt100Store,
 ]
 
 // Sau khi tầng đồng bộ hợp nhất dữ liệu, store tương ứng phải nạp lại để bộ nhớ
@@ -43,6 +45,7 @@ const KHO_THEO_KHOA: Record<string, { persist: { rehydrate: () => void | Promise
   'ql-thong-bao': useThongBaoStore,
   'ql-truy-linh': useTruyLinhStore,
   'ql-dang-ky-ldtl': useDangKyLdtlStore,
+  'ql-ra-soat-tt100': useRaSoatTt100Store,
 }
 
 // Khai báo chia kho theo đơn vị trường.

@@ -11,6 +11,7 @@ import { useSalaryAlerts } from '@/hooks/useSalaryAlerts'
 import { exportToExcel } from '@/utils/exportExcel'
 import { exportToPdf } from '@/utils/exportPdf'
 import { formatDate } from '@/utils/helpers'
+import RaSoatTt100Tab from './RaSoatTt100Tab'
 import { LOAI_LAO_DONG_LABELS, loaiLaoDongTheoKhoi, isDangCongTac, nhanLuongTheoTien } from '@/types/vienChuc'
 
 const { Title } = Typography
@@ -162,6 +163,10 @@ export default function BaoCaoPage() {
               })}
             </Row>
           ),
+        },
+        {
+          key: '4', label: 'Rà soát định mức TT 100',
+          children: <RaSoatTt100Tab />,
         },
       ]} />
     </Card>

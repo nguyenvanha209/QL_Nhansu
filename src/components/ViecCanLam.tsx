@@ -13,6 +13,7 @@ import { useDeXuatCanXuLy, useDeXuatDangXuLy } from '@/hooks/useDeXuatCanXuLy'
 import { useThongBaoMoi } from '@/hooks/useThongBaoMoi'
 import { useBoNhiem } from '@/hooks/useBoNhiem'
 import { useChuyenDoiKeToan } from '@/hooks/useChuyenDoiKeToan'
+import { useRaSoatCanLam } from '@/hooks/useRaSoatCanLam'
 import { useVienChucStore } from '@/store/vienChucStore'
 import { isDangCongTac } from '@/types/vienChuc'
 import { LOAI_HO_SO_NANG_LUONG } from '@/types/deXuat'
@@ -55,6 +56,7 @@ export default function ViecCanLam() {
     chuaNhap: keToanTatCa.chuaNhap.filter((t) => trongPhamVi(t.vc.donViId)),
   }), [keToanTatCa, trongPhamVi])
   const vienChucs = useVienChucStore((s) => s.vienChucs)
+  const raSoat = useRaSoatCanLam()
 
   const coXemHoSo = hasPermission('boNhiem', 'read')
   const coXemBhxh = hasPermission('bhxh', 'read')
@@ -71,6 +73,8 @@ export default function ViecCanLam() {
     const quaHan = alerts.filter((a) => a.daysLeft < 0).length
     const sapDen = alerts.length - quaHan
     const ds: Viec[] = [
+      // Rà soát định mức TT 100 theo yêu cầu của thành phố: đặt đầu danh sách vì có hạn hoàn thành
+      ...raSoat.map((r): Viec => ({ key: r.key, icon: <AuditOutlined />, mau: r.mau, so: r.so, noiDung: r.noiDung, den: '/bao-cao?tab=4', nut: scopeDonViId ? 'Rà soát' : 'Theo dõi' })),
       { key: 'cho-nang-luong', icon: <AuditOutlined />, mau: 'red', so: soNangLuongCho, noiDung: khoi && khoi !== 'TRUONG_HOC' ? 'hồ sơ nâng lương chờ bạn xử lý' : 'hồ sơ nâng lương, PCTN chờ bạn xử lý', den: '/ho-so-nang-luong', nut: 'Xử lý' },
       { key: 'cho-dieu-chinh', icon: <FileTextOutlined />, mau: 'red', so: soDeXuatCho, noiDung: 'phiếu điều chỉnh hệ số lương - phụ cấp chờ bạn xử lý', den: '/de-xuat', nut: 'Xử lý' },
       { key: 'dang-dieu-chinh', icon: <FileTextOutlined />, mau: 'blue', so: soDeXuatDangXuLy, noiDung: 'phiếu điều chỉnh hệ số lương - phụ cấp đang trong quy trình (chưa phê duyệt xong)', den: '/de-xuat', nut: 'Theo dõi' },
@@ -84,7 +88,7 @@ export default function ViecCanLam() {
       { key: 'moc-ke-toan', icon: <SolutionOutlined />, mau: 'blue', so: coXemHoSo ? keToan.chuaNhap.length : 0, noiDung: 'kế toán chưa nhập mốc bổ nhiệm', den: '/bo-nhiem?the=ke-toan', nut: 'Nhập mốc' },
     ]
     return ds.filter((v) => v.so > 0)
-  }, [khoi, alerts, soNangLuongCho, soDeXuatCho, soDeXuatDangXuLy, soThongBaoMoi, boNhiem, keToan, soChuaKhaiBhxh, coXemHoSo, coLapPhieu])
+  }, [raSoat, scopeDonViId, khoi, alerts, soNangLuongCho, soDeXuatCho, soDeXuatDangXuLy, soThongBaoMoi, boNhiem, keToan, soChuaKhaiBhxh, coXemHoSo, coLapPhieu])
 
   return (
     <Card

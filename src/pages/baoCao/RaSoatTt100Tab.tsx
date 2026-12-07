@@ -228,7 +228,10 @@ export default function RaSoatTt100Tab() {
       const phanHieu = phanHieuMacDinh(qmLuu)
       const canCu: CanCuTruong = { ...(dangNhap ?? (xn
         ? { soPhanHieu: 0, soKhuyetTat: xn.soKhuyetTat, coBanTru: xn.coBanTru, soBanTru: xn.soBanTru }
-        : CAN_CU_MAC_DINH)), soPhanHieu: phanHieu }
+        : cap === 'MAM_NON'
+          // Mầm non đều có bếp, tổ chức bán trú: chưa xác nhận thì tạm lấy toàn bộ số trẻ trong quy mô, trường chỉnh lại khi xác nhận
+          ? { ...CAN_CU_MAC_DINH, coBanTru: true, soBanTru: Object.values(qm.khoi).reduce((t, k) => t + (k?.soHocSinh || 0), 0) }
+          : CAN_CU_MAC_DINH)), soPhanHieu: phanHieu }
       const nhanSu = vienChucs.filter((v) => v.donViId === dv.id)
       const kqCu = tinhDinhMuc(cap, qm, nhanSu, layCd)
       return { dv, cap, quyMo: qmLuu, daKhaiQuyMo: !!qmLuu, xacNhan: xn, canCu, kq: tinhDinhMucTt100(cap, qm, canCu, kqCu) }

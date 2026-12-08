@@ -227,8 +227,36 @@ export const laDongVuotKhung = (r: Pick<ChiTietDeXuat, 'tnvkMoi'>) => r.tnvkMoi 
 /** Hiệu trưởng từ chối: duyệt nội bộ của trường nên trả phiếu về cho Kế toán sửa, trình lại (hoặc xoá) */
 export const laHtTuChoi = (dx: Pick<DeXuatLuong, 'trangThai' | 'ketQuaDuyetHT'>) => dx.trangThai === 'TU_CHOI' && dx.ketQuaDuyetHT === 'TU_CHOI'
 
-/** Phiếu trả về cho trường: bị yêu cầu bổ sung, hoặc Hiệu trưởng từ chối - Kế toán sửa rồi trình lại */
-export const laTraLaiTruong = (dx: Pick<DeXuatLuong, 'trangThai' | 'ketQuaDuyetHT'>) => dx.trangThai === 'YEU_CAU_BO_SUNG' || laHtTuChoi(dx)
+/**
+ * Phiếu trả về cho trường: bị yêu cầu bổ sung, hoặc bị từ chối ở bất kỳ bước nào (Thủ trưởng đơn vị, Phòng VHXH,
+ * Lãnh đạo Phòng) - Kế toán sửa, bổ sung rồi trình lại, hoặc xoá phiếu. Phiếu từ chối chưa ghi gì vào hồ sơ.
+ */
+export const laTraLaiTruong = (dx: Pick<DeXuatLuong, 'trangThai' | 'ketQuaDuyetHT'>) => dx.trangThai === 'YEU_CAU_BO_SUNG' || dx.trangThai === 'TU_CHOI'
+
+export interface LanTraLai {
+  /** Bước trả lại: Thủ trưởng đơn vị / Phòng VHXH / Lãnh đạo Phòng */
+  ai: string
+  ketQua: 'TU_CHOI' | 'YEU_CAU_BO_SUNG'
+  lyDo?: string
+  nguoiId?: string
+  ngay?: string
+}
+
+/** Ai trả lại phiếu (bước gần nhất có kết quả từ chối / yêu cầu bổ sung) và lý do */
+export function yKienTraLai(dx: DeXuatLuong): LanTraLai | undefined {
+  if (!laTraLaiTruong(dx)) return undefined
+  if (dx.ketQuaPheDuyet === 'TU_CHOI') return { ai: 'Lãnh đạo Phòng', ketQua: 'TU_CHOI', lyDo: dx.ghiChuPheDuyet, nguoiId: dx.nguoiPheDuyetId, ngay: dx.ngayPheDuyet }
+  if (dx.ketQuaXetDuyet === 'TU_CHOI' || dx.ketQuaXetDuyet === 'YEU_CAU_BO_SUNG') return { ai: 'Phòng VHXH', ketQua: dx.ketQuaXetDuyet, lyDo: dx.ghiChuXetDuyet, nguoiId: dx.nguoiXetDuyetId, ngay: dx.ngayXetDuyet }
+  return { ai: 'Thủ trưởng đơn vị', ketQua: dx.ketQuaDuyetHT === 'YEU_CAU_BO_SUNG' || dx.trangThai === 'YEU_CAU_BO_SUNG' ? 'YEU_CAU_BO_SUNG' : 'TU_CHOI', lyDo: dx.ghiChuDuyetHT, nguoiId: dx.nguoiDuyetHTId, ngay: dx.ngayDuyetHT }
+}
+export const moTaTraLai = (t: LanTraLai) => `${t.ai} ${t.ketQua === 'TU_CHOI' ? 'từ chối' : 'yêu cầu bổ sung'}`
+
+/** Trình lại phiếu bị trả: xoá kết quả các bước duyệt cũ để đi lại từ đầu (lịch sử giữ ở lichSuTraLai, nhật ký) */
+export const XOA_KET_QUA_DUYET: Partial<DeXuatLuong> = {
+  nguoiDuyetHTId: undefined, ngayDuyetHT: undefined, ketQuaDuyetHT: undefined, ghiChuDuyetHT: undefined,
+  nguoiXetDuyetId: undefined, ngayXetDuyet: undefined, ketQuaXetDuyet: undefined, ghiChuXetDuyet: undefined,
+  nguoiPheDuyetId: undefined, ngayPheDuyet: undefined, ketQuaPheDuyet: undefined, ghiChuPheDuyet: undefined,
+}
 
 /** Trường còn sửa được phiếu: bản nháp hoặc phiếu trả lại */
 export const truongSuaDuoc = (dx: Pick<DeXuatLuong, 'trangThai' | 'ketQuaDuyetHT'>) => dx.trangThai === 'NHAP' || laTraLaiTruong(dx)
@@ -270,6 +298,9 @@ export interface DeXuatLuong {
   ngayPheDuyet?: string
   ketQuaPheDuyet?: 'PHE_DUYET' | 'TU_CHOI'
   ghiChuPheDuyet?: string
+
+  /** Các lần bị trả lại (từ chối / yêu cầu bổ sung) trước khi trường trình lại */
+  lichSuTraLai?: LanTraLai[]
 
   createdAt: string
   updatedAt: string

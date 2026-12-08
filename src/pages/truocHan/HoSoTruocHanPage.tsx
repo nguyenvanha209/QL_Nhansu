@@ -21,6 +21,7 @@ import { TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, mucTheoQuyDinh, truongSuaDuoc
 import type { VienChuc } from '@/types/vienChuc'
 import { CHUC_VU_LABELS, duocTinhSoLieu, laLanhDaoQuanLy } from '@/types/vienChuc'
 import { formatDate } from '@/utils/helpers'
+import ThongBaoTraLai from '@/components/ThongBaoTraLai'
 import { soSanhTruong } from '@/utils/dinhMuc'
 import { ghiChuVuotTyLe, xuatExcelDanhSachTruong } from '@/utils/danhSachTruocHan'
 import { BANG_CHUAN } from '@/utils/cotBang'
@@ -359,7 +360,7 @@ export default function HoSoTruocHanPage() {
   }
 
   if (editId && !dxSua) return <Result status="404" title="Không tìm thấy hồ sơ" extra={<Button onClick={() => navigate('/ho-so-nang-luong?loai=NANG_TRUOC_HAN')}>Quay lại</Button>} />
-  if (!duocSua) return <Result status="warning" title="Hồ sơ này không sửa được" subTitle="Chỉ sửa được hồ sơ Bản nháp hoặc bị Yêu cầu bổ sung của trường mình." extra={<Button onClick={() => navigate(`/nang-truoc-han/${editId}`)}>Xem hồ sơ</Button>} />
+  if (!duocSua) return <Result status="warning" title="Hồ sơ này không sửa được" subTitle="Chỉ sửa được hồ sơ Bản nháp, bị Yêu cầu bổ sung hoặc bị Từ chối của trường mình." extra={<Button onClick={() => navigate(`/nang-truoc-han/${editId}`)}>Xem hồ sơ</Button>} />
 
   const { tu, den } = khoangDenHan(nam)
   return (
@@ -368,6 +369,7 @@ export default function HoSoTruocHanPage() {
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(editId ? `/nang-truoc-han/${editId}` : '/ho-so-nang-luong?loai=NANG_TRUOC_HAN')}>Quay lại</Button>
       </Space>
       <Title level={4} style={{ marginBottom: 0 }}>{editId ? 'Sửa hồ sơ' : 'Lập hồ sơ'} nâng bậc lương trước thời hạn</Title>
+      {dxSua && <ThongBaoTraLai dx={dxSua} style={{ margin: '8px 0' }} />}
       <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
         Do lập thành tích xuất sắc trong thực hiện nhiệm vụ - Thông tư 08/2013/TT-BNV, Thông tư 03/2021/TT-BNV; Quy định kèm Quyết định 1720/QĐ-UBND ngày 25/11/2025 của UBND phường.
       </Text>

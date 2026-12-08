@@ -14,6 +14,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { usePhamVi } from '@/hooks/usePhamVi'
 import { ngayDu5Nam, cacGiaiDoan, kiemTraGiaiDoan } from '@/utils/pctnLanDau'
 import { formatDate, vietHoaDauTu } from '@/utils/helpers'
+import ThongBaoTraLai from '@/components/ThongBaoTraLai'
 import { TEN_BO_SUNG, TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, TRANG_THAI_LABELS, TRANG_THAI_COLORS, LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, trangDanhSachCuaLoai, laHoSoNangLuong, coDoiLuong, truongSuaDuoc, laTraLaiTruong } from '@/types/deXuat'
 import { CHUC_VU_LABELS } from '@/types/vienChuc'
 import NoiDungDieuChinh from '@/components/NoiDungDieuChinh'
@@ -290,7 +291,7 @@ export default function DeXuatDetailPage() {
   const detailCols = coCotThamDinh ? [...detailColsGoc, colThamDinh] : detailColsGoc
 
   const canSubmit = dx.trangThai === 'NHAP' && dx.nguoiDeXuatId === currentUser?.id
-  // Bản nháp và phiếu bị yêu cầu bổ sung: trường lập phiếu mở lại để sửa, rồi trình lại
+  // Bản nháp, phiếu bị yêu cầu bổ sung hoặc bị từ chối (bất kỳ bước nào): trường lập phiếu mở lại để sửa, rồi trình lại
   const canSua = truongSuaDuoc(dx)
     && (dx.nguoiDeXuatId === currentUser?.id || laQuanTri || (!!scopeDonViId && dx.donViId === scopeDonViId))
   // Quy trình: Kế toán lập → Hiệu trưởng duyệt → Phòng VH-XH thẩm định → Lãnh đạo Phòng VHXH (hoặc Admin) phê duyệt cuối.
@@ -368,6 +369,7 @@ export default function DeXuatDetailPage() {
 
       <Card title={<><Tag color={TRANG_THAI_COLORS[dx.trangThai]}>{TRANG_THAI_LABELS[dx.trangThai]}</Tag> {dx.ma} - {dx.tieuDe}</>}>
         <Steps current={currentStep} items={stepItems} size="small" style={{ marginBottom: 24 }} />
+        <ThongBaoTraLai dx={dx} style={{ marginBottom: 16 }} />
 
         <Descriptions bordered size="small" column={2} style={{ marginBottom: 16 }}>
           <Descriptions.Item label="Đơn vị">{donVi?.ten ?? dx.donViId}</Descriptions.Item>

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { nanoid } from 'nanoid'
 import type { DeXuatLuong, TrangThaiDeXuat, ChiTietDeXuat, LoaiDeXuat } from '@/types/deXuat'
-import { laDongVuotKhung, coDoiLuong } from '@/types/deXuat'
+import { laDongVuotKhung, coDoiLuong, yKienTraLai, moTaTraLai, XOA_KET_QUA_DUYET } from '@/types/deXuat'
 import { chonBanDangHuong, hoPhuCap, hienMucPhuCap, ngayKetThucKhiThay } from '@/utils/phuCapDangHuong'
 import type { LyDoNangLuong } from '@/types/luong'
 import { laDienPhuCapThamNien } from '@/utils/nhomViTri'
@@ -188,9 +188,21 @@ export const useDeXuatStore = create<DeXuatState>()(
       },
 
       submitDeXuat: (id, actorId, actorName) => {
-        get().updateDeXuat(id, { trangThai: 'CHO_HIEU_TRUONG_DUYET', buocHienTai: 2, ngayDeXuat: now().slice(0, 10), nguoiDeXuatId: actorId })
+        const cu = get().getById(id)
+        // Trình lại phiếu bị từ chối / yêu cầu bổ sung: lưu lần trả lại, xoá kết quả duyệt cũ, đi lại từ Thủ trưởng đơn vị
+        const tl = cu ? yKienTraLai(cu) : undefined
+        get().updateDeXuat(id, {
+          trangThai: 'CHO_HIEU_TRUONG_DUYET', buocHienTai: 2, ngayDeXuat: now().slice(0, 10), nguoiDeXuatId: actorId,
+          ...(tl ? { ...XOA_KET_QUA_DUYET, lichSuTraLai: [...(cu!.lichSuTraLai ?? []), tl] } : {}),
+        })
         const { addNhatKy } = useLuongStore.getState()
-        addNhatKy({ userId: actorId, userFullName: actorName, action: 'UPDATE', entity: 'DeXuatLuong', entityId: id, moTa: `Trình đề xuất ${id} lên Thủ trưởng đơn vị`, thoiGian: now() })
+        addNhatKy({
+          userId: actorId, userFullName: actorName, action: 'UPDATE', entity: 'DeXuatLuong', entityId: id,
+          moTa: tl
+            ? `Trình lại đề xuất ${cu!.ma} lên Thủ trưởng đơn vị (sau khi ${moTaTraLai(tl)}${tl.lyDo ? `: ${tl.lyDo}` : ''})`
+            : `Trình đề xuất ${cu?.ma ?? id} lên Thủ trưởng đơn vị`,
+          thoiGian: now(),
+        })
       },
 
       // Lọc khỏi mảng: lớp đồng bộ nhận ra id bị xoá có chủ đích và không kéo lại từ máy chủ

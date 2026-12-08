@@ -10,7 +10,8 @@ import { useVienChucStore } from '@/store/vienChucStore'
 import { useLuongStore } from '@/store/luongStore'
 import { useAuth } from '@/hooks/useAuth'
 import type { ChiTietDeXuat, LoaiDeXuat, KhaiPctnLanDau, DongQuaTrinhPctn, GiaiDoanBhxh } from '@/types/deXuat'
-import { LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, NGHIEP_VU_LOAI, TEN_CHUC_NANG_DE_XUAT, laDongVuotKhung, coDoiLuong, coDoiPhuCap, laHoSoNangLuong, LOAI_HO_SO_NANG_LUONG, LOAI_DE_XUAT_DIEU_CHINH, trangDanhSachCuaLoai, truongSuaDuoc, laTraLaiTruong, laHtTuChoi } from '@/types/deXuat'
+import { LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, NGHIEP_VU_LOAI, TEN_CHUC_NANG_DE_XUAT, laDongVuotKhung, coDoiLuong, coDoiPhuCap, laHoSoNangLuong, LOAI_HO_SO_NANG_LUONG, LOAI_DE_XUAT_DIEU_CHINH, trangDanhSachCuaLoai, truongSuaDuoc, laTraLaiTruong } from '@/types/deXuat'
+import ThongBaoTraLai from '@/components/ThongBaoTraLai'
 import NoiDungDieuChinh from '@/components/NoiDungDieuChinh'
 import PhuCapDieuChinhField from '@/components/PhuCapDieuChinhField'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
@@ -643,15 +644,7 @@ export default function TaoDeXuatPage() {
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(editId ? `/de-xuat/${editId}` : trangDanhSachCuaLoai(loaiDeXuat))}>Quay lại</Button>
       </Space>
       <Title level={4}>{editId ? `Sửa đề xuất ${dxSua?.ma ?? ''}` : (laHoSoNangLuong(loaiDeXuat) ? `Lập phiếu ${LOAI_DE_XUAT_LABELS[loaiDeXuat].charAt(0).toLowerCase()}${LOAI_DE_XUAT_LABELS[loaiDeXuat].slice(1)}` : `Tạo ${TEN_CHUC_NANG_DE_XUAT.charAt(0).toLowerCase()}${TEN_CHUC_NANG_DE_XUAT.slice(1)}`)}</Title>
-      {dxSua && laTraLaiTruong(dxSua) && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title={laHtTuChoi(dxSua) ? 'Thủ trưởng đơn vị trả lại phiếu (từ chối) - sửa, bổ sung rồi trình lại, hoặc xoá phiếu' : 'Phiếu được yêu cầu bổ sung'}
-          description={dxSua.ghiChuXetDuyet || dxSua.ghiChuDuyetHT || 'Xem ý kiến trong lịch sử duyệt, sửa lại rồi bấm Lưu & Trình lại.'}
-        />
-      )}
+      {dxSua && <ThongBaoTraLai dx={dxSua} style={{ marginBottom: 16 }} />}
 
       <Form form={form} layout="vertical" onFinish={(v) => onFinish(v, false)} initialValues={{ loai: loaiBanDau, donViId: scopeDonViId ?? undefined }}>
         <Form.Item name="tieuDe" label="Tiêu đề" rules={[{ required: true }]}>

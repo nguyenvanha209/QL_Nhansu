@@ -233,6 +233,17 @@ function ChiTietBang(p: {
     setDaDoi(false)
   }
 
+  // Bảng đang chờ duyệt mà có phiếu mới phê duyệt (VD phiếu thâm niên duyệt sau khi trình bảng):
+  // Trưởng phòng / Admin bổ sung thẳng vào bảng rồi duyệt; đơn vị rút về để tự cập nhật
+  const sx = <T extends { thoiGianHuong: string; hoTen: string }>(a: T, b: T) => a.thoiGianHuong.localeCompare(b.thoiGianHuong) || a.hoTen.localeCompare(b.hoTen, 'vi')
+  const boSungPhieuMoi = () => {
+    const b = chuan({ ...ban, luong: [...ban.luong, ...phieuMoi.luong].sort(sx), pctn: [...ban.pctn, ...phieuMoi.pctn].sort(sx) })
+    const gc = `Bổ sung từ phiếu mới phê duyệt: ${phieuMoi.luong.length ? `${phieuMoi.luong.length} người nâng lương` : ''}${phieuMoi.luong.length && phieuMoi.pctn.length ? ', ' : ''}${phieuMoi.pctn.length ? `${phieuMoi.pctn.length} người nâng PCTN` : ''}`
+    p.luu(b, 'LAP', gc)
+    setDaDoi(false)
+    message.success(`${gc} - kiểm tra rồi bấm Duyệt`)
+  }
+
   const nhapYKien = (tieuDe: string, batBuoc: boolean, xong: (y: string) => void) => {
     let y = ''
     modal.confirm({
@@ -382,7 +393,11 @@ function ChiTietBang(p: {
             {phieuMoi.pctn.length > 0 && <div>Phụ cấp thâm niên: {phieuMoi.pctn.map((x) => x.hoTen).join(', ')}</div>}
             {suaDuoc
               ? <div style={{ marginTop: 4 }}>Bấm <b>Cập nhật từ phiếu đã phê duyệt</b> để đưa vào bảng.</div>
-              : <div style={{ marginTop: 4 }}>Bảng đang chờ duyệt - Trưởng phòng trả lại để đơn vị cập nhật, hoặc lập bổ sung ở kỳ sau.</div>}
+              : ban.trangThai === 'CHO_DUYET' && p.coDuyet
+                ? <div style={{ marginTop: 4 }}>Bảng đang chờ duyệt - bấm <b>Bổ sung vào bảng</b> để đưa vào rồi duyệt, hoặc Trả lại để đơn vị cập nhật.</div>
+                : ban.trangThai === 'CHO_DUYET' && p.coTrinh
+                  ? <div style={{ marginTop: 4 }}>Bảng đang chờ duyệt - bấm <b>Rút về để cập nhật</b>, cập nhật từ phiếu đã phê duyệt rồi trình lại.</div>
+                  : <div style={{ marginTop: 4 }}>Bảng đang chờ duyệt - Trưởng phòng bổ sung vào bảng hoặc trả lại để đơn vị cập nhật.</div>}
           </>}
         />
       )}
@@ -419,6 +434,17 @@ function ChiTietBang(p: {
           <Popconfirm title="Trình Trưởng phòng VHXH duyệt?" description={`${ban.luong.length} người nâng lương, ${ban.pctn.length} người nâng PCTN - tổng hệ số ${d3(tong.tong) || 0}`} okText="Trình" cancelText="Huỷ"
             onConfirm={() => { luu('TRINH', { trangThai: 'CHO_DUYET', ngayTrinh: new Date().toISOString(), yKienDuyet: undefined }); message.success('Đã trình Trưởng phòng duyệt') }}>
             <Button type="primary" icon={<SendOutlined />} disabled={!ban.luong.length && !ban.pctn.length}>Trình Trưởng phòng duyệt</Button>
+          </Popconfirm>
+        )}
+        {p.coDuyet && ban.trangThai === 'CHO_DUYET' && soPhieuMoi > 0 && (
+          <Popconfirm title={`Bổ sung ${soPhieuMoi} người từ phiếu mới phê duyệt vào bảng?`} okText="Bổ sung" cancelText="Huỷ" onConfirm={boSungPhieuMoi}>
+            <Button icon={<SyncOutlined />}>Bổ sung vào bảng ({soPhieuMoi})</Button>
+          </Popconfirm>
+        )}
+        {p.coTrinh && !p.coDuyet && ban.trangThai === 'CHO_DUYET' && (
+          <Popconfirm title="Rút bảng về để cập nhật?" description="Bảng về Bản nháp; cập nhật xong bấm Trình lại." okText="Rút về" cancelText="Huỷ"
+            onConfirm={() => { luu('MO_LAI', { trangThai: 'NHAP', ngayTrinh: undefined }, 'Đơn vị rút về để cập nhật'); message.success('Đã rút về - cập nhật rồi trình lại') }}>
+            <Button icon={<RollbackOutlined />}>Rút về để cập nhật</Button>
           </Popconfirm>
         )}
         {p.coDuyet && ban.trangThai === 'CHO_DUYET' && <>

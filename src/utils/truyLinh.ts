@@ -15,7 +15,8 @@ import type { O, TrangA4 } from '@/utils/excelA4'
 
 // ───────────────────────────── Tính hệ số ─────────────────────────────
 // Đúng cách bảng lương của trường (và Bảng tổng hợp lương): PC TNVK = hệ số × %; nền = hệ số + TNVK + PC chức vụ;
-// PC thâm niên nhà giáo, ưu đãi = nền × %; làm tròn 3 chữ số như Excel.
+// PC thâm niên nhà giáo = nền × % (NĐ 77/2021); PC ưu đãi = (nền + hệ số chênh lệch bảo lưu) × % (Điều 5 NĐ 182/2026,
+// từ 01/01/2026); làm tròn 3 chữ số như Excel.
 
 const r3 = (n: number) => lamTronExcel(n, 3)
 
@@ -23,7 +24,7 @@ export function tinhHeSo(tp: Pick<ThanhPhanLuong, 'heSo' | 'pcChucVu' | 'vkPct' 
   const vkHs = r3(tp.heSo * tp.vkPct / 100)
   const nen = tp.heSo + vkHs + tp.pcChucVu
   const tnnHs = r3(nen * tp.tnnPct / 100)
-  const udHs = r3(nen * (tp.udPct ?? 0) / 100)
+  const udHs = r3((nen + (tp.baoLuu ?? 0)) * (tp.udPct ?? 0) / 100)
   /** Tổng hệ số lương (mẫu nâng lương, cột 10 = 3+4+5+6+7+8+9) */
   const tong = r3(tp.heSo + tp.pcChucVu + (tp.pcTrachNhiem ?? 0) + vkHs + tnnHs + udHs + (tp.baoLuu ?? 0))
   /** Tổng hệ số lương và phụ cấp (mẫu thâm niên: hệ số + TNVK + PCCV + PCTN) */

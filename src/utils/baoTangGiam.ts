@@ -56,7 +56,7 @@ export function dongTuHoSo(v: VienChuc, d: DuLieuHoSo, nam: number, ky: KyDangKy
     tnnHs: r.pcTNNG_HeSo,
     mocTnn: r.mocTNNG,
     udHs: r.pcUD,
-    udPct: nen ? Math.round((r.pcUD / nen) * 100) : 0,
+    udPct: nen + r.hsBaoLuu ? Math.round((r.pcUD / (nen + r.hsBaoLuu)) * 100) : 0,
     pcCongVu: r.pcCongVu,
     mucLuongTien: nhanLuongTheoTien(v) ? r.mucLuongTien : 0,
     tuNgay,

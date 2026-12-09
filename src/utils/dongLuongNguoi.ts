@@ -101,7 +101,9 @@ export function buildRow(
   const tongHSLC = r3(heSo + vkHeSo)
   const nen = tongHSLC + cvCoeff
   const pcTNNG_HeSo = r3(nen * (tnnPct / 100))
-  const pcUD_HeSo = r3(nen * (udVal / 100))
+  // PC ưu đãi theo nghề (Điều 5 NĐ 182/2026/NĐ-CP, thực hiện từ 01/01/2026): nền = hệ số lương + PC chức vụ + TNVK
+  // + hệ số chênh lệch bảo lưu (nếu có). PC thâm niên nhà giáo (NĐ 77/2021) không tính bảo lưu.
+  const pcUD_HeSo = r3((nen + baoLuu) * (udVal / 100))
   // PC công vụ: % trên lương ngạch bậc + PC thâm niên vượt khung + PC chức vụ (đúng nền `nen`) - chỉ công chức có
   const pcCongVu = r3(nen * (cvuPct / 100))
   const tong1Thang = r3(tongHSLC + cvCoeff + tnCoeff + pcTNNG_HeSo + baoLuu + pcUD_HeSo + pcCongVu)

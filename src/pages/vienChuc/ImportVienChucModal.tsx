@@ -212,7 +212,7 @@ function readLuong(
  *   Lương chính = hệ số × mức lương cơ sở
  *   PC vượt khung = lương chính × %
  *   PC chức vụ / trách nhiệm = hệ số PC × mức lương cơ sở
- *   Nền tính ưu đãi & thâm niên = lương chính + PC vượt khung + PC chức vụ
+ *   Nền tính thâm niên = lương chính + PC vượt khung + PC chức vụ; ưu đãi cộng thêm hệ số chênh lệch bảo lưu (NĐ 182/2026)
  */
 function tinhLuong(s: LuongSnapshot, lcs: number) {
   // Hệ số từng khoản làm tròn 3 chữ số (quy ước chung) rồi mới nhân mức lương cơ sở
@@ -223,7 +223,8 @@ function tinhLuong(s: LuongSnapshot, lcs: number) {
   const luongChinh = heSo * lcs
   const pcVK = hsVK * lcs
   const pcCV = s.cv * lcs
-  const pcUD = r3(hsNen * s.ud / 100) * lcs
+  // Ưu đãi tính cả hệ số chênh lệch bảo lưu (Điều 5 NĐ 182/2026)
+  const pcUD = r3((hsNen + (s.baoLuu ?? 0)) * s.ud / 100) * lcs
   const pcTNN = r3(hsNen * s.tnn / 100) * lcs
   const pcTN = s.tn * lcs
   const tongPC = pcVK + pcCV + pcUD + pcTNN + pcTN

@@ -277,9 +277,11 @@ function dungTrang(wb: Workbook, t0: TrangA4): Worksheet {
       }
       if (b) {
         cell.border = VIEN
+        // Ô số: không xuống dòng mà tự thu nhỏ chữ cho vừa cột hẹp (dòng tổng nhiều chữ số khỏi hiện #####)
+        const laSo = !laTieuDeBang && (typeof v === 'number' || laCongThuc(v))
         cell.alignment = {
-          wrapText: true, vertical: 'middle',
-          horizontal: laTieuDeBang || cotGiua.has(c) ? 'center' : typeof v === 'number' || laCongThuc(v) ? 'right' : 'left',
+          ...(laSo ? { shrinkToFit: true } : { wrapText: true }), vertical: 'middle',
+          horizontal: laTieuDeBang || cotGiua.has(c) ? 'center' : laSo ? 'right' : 'left',
         }
         if (laTieuDeBang) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }
       } else {
@@ -314,7 +316,18 @@ function dungTrang(wb: Workbook, t0: TrangA4): Worksheet {
   })
 
   const daGop = new Set<number>()
+  // Lưới an toàn: ô gộp rơi vào dòng dữ liệu đang có từ hai ô trở lên (do tính sai vị trí dòng) thì bỏ, không để mất số liệu
+  const deDuLieu = (g: VungGop) => {
+    for (let r = g.r1; r <= g.r2; r++) {
+      const b = trongBang(r)
+      if (!b || r < b.tu + (b.soDongTieuDe ?? 0)) continue
+      const coChu = (t.dong[r] ?? []).slice(g.c1, g.c2 + 1).filter((v) => v != null && v !== '').length
+      if (coChu > 1) return true
+    }
+    return false
+  }
   for (const g of t.gop ?? []) {
+    if (deDuLieu(g)) { console.warn(`[Excel] Bỏ ô gộp ${oExcel(g.r1, g.c1)}:${oExcel(g.r2, g.c2)} - đè lên dòng dữ liệu`); continue }
     ws.mergeCells(g.r1 + 1, g.c1 + 1, g.r2 + 1, g.c2 + 1)
     if (g.c2 > g.c1) daGop.add(g.r1)
   }

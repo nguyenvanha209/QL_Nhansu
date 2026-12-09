@@ -8,6 +8,8 @@ import { useDeXuatStore } from '@/store/deXuatStore'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
 import { usePhamVi } from '@/hooks/usePhamVi'
+import { useUserStore } from '@/store/userStore'
+import NguoiDuyetPhieu from '@/components/NguoiDuyetPhieu'
 import type { ChiTietDeXuat, DeXuatLuong, LoaiDeXuat, TrangThaiDeXuat } from '@/types/deXuat'
 import { LOAI_DE_XUAT_LABELS, TRANG_THAI_COLORS, TRANG_THAI_LABELS, laDongVuotKhung } from '@/types/deXuat'
 import { BANG_CHUAN, cotGiua, cotNgay, cotSTT, phanTrang } from '@/utils/cotBang'
@@ -59,6 +61,7 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
   const deXuats = useDeXuatStore((s) => s.deXuats)
   const donVis = useDanhMucStore((s) => s.donVis)
   const vienChucs = useVienChucStore((s) => s.vienChucs)
+  const users = useUserStore((s) => s.users)
   const [namTrong, setNamTrong] = useState(dayjs().year())
   const nam = namNgoai ?? namTrong
   const [buoc, setBuoc] = useState<Buoc | 'DA_TRINH'>('CHO_VHXH')
@@ -96,6 +99,7 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
 
   const tenThamDinh = (r: DongNguoi) => (r.ct.thamDinh === 'KHONG_DONG_Y' ? 'Không đồng ý' : r.ct.thamDinh === 'DONG_Y' ? 'Đồng ý'
     : loai === 'NANG_TRUOC_HAN' || ['NHAP', 'CHO_HIEU_TRUONG_DUYET', 'CHO_XET_DUYET'].includes(r.dx.trangThai) ? 'Chưa thẩm định' : 'Đồng ý')
+  const tenUser = (id?: string) => (id ? users.find((u) => u.id === id)?.fullName ?? '' : '')
   const tenBuoc = buoc === 'DA_TRINH' ? 'Tất cả đã trình' : BUOC.find((b) => b.key === buoc)?.ten ?? ''
   const duongDan = (d: DeXuatLuong) => (d.loai === 'NANG_TRUOC_HAN' ? `/nang-truoc-han/${d.id}` : `/de-xuat/${d.id}`)
 
@@ -104,6 +108,7 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
       STT: i + 1, 'Đơn vị': r.truong, 'Họ và tên': r.ten, 'Nội dung đề nghị': noiDung(loai, r.ct),
       'Mốc hưởng': formatDate(r.ct.ngayHieuLuc), 'Phiếu': r.dx.ma, 'Trạng thái phiếu': TRANG_THAI_LABELS[r.dx.trangThai],
       'VHXH thẩm định': tenThamDinh(r), 'Ý kiến': r.ct.yKienThamDinh ?? '',
+      'Người thẩm định (VHXH)': tenUser(r.dx.nguoiXetDuyetId), 'Lãnh đạo phê duyệt': tenUser(r.dx.nguoiPheDuyetId),
     })),
     'Tổng hợp',
     { tieuDe: [`TỔNG HỢP ${LOAI_DE_XUAT_LABELS[loai].toUpperCase()} NĂM ${nam}`, `(${tenBuoc}${truong ? ` - ${tenTruong(truong)}` : ' - các đơn vị'}; ${nguoi.length} người)`] },
@@ -126,6 +131,20 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
     ...BUOC.map((b) => cotGiua<(typeof dongTruong)[number]>(b.ten, b.key, 120, (r) => o(b.key, r))),
   ]
   const tong = (b: Buoc) => dongTruong.reduce((s, r) => s + r.o[b].nguoi, 0)
+  const tongPhieu = (b: Buoc) => dongTruong.reduce((s, r) => s + r.o[b].phieu, 0)
+  // Dòng tổng ngay dưới tiêu đề: tổng đối tượng (người) và hồ sơ (phiếu) ở từng giai đoạn duyệt
+  const dongTongTruong = () => (
+    <Table.Summary fixed="top">
+      <Table.Summary.Row style={{ background: '#eef4fd', fontWeight: 700 }}>
+        <Table.Summary.Cell index={0} colSpan={2}>Tổng cộng ({dongTruong.filter((r) => r.co).length} đơn vị có hồ sơ)</Table.Summary.Cell>
+        {BUOC.map((b, i) => (
+          <Table.Summary.Cell key={b.key} index={i + 2} align="center">
+            {tongPhieu(b.key) ? <>{tong(b.key)}<span style={{ fontWeight: 400, fontSize: 12, color: '#595959' }}> ({tongPhieu(b.key)} phiếu)</span></> : '-'}
+          </Table.Summary.Cell>
+        ))}
+      </Table.Summary.Row>
+    </Table.Summary>
+  )
 
   const colsNguoi: ColumnsType<DongNguoi> = [
     cotSTT<DongNguoi>(),
@@ -141,6 +160,7 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
       const t = tenThamDinh(r)
       return <Tag color={t === 'Không đồng ý' ? 'error' : t === 'Đồng ý' ? 'success' : 'default'} style={{ marginInlineEnd: 0 }}>{t}</Tag>
     }),
+    { title: 'Người duyệt', key: 'nd', width: 230, render: (_, r) => <NguoiDuyetPhieu dx={r.dx} /> },
   ]
 
   return (
@@ -153,7 +173,7 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
       </Space>}
     >
       {!anBangTruong && (
-        <Table {...BANG_CHUAN} rowKey="id" dataSource={dongTruong} columns={colsTruong} pagination={false} style={{ marginBottom: 12 }} />
+        <Table {...BANG_CHUAN} rowKey="id" dataSource={dongTruong} columns={colsTruong} pagination={false} style={{ marginBottom: 12 }} summary={dongTongTruong} />
       )}
       <Space wrap style={{ marginBottom: 8 }}>
         <Text strong>Danh sách người:</Text>
@@ -171,6 +191,15 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
         <Button size="small" icon={<FileExcelOutlined />} disabled={!nguoi.length} onClick={xuat}>Xuất Excel</Button>
       </Space>
       <Table<DongNguoi> {...BANG_CHUAN} rowKey="key" dataSource={nguoi} columns={colsNguoi} pagination={phanTrang('người')}
+        summary={() => nguoi.length ? (
+          <Table.Summary fixed="top">
+            <Table.Summary.Row style={{ background: '#eef4fd', fontWeight: 700 }}>
+              <Table.Summary.Cell index={0} colSpan={colsNguoi.length}>
+                Tổng cộng: {nguoi.length} người, {new Set(nguoi.map((r) => r.dx.id)).size} phiếu, {new Set(nguoi.map((r) => r.dx.donViId)).size} đơn vị
+              </Table.Summary.Cell>
+            </Table.Summary.Row>
+          </Table.Summary>
+        ) : null}
         locale={{ emptyText: `Không có người ở bước "${tenBuoc}" năm ${nam}` }} />
       <Text type="secondary" style={{ display: 'block', marginTop: 6, fontSize: 12.5 }}>
         Quy trình: Đơn vị lập → Thủ trưởng đơn vị duyệt → Phòng VHXH thẩm định → Lãnh đạo Phòng VHXH phê duyệt → Thông báo kết quả.

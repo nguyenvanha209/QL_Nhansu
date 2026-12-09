@@ -21,6 +21,7 @@ import ChiTieuBoSungTab from '@/components/ChiTieuBoSungTab'
 import DaNangTruocHanTab from '@/components/DaNangTruocHanTab'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
 import TongHopHoSoNangLuong from '@/components/TongHopHoSoNangLuong'
+import NguoiDuyetPhieu from '@/components/NguoiDuyetPhieu'
 import { soSanhTruong } from '@/utils/dinhMuc'
 
 const { Title, Text } = Typography
@@ -62,6 +63,7 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
     cotGiua<Dong>('Đề nghị', 'dn', 80, (r) => (r.dx ? <Text strong type={r.dx.chiTiet.length > r.toiDa ? 'danger' : undefined}>{r.dx.chiTiet.length}</Text> : '-')),
     cotGiua<Dong>('VHXH đồng ý', 'dy', 95, (r) => (r.dx ? r.dx.chiTiet.filter((c) => c.thamDinh === 'DONG_Y').length || '-' : '-')),
     cotGiua<Dong>('Trạng thái', 'tt', 170, (r) => (r.dx ? <Tag color={TRANG_THAI_COLORS[r.dx.trangThai]} style={{ marginInlineEnd: 0 }}>{TRANG_THAI_LABELS[r.dx.trangThai]}</Tag> : <Tag style={{ marginInlineEnd: 0 }}>Chưa lập</Tag>)),
+    { title: 'Người duyệt', key: 'nd', width: 220, render: (_, r) => (r.dx ? <NguoiDuyetPhieu dx={r.dx} /> : null) },
     cotGiua<Dong>('Ngày trình', 'nt', 100, (r) => (r.dx && r.dx.trangThai !== 'NHAP' ? formatDate(r.dx.ngayDeXuat) : '')),
     {
       title: '', key: 'mo', width: 150, align: 'center',
@@ -78,7 +80,30 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
         <Select value={nam} onChange={setNam} style={{ width: 110 }} options={[-2, -1, 0, 1].map((x) => dayjs().year() + x).map((n) => ({ value: n, label: n }))} />
         {soCho > 0 && <Tag color="red">{soCho} hồ sơ chờ bạn xử lý</Tag>}
       </Space>
-      <Table<Dong> {...BANG_CHUAN} rowKey="key" dataSource={dongs} columns={columns} pagination={false} />
+      <Table<Dong> {...BANG_CHUAN} rowKey="key" dataSource={dongs} columns={columns} pagination={false}
+        summary={() => {
+          // Dòng tổng ngay dưới tiêu đề: số đơn vị có hồ sơ theo giai đoạn, tổng người đề nghị / VHXH đồng ý
+          const co = dongs.filter((r) => r.dx)
+          const sum = (f: (r: Dong) => number) => dongs.reduce((t, r) => t + f(r), 0)
+          const giaiDoan = Object.entries(co.reduce<Record<string, number>>((m, r) => ({ ...m, [r.dx!.trangThai]: (m[r.dx!.trangThai] ?? 0) + 1 }), {}))
+          return (
+            <Table.Summary fixed="top">
+              <Table.Summary.Row style={{ background: '#eef4fd', fontWeight: 700 }}>
+                <Table.Summary.Cell index={0} colSpan={2}>Tổng cộng ({co.length}/{dongs.length} đơn vị có hồ sơ)</Table.Summary.Cell>
+                <Table.Summary.Cell index={2} align="center">{sum((r) => r.soTraLuong)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={3} align="center">{sum((r) => r.toiDa)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={4} align="center">{sum((r) => r.dx?.chiTiet.length ?? 0)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={5} align="center">{sum((r) => r.dx?.chiTiet.filter((c) => c.thamDinh === 'DONG_Y').length ?? 0)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={6} colSpan={4}>
+                  <span style={{ fontWeight: 400, fontSize: 12 }}>
+                    {giaiDoan.map(([tt, n]) => <span key={tt} style={{ marginRight: 12, whiteSpace: 'nowrap' }}>{TRANG_THAI_LABELS[tt as keyof typeof TRANG_THAI_LABELS]}: <b>{n}</b> hồ sơ</span>)}
+                  </span>
+                </Table.Summary.Cell>
+              </Table.Summary.Row>
+            </Table.Summary>
+          )
+        }}
+      />
       {!scopeDonViId && <div style={{ marginTop: 16 }}><TongHopHoSoNangLuong loai="NANG_TRUOC_HAN" nam={nam} anBangTruong /></div>}
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
         Quy trình: Cán bộ đơn vị lập hồ sơ (tờ trình, biên bản họp xét, minh chứng từng người) → Thủ trưởng đơn vị trình → Phòng VHXH thẩm định từng người

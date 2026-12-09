@@ -8,6 +8,7 @@ import { usePhamVi } from '@/hooks/usePhamVi'
 import { useAuth } from '@/hooks/useAuth'
 import { useDeXuatCanXuLy } from '@/hooks/useDeXuatCanXuLy'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
+import NguoiDuyetPhieu from '@/components/NguoiDuyetPhieu'
 import TongHopHoSoNangLuong from '@/components/TongHopHoSoNangLuong'
 import { formatDate } from '@/utils/helpers'
 import { soSanhTruong } from '@/utils/dinhMuc'
@@ -61,6 +62,8 @@ export default function DeXuatListPage({ loai }: { loai?: LoaiDeXuat } = {}) {
       title: 'Trạng thái', dataIndex: 'trangThai', key: 'tt', width: 170,
       render: (v: TrangThaiDeXuat) => <Tag color={TRANG_THAI_COLORS[v]} style={{ whiteSpace: 'normal', marginInlineEnd: 0 }}>{TRANG_THAI_LABELS[v]}</Tag>,
     },
+    // Ai thẩm định ở Phòng VHXH (Admin / chuyên viên), Lãnh đạo nào phê duyệt
+    { title: 'Người duyệt', key: 'nd', width: 230, render: (_: any, r: any) => <NguoiDuyetPhieu dx={r} /> },
     { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'ct', width: 110, render: (v: string) => formatDate(v) },
     { title: 'Cập nhật', dataIndex: 'updatedAt', key: 'upd', width: 110, render: (v: string) => formatDate(v) },
     {
@@ -152,8 +155,27 @@ export default function DeXuatListPage({ loai }: { loai?: LoaiDeXuat } = {}) {
         )}
       </Space>
 
-      <Table dataSource={filtered} columns={columns} rowKey="id" size="small" scroll={{ x: loai ? 1220 : 1460 }}
+      <Table dataSource={filtered} columns={columns} rowKey="id" size="small" scroll={{ x: loai ? 1450 : 1690 }} sticky={{ offsetHeader: 0 }}
         pagination={{ pageSize: 15, showTotal: (t) => `Tổng ${t} phiếu` }}
+        summary={() => filtered.length ? (
+          // Dòng tổng ngay dưới tiêu đề: số phiếu, số người theo từng giai đoạn của danh sách đang lọc
+          <Table.Summary fixed="top">
+            <Table.Summary.Row style={{ background: '#eef4fd', fontWeight: 600 }}>
+              <Table.Summary.Cell index={0} colSpan={loai ? 3 : 4}>
+                Tổng cộng: {filtered.length} phiếu, {filtered.reduce((t, d) => t + d.chiTiet.length, 0)} người
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={1}>{filtered.reduce((t, d) => t + d.chiTiet.length, 0)}</Table.Summary.Cell>
+              <Table.Summary.Cell index={2} colSpan={5}>
+                <span style={{ fontWeight: 400, fontSize: 12 }}>
+                  {ALL_STATUSES.map((st) => {
+                    const ds = filtered.filter((d) => d.trangThai === st)
+                    return ds.length ? <span key={st} style={{ marginRight: 12, whiteSpace: 'nowrap' }}>{TRANG_THAI_LABELS[st]}: <b>{ds.reduce((t, d) => t + d.chiTiet.length, 0)}</b> người ({ds.length} phiếu)</span> : null
+                  })}
+                </span>
+              </Table.Summary.Cell>
+            </Table.Summary.Row>
+          </Table.Summary>
+        ) : null}
       />
     </>
   )

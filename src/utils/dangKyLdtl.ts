@@ -285,22 +285,20 @@ export function xuatExcelDangKy(b: DangKyLdtl, ky: ThongTinKyDangKy) {
     })
     const bc = b.dong.filter((x) => x.bienChe)
     const hd = b.dong.filter((x) => !x.bienChe)
-    const than: O[][] = [...bc.map(dongNguoi)]
-    const rNguoiBc = than.map((_, i) => i)
-    let rHd: number[] = []
-    let rTieuDeHd = -1
-    if (hd.length) {
-      rTieuDeHd = than.length
-      than.push(hang({ [C.ten]: 'Hợp đồng' }))
-      rHd = hd.map((_, i) => than.length + i)
-      than.push(...hd.map(dongNguoi))
-    }
-    const dong: O[][] = [...dau, ...td, ...than]
-    const bdThan = dau.length + td.length
+    // Dòng cộng đứng đầu khối (nguyên tắc chung): Cộng biên chế, các người biên chế; Cộng hợp đồng, các người hợp đồng
+    const dong: O[][] = [...dau, ...td]
     const rCongBc = dong.length
     dong.push(hang({ [C.ten]: hd.length ? `Cộng biên chế (${bc.length} người)` : `Tổng cộng (${bc.length} người)` }))
-    const rCongHd = hd.length ? dong.length : -1
-    if (hd.length) dong.push(hang({ [C.ten]: `Cộng hợp đồng (${hd.length} người)` }))
+    const rNguoiBc = bc.map((_, i) => dong.length + i)
+    dong.push(...bc.map(dongNguoi))
+    let rCongHd = -1
+    let rHd: number[] = []
+    if (hd.length) {
+      rCongHd = dong.length
+      dong.push(hang({ [C.ten]: `Cộng hợp đồng (${hd.length} người)` }))
+      rHd = hd.map((_, i) => dong.length + i)
+      dong.push(...hd.map(dongNguoi))
+    }
     const rCuoiBang = dong.length - 1
     const cuoi: O[][] = [
       [],
@@ -310,7 +308,7 @@ export function xuatExcelDangKy(b: DangKyLdtl, ky: ThongTinKyDangKy) {
       hang({ [C.ten]: '', [C.pctn]: vietHoaDauTu(ky.thuTruong) || null }),
     ]
     dong.push(...cuoi)
-    const rTatCa = [...rNguoiBc, ...rHd].map((i) => bdThan + i)
+    const rTatCa = [...rNguoiBc, ...rHd]
     // Công thức như mẫu (ưu đãi lấy theo hồ sơ)
     ganCotTinh(dong, C.vkH, rTatCa, (o) => `ROUND(${o(C.hs)}*${o(C.vkP)}/100,3)`, (s) => r3(s(C.hs) * s(C.vkP) / 100))
     ganCotTinh(dong, C.lc, rTatCa, (o) => `ROUND(${o(C.hs)}+${o(C.vkH)}+${o(C.bl)},3)`, (s) => r3(s(C.hs) + s(C.vkH) + s(C.bl)))
@@ -324,8 +322,8 @@ export function xuatExcelDangKy(b: DangKyLdtl, ky: ThongTinKyDangKy) {
       for (const c of cotTong) dong[r][c] = r3(cacDong.reduce((s, i) => s + (Number(typeof dong[i][c] === 'object' && dong[i][c] ? (dong[i][c] as { kq: number }).kq : dong[i][c]) || 0), 0)) || null
       ganDongTong(dong, r, cacDong, cotTong)
     }
-    datTong(rCongBc, rNguoiBc.map((i) => bdThan + i))
-    if (hd.length) datTong(rCongHd, rHd.map((i) => bdThan + i))
+    datTong(rCongBc, rNguoiBc)
+    if (hd.length) datTong(rCongHd, rHd)
     const bdTd = dau.length
     const giuaTd = [C.tt, C.ten, C.cv, C.lc, C.moc, C.pccv, C.pctn, C.ud, cCvu, cT1].filter((c) => c >= 0)
     trangs.push({
@@ -343,7 +341,7 @@ export function xuatExcelDangKy(b: DangKyLdtl, ky: ThongTinKyDangKy) {
       rongCot: [5, 24, 16, 11, 5, 7, 5, 7, 7, 8, 11, 7, 7, 5, 7, 11, 7, ...(coCongVu ? [7] : []), 9, 10, ...(coGhiChu ? [18] : [])],
       bang: [{ tu: bdTd, den: rCuoiBang, soDongTieuDe: td.length, soCot: N }],
       tieuDe: [3, 4],
-      dam: [0, 1, rCongBc, ...(hd.length ? [rCongHd, bdThan + rTieuDeHd] : []), rCuoiBang + 3, rCuoiBang + 8],
+      dam: [0, 1, rCongBc, ...(hd.length ? [rCongHd] : []), rCuoiBang + 3, rCuoiBang + 8],
       nghieng: [4],
       giua: [0, 1, rCuoiBang + 2, rCuoiBang + 3, rCuoiBang + 8],
       cotGiua: [C.tt, C.ma, C.bac, C.vkP, C.moc, C.tnP, C.tnMoc],

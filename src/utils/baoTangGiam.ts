@@ -160,13 +160,15 @@ export function xuatExcelBaoTangGiam(b: BaoTangGiamLdtl, ky: ThongTinBao) {
       [C.ma]: x.maCdnn, [C.bac]: x.bac ? `Bậc ${x.bac}` : '', [C.hs]: so(x.heSo), [C.pccv]: so(x.pcChucVu), [C.tn]: so(x.tnnHs), [C.ud]: so(x.udHs),
       [cKhac]: so(heSoKhac(x)), [cTong]: tongHeSo1Thang(x), [cThang]: x.soThang, [cTongBao]: r3(tongHeSo1Thang(x) * x.soThang),
     }))
-    const r0 = dau.length + td.length
+    // Dòng tổng ngay dưới tiêu đề, trên người đầu tiên (nguyên tắc chung)
+    const rTong = dau.length + td.length
+    const r0 = rTong + 1
     const rNguoi = than.map((_, i) => r0 + i)
     const cotSo = [C.hs, C.pccv, C.tn, C.ud, ...(coKhac ? [cKhac] : []), cTong, cTongBao]
     const tongDong = hang({ [C.ten]: 'Tổng cộng' })
     for (const c of cotSo) tongDong[c] = r3(than.reduce((s, h) => s + (Number(h[c]) || 0), 0)) || null
-    const dong: O[][] = [...dau, ...td, ...than, tongDong]
-    const rTong = dong.length - 1
+    const dong: O[][] = [...dau, ...td, tongDong, ...than]
+    const rHet = dong.length - 1
     const cuoi: O[][] = [
       [],
       [`${dongLaoDong.replace(/ \(\d+ biên chế, \d+ hợp đồng\)/, '')} (${nguoiHs.filter((x) => x.bienChe).length} biên chế${nguoiHs.some((x) => !x.bienChe) ? `, ${nguoiHs.filter((x) => !x.bienChe).length} hợp đồng` : ''})`],
@@ -187,12 +189,12 @@ export function xuatExcelBaoTangGiam(b: BaoTangGiamLdtl, ky: ThongTinBao) {
         g(0, 0, 0, 5), g(1, 0, 1, 5), g(0, 6, 0, N - 1), g(1, 6, 1, N - 1), g(3, 0, 3, N - 1),
         ...[C.tt, C.ten, C.ns, C.td, C.cv, C.tg, cThang, cTongBao].map((c) => g(t0, c, t0 + 1, c)),
         g(t0, C.ma, t0, cTong), g(rTong, C.ten, rTong, C.tg),
-        g(rTong + 2, 0, rTong + 2, N - 1), g(rTong + 3, 0, rTong + 3, N - 1),
+        g(rHet + 2, 0, rHet + 2, N - 1), g(rHet + 3, 0, rHet + 3, N - 1),
         ...[0, 1, 2, 6].map((k) => g(rKy + k, 1, rKy + k, 4)),
         ...[0, 1, 6].map((k) => g(rKy + k, cTong - 2, rKy + k, N - 1)),
       ],
       rongCot: [5, 22, 11, 14, 13, 11, 12, 7, 8, 8, 9, 9, ...(coKhac ? [10] : []), 9, 7, 10],
-      bang: [{ tu: t0, den: rTong, soDongTieuDe: td.length, soCot: N }],
+      bang: [{ tu: t0, den: rHet, soDongTieuDe: td.length, soCot: N }],
       tieuDe: [0, 1, 3],
       dam: [rTong, rKy, rKy + 1, rKy + 2, rKy + 6],
       giua: [rKy, rKy + 1, rKy + 2, rKy + 6],
@@ -225,18 +227,19 @@ export function xuatExcelBaoTangGiam(b: BaoTangGiamLdtl, ky: ThongTinBao) {
       0: i + 1, 1: x.hoTen, 2: ngayVn(x.ngaySinh), 3: x.chucVu, 4: ngayVn(x.tuNgay),
       5: x.mucLuongTien, 6: so(x.pcTrachNhiemTien), 7: tongTien1Thang(x), 8: x.soThang, 9: tongTien1Thang(x) * x.soThang,
     }))
-    const r0 = dau.length + td.length
+    const rTong = dau.length + td.length
+    const r0 = rTong + 1
     const rNguoi = than.map((_, i) => r0 + i)
     const tongDong = hang({ 1: 'Tổng cộng', 9: than.reduce((s, h) => s + (Number(h[9]) || 0), 0) })
-    const dong: O[][] = [...dau, ...td, ...than, tongDong]
-    const rTong = dong.length - 1
+    const dong: O[][] = [...dau, ...td, tongDong, ...than]
+    const rHet = dong.length - 1
     dong.push(
       [],
       [`Lao động: ${haiSo(nguoiTien.length)} người`],
       [`Tổng tiền lương: Tiền mặt: ${tongTien.toLocaleString('vi-VN')} đ (${docTien(tongTien)})`],
       ...khoiKy(N, 6),
     )
-    const rKy = rTong + 4
+    const rKy = rHet + 4
     ganCotTinh(dong, 7, rNguoi, (o) => `${o(5)}+${o(6)}`, (s) => s(5) + s(6))
     ganCotTinh(dong, 9, rNguoi, (o) => `${o(7)}*${o(8)}`, (s) => s(7) * s(8))
     ganDongTong(dong, rTong, rNguoi, [9])
@@ -250,12 +253,12 @@ export function xuatExcelBaoTangGiam(b: BaoTangGiamLdtl, ky: ThongTinBao) {
       gop: [
         g(0, 1, 0, 3), g(1, 1, 1, 3), g(0, 4, 0, 9), g(1, 4, 1, 9), g(3, 0, 3, 9), g(4, 0, 4, 9),
         ...[0, 1, 2, 3, 4, 8, 9].map((c) => g(t0, c, t0 + 1, c)), g(t0, 5, t0, 7), g(rTong, 1, rTong, 8),
-        g(rTong + 2, 0, rTong + 2, 9), g(rTong + 3, 0, rTong + 3, 9),
+        g(rHet + 2, 0, rHet + 2, 9), g(rHet + 3, 0, rHet + 3, 9),
         ...[0, 1, 2, 6].map((k) => g(rKy + k, 1, rKy + k, 3)),
         ...[0, 1, 6].map((k) => g(rKy + k, 6, rKy + k, 9)),
       ],
       rongCot: [5, 24, 12, 22, 12, 13, 12, 13, 9, 15],
-      bang: [{ tu: t0, den: rTong, soDongTieuDe: td.length, soCot: N }],
+      bang: [{ tu: t0, den: rHet, soDongTieuDe: td.length, soCot: N }],
       tieuDe: [0, 1, 3, 4],
       dam: [rTong, rKy, rKy + 1, rKy + 2, rKy + 6],
       giua: [rKy, rKy + 1, rKy + 2, rKy + 6],

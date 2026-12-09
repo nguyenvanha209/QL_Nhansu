@@ -466,8 +466,8 @@ function dungDongVT(ds: NguoiTinh[]): DongVT[] {
       ra.push({ key: `v-${ma}`, loai: 'viTri', ten: v.ten, stt: ++stt, nhom, khung, nguoi: ng })
     }
   }
-  ra.push({ key: 'tong', loai: 'tong', ten: 'TỔNG CỘNG', nguoi: ds })
-  return ra
+  // Dòng tổng đầu bảng (nguyên tắc chung)
+  return [{ key: 'tong', loai: 'tong', ten: 'TỔNG CỘNG', nguoi: ds }, ...ra]
 }
 
 function BangViTri({ nguoi, truongs, onXem }: {

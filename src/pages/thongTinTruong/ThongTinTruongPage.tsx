@@ -506,6 +506,7 @@ function QuyMoNamHoc({ donVi, namHoc }: { donVi: DonVi; namHoc: string }) {
             pagination={false}
             dataSource={dongs}
             scroll={{ x: haiBuoi ? 620 : undefined }}
+            sticky={{ offsetHeader: 0 }}
             columns={[
               { title: cap === 'MAM_NON' ? 'Nhóm, lớp' : 'Khối', dataIndex: 'ten', key: 'ten', width: 90 },
               ...(haiBuoi
@@ -517,6 +518,7 @@ function QuyMoNamHoc({ donVi, namHoc }: { donVi: DonVi; namHoc: string }) {
               { title: 'Bình quân/lớp', key: 'bq', width: 90, align: 'center' as const, render: (_: unknown, r: DongKhoi) => r.soLop ? fmt(r.soHocSinh / r.soLop) : '-' },
             ]}
             summary={() => (
+              <Table.Summary fixed="top">
               <Table.Summary.Row style={{ background: '#f8fafc', fontWeight: 600 }}>
                 <Table.Summary.Cell index={0}>Tổng</Table.Summary.Cell>
                 <Table.Summary.Cell index={1} align="center">{t.tongLop}</Table.Summary.Cell>
@@ -525,6 +527,7 @@ function QuyMoNamHoc({ donVi, namHoc }: { donVi: DonVi; namHoc: string }) {
                 {haiBuoi && <Table.Summary.Cell index={4} align="center">{t.tongHS2Buoi.toLocaleString('vi-VN')}</Table.Summary.Cell>}
                 <Table.Summary.Cell index={haiBuoi ? 5 : 3} align="center">{t.tongLop ? fmt(binhQuan) : '-'}</Table.Summary.Cell>
               </Table.Summary.Row>
+              </Table.Summary>
             )}
           />
           {haiBuoi && t.tongLop > 0 && (

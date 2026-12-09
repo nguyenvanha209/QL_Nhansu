@@ -38,10 +38,17 @@ interface NguonDuLieu {
   thongBaoKhac: ThongBaoKetQua[]
 }
 
-// Giáo viên hạng I (mầm non V.07.02.24, tiểu học V.07.03.27, THCS V.07.04.30): quyết định do UBND phường ban hành
-const MA_GV_HANG_I = new Set(['V.07.02.24', 'V.07.03.27', 'V.07.04.30'])
-const laGvHangI = (cd?: Pick<ChucDanhNgheNghiep, 'ma' | 'ten' | 'nhom'>) =>
-  !!cd && (MA_GV_HANG_I.has(cd.ma.replace(/\s+/g, '')) || (cd.nhom === 'GIAO_VIEN' && /hạng\s+I(?![IV])/i.test(cd.ten)))
+/**
+ * Ghi chú "UBND phường ra QĐ": chỉ cán bộ quản lý (Hiệu trưởng, Phó Hiệu trưởng) do UBND phường ra quyết định; các
+ * viên chức khác (kể cả giáo viên hạng I) do Hiệu trưởng ra quyết định theo thẩm quyền (anh Hạ chốt 09/12/2026).
+ */
+export const GHI_CHU_UBND_QD = 'UBND phường ra QĐ'
+/** Đặt lại phần "UBND phường ra QĐ" của ghi chú theo chức vụ, giữ nguyên phần ghi chú khác */
+export function ghiChuTheoThamQuyen(ghiChu: string | undefined, laCBQL: boolean): string | undefined {
+  const khac = (ghiChu ?? '').split(/;\s*/).map((x) => x.trim()).filter((x) => x && x !== GHI_CHU_UBND_QD)
+  const ra = [...(laCBQL ? [GHI_CHU_UBND_QD] : []), ...khac].join('; ')
+  return ra || undefined
+}
 
 const truMotNam = (d?: string) => (d ? dayjs(d).subtract(1, 'year').format('YYYY-MM-DD') : undefined)
 
@@ -96,8 +103,8 @@ export function tongHopDanhSach(loai: LoaiThongBaoKQ, nam: number, ky: KyXet, ng
         hoTen: vc ? `${vc.ho} ${vc.ten}`.trim() : ct.vienChucId,
         ngaySinh: vc?.ngaySinh, chucVu, laCBQL, nhom,
         chucDanhTen: cd?.ten ?? '', maChucDanh: cd?.ma ?? '',
-        // Hiệu trưởng, Phó hiệu trưởng và giáo viên hạng I do UBND phường ra quyết định; còn lại Hiệu trưởng ra quyết định
-        ghiChu: laCBQL || laGvHangI(cd) ? 'UBND phường ra QĐ' : undefined,
+        // Chỉ Hiệu trưởng, Phó Hiệu trưởng do UBND phường ra quyết định; còn lại Hiệu trưởng ra quyết định
+        ghiChu: laCBQL ? GHI_CHU_UBND_QD : undefined,
       }
       if (laTruocHan) {
         Object.assign(dong, {

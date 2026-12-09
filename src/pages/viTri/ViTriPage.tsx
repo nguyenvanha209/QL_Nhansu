@@ -128,6 +128,8 @@ export default function ViTriPage() {
       rows.push({
         id: `subtotal_${dv.id}`,
         rowType: 'subtotal' as const,
+        // Dòng tổng đứng đầu khối trường nên giữ ô tên trường (gộp cả các dòng vị trí bên dưới)
+        groupSize: soDongViTri + 1,
         donViId: dv.id,
         donViTen: dv.ten,
         donViLoai: dv.loai,
@@ -137,19 +139,19 @@ export default function ViTriPage() {
       })
     })
 
-    // Tài khoản của một trường chỉ thấy trường mình: không có tổng cấp, tổng phường
-    if (scopeDonViId) return rows
-
-    // Tách thành từng khối trường (mỗi khối kết thúc bằng dòng "Tổng cộng" của trường)
+    // Tách thành từng khối trường (mỗi khối kết thúc bằng dòng "Tổng cộng" của trường); khi hiện, dòng tổng của
+    // trường đưa lên đầu khối (nguyên tắc chung: dòng tổng trên dòng đầu tiên)
     const khoiTruong: { loai: string; rows: any[]; sub: any }[] = []
     let dangGom: any[] = []
     for (const r of rows) {
-      dangGom.push(r)
       if (r.rowType === 'subtotal') {
-        khoiTruong.push({ loai: r.donViLoai, rows: dangGom, sub: r })
+        khoiTruong.push({ loai: r.donViLoai, rows: [r, ...dangGom], sub: r })
         dangGom = []
-      }
+      } else dangGom.push(r)
     }
+
+    // Tài khoản của một trường chỉ thấy trường mình: không có tổng cấp, tổng phường
+    if (scopeDonViId) return [...khoiTruong.flatMap((k) => k.rows), ...dangGom]
 
     const CAC_COT = ['chiTieuNS', 'chiTieuSN', 'chiTieuHD', 'chiTieuCoNuoi', 'chiTieuTong', 'coMatNS', 'coMatSN', 'coMatHD', 'coMatTong'] as const
     const dongTong = (kieu: 'phuong' | 'cap', id: string, nhan: string, subs: any[]) => {
@@ -187,7 +189,7 @@ export default function ViTriPage() {
         : <Text strong>{v}</Text>,
       onCell: (r: any) => (laTongGop(r)
         ? { colSpan: 3 }
-        : { rowSpan: r.rowType === 'position' && r.isFirstInGroup ? r.groupSize : 0 }),
+        : { rowSpan: r.rowType === 'subtotal' ? r.groupSize : 0 }),
     },
     {
       title: 'Vị trí', dataIndex: 'ten', key: 'ten', width: 223, ellipsis: true,

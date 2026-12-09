@@ -464,9 +464,9 @@ function ChiTiet(p: {
             label: `Danh sách hệ số lương (${ban.dong.length})`,
             children: (
               <Table<DongDangKy> dataSource={ban.dong} rowKey="vienChucId" size="small" bordered pagination={false}
-                columns={cotDanhSach as never} scroll={{ x: 'max-content' }}
+                columns={cotDanhSach as never} scroll={{ x: 'max-content' }} sticky={{ offsetHeader: 0 }}
                 summary={() => (ban.dong.length ? (
-                  <Table.Summary fixed>
+                  <Table.Summary fixed="top">
                     <Table.Summary.Row style={{ background: '#eef4fd', fontWeight: 700 }}>
                       <Table.Summary.Cell index={0} colSpan={2}>Cộng ({ban.dong.length} người)</Table.Summary.Cell>
                       <Table.Summary.Cell index={2} colSpan={cotDanhSach.length - (suaDuoc ? 6 : 5)} />

@@ -236,7 +236,7 @@ export default function DashboardPage() {
               bordered
               scroll={{ x: 600 }}
               rowKey="key"
-              dataSource={[...dsNhom.map((n) => ({ key: n.key, ten: n.ten, mau: n.mau })), { key: 'TONG', ten: 'Tổng cộng', mau: '' }]}
+              dataSource={[{ key: 'TONG', ten: 'Tổng cộng', mau: '' }, ...dsNhom.map((n) => ({ key: n.key, ten: n.ten, mau: n.mau }))]}
               rowClassName={(r) => (r.key === 'TONG' ? 'dash-tong-row' : '')}
               columns={[
                 {

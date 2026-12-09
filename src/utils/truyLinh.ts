@@ -367,11 +367,13 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
       [`- Tổng hệ số truy lĩnh: ${tong.toLocaleString('vi-VN', { maximumFractionDigits: 3 })} (${docHeSo(tong)})`],
       ...khoiKy(soCot, 16, ky, b.nam),
     ]
-    const dong: O[][] = [...dau, ...td, ...than, dongCong, ...cuoi]
+    // Dòng cộng ngay dưới tiêu đề, trên người đầu tiên (nguyên tắc chung)
+    const dong: O[][] = [...dau, ...td, dongCong, ...than, ...cuoi]
     const bdTd = dau.length
     const bdThan = bdTd + td.length
-    const rThan = than.map((_, i) => bdThan + i)
-    const rCong = bdThan + than.length
+    const rCong = bdThan
+    const rThan = than.map((_, i) => bdThan + 1 + i)
+    const rHet = bdThan + than.length
     // Công thức như mẫu: hệ số TNVK, TNN, ưu đãi, tổng, chênh lệch, truy lĩnh
     for (const [cHs, cCv, cTn, cVkP, cVkH, cTnP, cTnH, cUd, cBl, cTong] of [[4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [16, 17, 18, 19, 20, 21, 22, 23, 24, 25]]) {
       ganCotTinh(dong, cVkH, rThan, (o) => `ROUND(${o(cHs)}*${o(cVkP)},3)`, (s) => r3(s(cHs) * s(cVkP)))
@@ -399,11 +401,11 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
         ...[4, 5, 6, 7, 11].map((k) => g(rCong + k, 16, rCong + k, soCot - 1)),
       ],
       rongCot: [4, 20, 9, 4, 6, 5, 5, 4, 5, 4, 5, 5, 5, 6, 9, 4, 6, 5, 5, 4, 5, 4, 5, 5, 5, 6, 10, 10, 7, 6, 7],
-      bang: [{ tu: bdTd, den: rCong, soDongTieuDe: td.length, soCot }],
+      bang: [{ tu: bdTd, den: rHet, soDongTieuDe: td.length, soCot }],
       tieuDe: [3, 4],
-      dam: [1, rCong, rCong + 5, rCong + 6, rCong + 7, rCong + 11],
-      nghieng: [rCong + 4],
-      giua: [0, 1, rCong + 4, rCong + 5, rCong + 6, rCong + 7, rCong + 11],
+      dam: [1, rCong, rHet + 5, rHet + 6, rHet + 7, rHet + 11],
+      nghieng: [rHet + 4],
+      giua: [0, 1, rHet + 4, rHet + 5, rHet + 6, rHet + 7, rHet + 11],
       cotGiua: [0, 2, 3, 14, 15, 26, 27, 29],
       soLe: 3,
       huong: 'ngang',
@@ -444,11 +446,13 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
       [`* Tổng hệ số phụ cấp thâm niên nhà giáo truy lĩnh (tính đến ${ngayVn(b.tinhDen)}): ${tong.toLocaleString('vi-VN', { maximumFractionDigits: 3 })} (${docHeSo(tong)})`],
       ...khoiKy(soCot, 15, ky, b.nam),
     ]
-    const dong: O[][] = [...dau, ...td, ...than, dongCong, ...cuoi]
+    // Dòng cộng ngay dưới tiêu đề, trên người đầu tiên (nguyên tắc chung)
+    const dong: O[][] = [...dau, ...td, dongCong, ...than, ...cuoi]
     const bdTd = dau.length
     const bdThan = bdTd + td.length
-    const rThan = than.map((_, i) => bdThan + i)
-    const rCong = bdThan + than.length
+    const rCong = bdThan
+    const rThan = than.map((_, i) => bdThan + 1 + i)
+    const rHet = bdThan + than.length
     for (const [cHs, cVkP, cVkH, cCv, cTnP, cTnH, cTong] of [[7, 8, 9, 10, 11, 12, 13], [16, 17, 18, 19, 20, 21, 22]]) {
       ganCotTinh(dong, cVkH, rThan, (o) => `ROUND(${o(cHs)}*${o(cVkP)},3)`, (s) => r3(s(cHs) * s(cVkP)))
       ganCotTinh(dong, cTnH, rThan, (o) => `ROUND((${o(cHs)}+${o(cVkH)}+${o(cCv)})*${o(cTnP)},3)`, (s) => r3((s(cHs) + s(cVkH) + s(cCv)) * s(cTnP)))
@@ -471,11 +475,11 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
         ...[4, 5, 6, 7, 11].map((k) => g(rCong + k, 15, rCong + k, soCot - 1)),
       ],
       rongCot: [4, 20, 9, 9, 9, 9, 4, 6, 6, 6, 6, 6, 6, 7, 10, 4, 6, 6, 6, 6, 6, 6, 7, 10, 10, 7, 7, 8],
-      bang: [{ tu: bdTd, den: rCong, soDongTieuDe: td.length, soCot }],
+      bang: [{ tu: bdTd, den: rHet, soDongTieuDe: td.length, soCot }],
       tieuDe: [3, 4],
-      dam: [1, rCong, rCong + 5, rCong + 6, rCong + 7, rCong + 11],
-      nghieng: [rCong + 4],
-      giua: [0, 1, rCong + 4, rCong + 5, rCong + 6, rCong + 7, rCong + 11],
+      dam: [1, rCong, rHet + 5, rHet + 6, rHet + 7, rHet + 11],
+      nghieng: [rHet + 4],
+      giua: [0, 1, rHet + 4, rHet + 5, rHet + 6, rHet + 7, rHet + 11],
       cotGiua: [0, 2, 3, 4, 5, 6, 14, 15, 23, 24, 26],
       soLe: 3,
       huong: 'ngang',

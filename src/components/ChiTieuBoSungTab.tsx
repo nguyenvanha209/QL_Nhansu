@@ -121,9 +121,10 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
   })
 
   type DongTong = DongTruong | { key: string; ten: string; laTong: true; n: number; chiTieu: number; trong: number; giu: number; boSung: number; vuot: number; con: number; toanPhuong?: boolean }
+  // Dòng tổng đứng trên: toàn phường đầu bảng, cộng cấp đầu khối cấp (nguyên tắc chung)
   const dongTong: DongTong[] = [
-    ...theoCap.flatMap((c): DongTong[] => [...c.truong, { key: `cap_${c.key}`, ten: `Cộng ${c.ten}`, laTong: true, n: c.n, chiTieu: c.chiTieu, trong: c.trong, giu: c.giu, boSung: c.boSung, vuot: c.vuot, con: c.con }]),
     { key: 'phuong', ten: 'TOÀN PHƯỜNG', laTong: true, toanPhuong: true, ...phuong },
+    ...theoCap.flatMap((c): DongTong[] => [{ key: `cap_${c.key}`, ten: `Cộng ${c.ten}`, laTong: true, n: c.n, chiTieu: c.chiTieu, trong: c.trong, giu: c.giu, boSung: c.boSung, vuot: c.vuot, con: c.con }, ...c.truong]),
   ]
   const la = (r: DongTong): r is Extract<DongTong, { laTong: true }> => 'laTong' in r
   const so = (r: DongTong, v: number | string) => (la(r) ? <b>{v}</b> : v)

@@ -734,7 +734,7 @@ function TheDinhMuc({ kq, nhap, coTheSua, datNhapTay, datKiem, daDoi, nhanSu, la
           },
         ]}
         summary={() => (
-          <>
+          <Table.Summary fixed="top">
             <Table.Summary.Row style={{ background: '#e0e7ff', fontWeight: 600 }}>
               <Table.Summary.Cell index={0} colSpan={2}>Tổng toàn trường - nhóm I-III (so với định mức)</Table.Summary.Cell>
               <Table.Summary.Cell index={2}>
@@ -764,7 +764,7 @@ function TheDinhMuc({ kq, nhap, coTheSua, datNhapTay, datKiem, daDoi, nhanSu, la
               <Table.Summary.Cell index={8} align="center">{tt.coMat}</Table.Summary.Cell>
               <Table.Summary.Cell index={9} />
             </Table.Summary.Row>
-          </>
+          </Table.Summary>
         )}
       />
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
@@ -906,6 +906,7 @@ function BangPhanBoKiem({ kq, coTheSua, datKiem }: {
         rowKey="ma"
         dataSource={pb.dong}
         scroll={{ x: 820 }}
+        sticky={{ offsetHeader: 0 }}
         columns={[
           { title: 'Môn', dataIndex: 'ten', key: 'ten', width: 110 },
           { title: 'Tiết/tuần', key: 'tiet', width: 75, align: 'center', render: (_, d) => fmt(d.tietTuan) },
@@ -944,6 +945,7 @@ function BangPhanBoKiem({ kq, coTheSua, datKiem }: {
           { title: 'Thừa/thiếu', key: 'cl', width: 85, align: 'center', render: (_, d) => <ChenhLech v={coMat(d.ma) - d.dinhMuc} /> },
         ]}
         summary={() => (
+          <Table.Summary fixed="top">
           <Table.Summary.Row style={{ background: '#f8fafc', fontWeight: 600 }}>
             <Table.Summary.Cell index={0}>Tổng</Table.Summary.Cell>
             <Table.Summary.Cell index={1} align="center">{fmt(pb.dong.reduce((s, d) => s + d.tietTuan, 0))}</Table.Summary.Cell>
@@ -955,6 +957,7 @@ function BangPhanBoKiem({ kq, coTheSua, datKiem }: {
             <Table.Summary.Cell index={7} align="center">{tongCoMat}</Table.Summary.Cell>
             <Table.Summary.Cell index={8} align="center"><ChenhLech v={tongCoMat - tongMon} /></Table.Summary.Cell>
           </Table.Summary.Row>
+          </Table.Summary>
         )}
       />
       <Text type="secondary" style={{ display: 'block', marginTop: 6, fontSize: 13 }}>

@@ -18,7 +18,7 @@ import {
   type CapHocTB, type DongThongBao, type KyXet, type LoaiThongBaoKQ, type ThongBaoKetQua,
   LOAI_THONG_BAO_KQ, TEN_CAP_TB, idThongBao, khoangKy, tenKy,
 } from '@/types/thongBao'
-import { demTheoNhom, noiDungThongBao, sapXepDong, taiWordThongBao, tongHopDanhSach, xuatExcelThongBao } from '@/utils/thongBaoKetQua'
+import { demTheoNhom, ghiChuTheoThamQuyen, noiDungThongBao, sapXepDong, taiWordThongBao, tongHopDanhSach, xuatExcelThongBao } from '@/utils/thongBaoKetQua'
 import { formatDate, formatDatetime } from '@/utils/helpers'
 import { danhDauDaXem, daXemThongBao } from '@/utils/thongBaoDaXem'
 
@@ -146,14 +146,15 @@ function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky:
     dong: ungVien, nguoiLapId: currentUser?.id, nguoiLap: currentUser?.fullName, createdAt: '', updatedAt: '',
   })
 
-  // Tổng hợp lại: thêm người mới đủ điều kiện, giữ ghi chú đã sửa, bỏ người không còn trong phiếu
+  // Tổng hợp lại: thêm người mới đủ điều kiện, giữ ghi chú đã sửa, bỏ người không còn trong phiếu.
+  // Phần "UBND phường ra QĐ" luôn đặt lại theo chức vụ: chỉ Hiệu trưởng, Phó Hiệu trưởng.
   const tongHopLai = () => {
     if (!ban) return
     const moi = tongHop()
     const cu = new Map(ban.dong.map((d) => [d.key, d]))
     const ds = moi.map((d) => {
       const c = cu.get(d.key)
-      return c ? { ...d, ghiChu: c.ghiChu, ngayTotNghiep: c.ngayTotNghiep } : d
+      return c ? { ...d, ghiChu: ghiChuTheoThamQuyen(c.ghiChu, d.laCBQL), ngayTotNghiep: c.ngayTotNghiep } : d
     })
     const them = moi.filter((d) => !cu.has(d.key)).length
     const bo = ban.dong.filter((d) => !moi.some((m) => m.key === d.key)).length
@@ -464,7 +465,7 @@ function XemThongBao() {
       <Title level={4} style={{ marginTop: 0 }}>Thông báo kết quả nâng lương, phụ cấp thâm niên</Title>
       <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
         {capTruong
-          ? <>Thông báo của UBND phường, phần <b>{TEN_CAP_TB[capTruong].danhSach.toLowerCase()}</b>. Dòng của {truong?.ten} được tô vàng. Căn cứ thông báo, Hiệu trưởng ban hành quyết định theo thẩm quyền và gửi 01 bản về Phòng VH-XH; dòng ghi "UBND phường ra QĐ" (Hiệu trưởng, Phó hiệu trưởng, giáo viên hạng I) do UBND phường ra quyết định.</>
+          ? <>Thông báo của UBND phường, phần <b>{TEN_CAP_TB[capTruong].danhSach.toLowerCase()}</b>. Dòng của {truong?.ten} được tô vàng. Căn cứ thông báo, Hiệu trưởng ban hành quyết định theo thẩm quyền và gửi 01 bản về Phòng VH-XH; dòng ghi "UBND phường ra QĐ" (chỉ Hiệu trưởng, Phó Hiệu trưởng) do UBND phường ra quyết định.</>
           : 'Các thông báo đã ban hành của UBND phường.'}
       </Text>
       {!dsBanHanh.length ? (

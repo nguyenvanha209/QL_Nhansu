@@ -114,8 +114,8 @@ export default function BangTongHopLuongPage() {
       groups.set(r.donViId, g)
     }
     const result: DisplayRow[] = []
+    // Dòng cộng của trường đứng đầu khối trường (nguyên tắc chung: dòng tổng trên dòng đầu tiên)
     for (const [dvId, grp] of groups) {
-      result.push(...grp)
       result.push({
         _type: 'subtotal',
         key: `sub_${dvId}`,
@@ -123,6 +123,7 @@ export default function BangTongHopLuongPage() {
         count: grp.length,
         ...sumGroup(grp),
       })
+      result.push(...grp)
     }
     return result
   }, [rows, filterDonVi, search, scopeDonViId, donVis])
@@ -321,20 +322,20 @@ export default function BangTongHopLuongPage() {
     })
     if (!rows.length) return
 
-    // Danh sách người, dòng "Cộng" từng trường (khi có nhiều trường) và dòng "TỔNG CỘNG" cuối bảng
+    // Dòng "TỔNG CỘNG" đầu bảng, rồi từng trường: dòng "Cộng" của trường (khi có nhiều trường) trước danh sách người
     const nhom = new Map<string, RowData[]>()
     for (const r of rows) nhom.set(r.donViId, [...(nhom.get(r.donViId) ?? []), r])
     const coCongTruong = nhom.size > 1
     const data: Record<string, O>[] = []
     const dongNguoi: number[] = []
     const cacCong: { dong: number; cac: number[] }[] = []
-    for (const [dvId, grp] of nhom) {
-      const cac: number[] = []
-      for (const r of grp) { cac.push(data.length); dongNguoi.push(data.length); data.push(hang(r)) }
-      if (coCongTruong) { cacCong.push({ dong: data.length, cac }); data.push(dongCong(`Cộng: ${dvMap.get(dvId) ?? dvId} (${grp.length} người)`, sumGroup(grp))) }
-    }
     const dongTongCong = data.length
     data.push(dongCong(`TỔNG CỘNG (${rows.length} người)`, sumGroup(rows)))
+    for (const [dvId, grp] of nhom) {
+      const cac: number[] = []
+      if (coCongTruong) { cacCong.push({ dong: data.length, cac }); data.push(dongCong(`Cộng: ${dvMap.get(dvId) ?? dvId} (${grp.length} người)`, sumGroup(grp))) }
+      for (const r of grp) { cac.push(data.length); dongNguoi.push(data.length); data.push(hang(r)) }
+    }
 
     const tieuDe = ['BẢNG TỔNG HỢP HỆ SỐ LƯƠNG, PHỤ CẤP', filterDonVi ? donViTen : khoi === 'CO_QUAN' ? 'Các phòng chuyên môn thuộc UBND phường Gia Viên' : khoi === 'DVSN' ? 'Các đơn vị sự nghiệp thuộc UBND phường Gia Viên' : khoi === 'TRUONG_HOC' ? 'Các trường thuộc phường Gia Viên' : 'Các đơn vị thuộc phường Gia Viên']
     const trang = trangTuDanhSach(data, 'Bang TH Luong', { tieuDe })

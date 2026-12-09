@@ -351,8 +351,9 @@ function ChiTietBang(p: {
 
   // Dòng cộng chân bảng: tổng từng cột hệ số, chênh lệch, số tháng, truy lĩnh (đúng thứ tự các cột lá của bảng)
   const cong = <T,>(ds: T[], f: (x: T) => number) => r3(ds.reduce((t, x) => t + (f(x) || 0), 0))
+  // Dòng cộng ngay dưới tiêu đề (nguyên tắc chung) - bảng cần sticky để antd vẽ dòng tổng ở trên
   const oTong = (cacO: (ReactNode | null)[], soNguoi: number): ReactNode => (
-    <Table.Summary fixed>
+    <Table.Summary fixed="top">
       <Table.Summary.Row style={{ background: '#eef4fd', fontWeight: 700 }}>
         <Table.Summary.Cell index={0} colSpan={2} align="right">Cộng ({soNguoi} người)</Table.Summary.Cell>
         {cacO.map((o, i) => <Table.Summary.Cell key={i} index={i + 1} align="right">{o}</Table.Summary.Cell>)}
@@ -478,7 +479,7 @@ function ChiTietBang(p: {
             children: (
               <Table<DongTruyLinhLuong>
                 dataSource={ban.luong} rowKey={(d) => `${d.deXuatId}:${d.vienChucId}`} size="small" bordered pagination={false}
-                scroll={{ x: 2050 }} columns={colsLuong as never}
+                scroll={{ x: 2050 }} sticky={{ offsetHeader: 0 }} columns={colsLuong as never}
                 locale={{ emptyText: `Không có phiếu nâng lương đã phê duyệt có thời gian hưởng trong ${TEN_KY_TRUY_LINH[ban.ky]} ${ban.nam}` }}
                 summary={() => (ban.luong.length ? tongLuong(ban.luong) : null)}
               />
@@ -490,7 +491,7 @@ function ChiTietBang(p: {
             children: (
               <Table<DongTruyLinhPctn>
                 dataSource={ban.pctn} rowKey={(d) => `${d.deXuatId}:${d.vienChucId}`} size="small" bordered pagination={false}
-                scroll={{ x: 1900 }} columns={colsPctn as never}
+                scroll={{ x: 1900 }} sticky={{ offsetHeader: 0 }} columns={colsPctn as never}
                 locale={{ emptyText: `Không có phiếu nâng phụ cấp thâm niên đã phê duyệt có thời gian hưởng trong ${TEN_KY_TRUY_LINH[ban.ky]} ${ban.nam}` }}
                 summary={() => (ban.pctn.length ? tongPctn(ban.pctn) : null)}
               />

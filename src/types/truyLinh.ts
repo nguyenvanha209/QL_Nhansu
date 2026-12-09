@@ -70,6 +70,11 @@ export interface DongTruyLinhPctn {
   /** Người nghỉ hưu trong kỳ: ngày cuối còn hưởng lương - số tháng truy lĩnh tính đến ngày này */
   huongDen?: string
   ghiChu?: string
+  /**
+   * Nâng thâm niên TRƯỚC khi lên lương trong kỳ (anh Hạ chốt 09/12/2026): một người hai dòng cùng STT -
+   * dòng 1 theo lương cũ đến hết tháng trước khi hưởng lương mới, dòng 2 (doan = 2) theo lương mới từ tháng hưởng lương mới.
+   */
+  doan?: 1 | 2
 }
 
 export interface LichSuTruyLinh {

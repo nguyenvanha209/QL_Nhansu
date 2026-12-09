@@ -51,6 +51,34 @@ export function soThangTruyLinh(thoiGianHuong: string, tinhDen: string): number 
 
 export const chenhLechLuong = (d: DongTruyLinhLuong) => r3(tinhHeSo(d.moi).tong - tinhHeSo(d.cu).tong)
 export const truyLinhLuong = (d: DongTruyLinhLuong) => r3(chenhLechLuong(d) * d.soThang)
+/** Khoá một dòng truy lĩnh thâm niên (người nâng thâm niên trước khi lên lương có hai dòng) */
+export const khoaDongPctn = (d: Pick<DongTruyLinhPctn, 'deXuatId' | 'vienChucId' | 'doan'>) =>
+  `${d.deXuatId}:${d.vienChucId}${d.doan === 2 ? ':2' : ''}`
+/** Số người trong biểu thâm niên (hai dòng của một người tính một) */
+export const soNguoiPctn = (ds: Pick<DongTruyLinhPctn, 'deXuatId' | 'vienChucId'>[]) => new Set(ds.map((d) => `${d.deXuatId}:${d.vienChucId}`)).size
+/** Thứ tự biểu thâm niên: theo mốc nâng thâm niên, họ tên; dòng 2 của một người đứng ngay dưới dòng 1 */
+export function sapXepPctn<T extends DongTruyLinhPctn>(ds: T[]): T[] {
+  const moc = new Map<string, string>()
+  for (const d of ds) {
+    const k = `${d.deXuatId}:${d.vienChucId}`
+    if (!moc.has(k) || d.thoiGianHuong < moc.get(k)!) moc.set(k, d.thoiGianHuong)
+  }
+  const m = (d: T) => moc.get(`${d.deXuatId}:${d.vienChucId}`) ?? d.thoiGianHuong
+  return [...ds].sort((a, b) => m(a).localeCompare(m(b)) || a.hoTen.localeCompare(b.hoTen, 'vi') || a.vienChucId.localeCompare(b.vienChucId) || (a.doan ?? 1) - (b.doan ?? 1))
+}
+/** Ngày đầu tháng bắt đầu tính tiền theo mốc hưởng (quy tắc ngày 15): 29/11/2026 → 01/12/2026, 01/09/2026 → 01/09/2026 */
+export function thangBatDauTinh(ngay: string): string {
+  const [y, m, d] = ngay.split('-').map(Number)
+  if (d <= NGAY_CHOT_TRUY_LINH) return `${y}-${String(m).padStart(2, '0')}-01`
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
+}
+const cuoiThangTruoc = (dauThang: string) => {
+  const [y, m] = dauThang.split('-').map(Number)
+  const y0 = m === 1 ? y - 1 : y
+  const m0 = m === 1 ? 12 : m - 1
+  return `${y0}-${String(m0).padStart(2, '0')}-${String(new Date(y0, m0, 0).getDate()).padStart(2, '0')}`
+}
+
 export const chenhLechPctn = (d: DongTruyLinhPctn) => r3(tinhHeSo(d.moi).tongTn - tinhHeSo(d.cu).tongTn)
 export const truyLinhPctn = (d: DongTruyLinhPctn) => r3(chenhLechPctn(d) * d.soThang)
 
@@ -100,7 +128,10 @@ const LOAI_PCTN = ['PHU_CAP_THAM_NIEN', 'PCTN_LAN_DAU'] as const
  *    phê duyệt, số tháng vẫn từ tháng hưởng thật - không bị sót khi bảng kỳ trước đã duyệt xong.
  * Dòng đã nằm trong bảng truy lĩnh kỳ khác (`daCo`) thì bỏ để không tính hai lần. Phụ cấp không đổi (chức vụ, trách nhiệm, ưu đãi, bảo lưu) lấy theo hồ sơ.
  * Hai biểu truy lĩnh ĐỘC LẬP nhau (anh Hạ chốt 26/11/2026, đúng mẫu của trường): biểu nâng lương giữ tỷ lệ PCTN
- * trước khi nâng thâm niên; biểu thâm niên ghi từ lương đã hưởng (trước mọi lần nâng trong kỳ) đến lương được nâng.
+ * trước khi nâng thâm niên; biểu thâm niên chỉ tính phần tăng tỷ lệ thâm niên (anh Hạ chốt 09/12/2026):
+ *  - lên lương TRƯỚC hoặc cùng tháng nâng thâm niên: 1 dòng, hai bên cùng lương mới (bậc, hệ số, vượt khung);
+ *  - nâng thâm niên TRƯỚC khi lên lương: 2 dòng cùng STT - dòng 1 lương cũ, từ mốc thâm niên đến hết tháng trước khi
+ *    hưởng lương mới; dòng 2 lương mới, từ tháng hưởng lương mới (quy tắc ngày 15) đến hết kỳ.
  */
 export function lapDongTruyLinh(d: DuLieuLapBang): { luong: DongTruyLinhLuong[]; pctn: DongTruyLinhPctn[] } {
   const { tu, den } = khoangKy(d.nam, d.ky)
@@ -207,17 +238,27 @@ export function lapDongTruyLinh(d: DuLieuLapBang): { luong: DongTruyLinhLuong[];
     const vc = vcTheoId.get(ct.vienChucId)
     if (!vc) continue
     const k = khoanCoDinh(vc)
-    // Biểu thâm niên độc lập, đúng mẫu: "Lương đã hưởng" là mức trước mọi lần nâng trong kỳ; "Lương được nâng" gồm cả
-    // bậc, hệ số, vượt khung mới nếu nâng lương trong kỳ hưởng trước hoặc cùng tháng (VD cô Vi: VK 7% → 8%, TNN 35% → 36%)
+    // Biểu thâm niên chỉ tính phần tăng tỷ lệ thâm niên: hai bên cùng một mức lương. Lương trước khi lên lương trong kỳ
+    // (nếu có) và lương sau khi lên lương
     const n = dongLuong.find((x) => x.ct.vienChucId === vc.id)?.ct
-    const truoc = !!n && n.ngayHieuLuc <= ct.ngayHieuLuc
-    const cuBac = n ? n.bacCu : (ct.bacCu ?? k.hsl?.bac ?? null)
-    const cuHeSo = Number(n ? n.heSoCu : (ct.heSoCu ?? k.hsl?.heSo ?? 0))
-    const cuVk = n && laDongVuotKhung(n) ? n.tnvkCu ?? 0 : k.vkPct
-    const moiBac = truoc ? n!.bacMoi : cuBac
-    const moiHeSo = truoc ? Number(n!.heSoMoi) : cuHeSo
-    const moiVk = truoc && laDongVuotKhung(n!) ? n!.tnvkMoi ?? 0 : cuVk
+    const luongCu = {
+      bac: n ? n.bacCu : (ct.bacCu ?? k.hsl?.bac ?? null),
+      heSo: Number(n ? n.heSoCu : (ct.heSoCu ?? k.hsl?.heSo ?? 0)),
+      vkPct: n && laDongVuotKhung(n) ? n.tnvkCu ?? 0 : k.vkPct,
+    }
+    const luongMoi = n ? { bac: n.bacMoi, heSo: Number(n.heSoMoi), vkPct: laDongVuotKhung(n) ? n.tnvkMoi ?? 0 : luongCu.vkPct } : luongCu
+    // Tháng bắt đầu hưởng lương mới so với tháng bắt đầu hưởng thâm niên mới (quy tắc ngày 15)
+    const dauLuong = n ? thangBatDauTinh(n.ngayHieuLuc) : undefined
+    const dauTn = thangBatDauTinh(ct.ngayHieuLuc)
+    const tachHaiDong = !!dauLuong && dauLuong > dauTn && dauLuong <= d.tinhDen
     const lanDau = dx.loai === 'PCTN_LAN_DAU'
+    const tnCu = lanDau ? 0 : ct.pctnCu ?? 0
+    const tnMoi = ct.pctnMoi ?? 0
+    const nen = n && dauLuong! <= dauTn ? luongMoi : luongCu
+    const h = thangHuu(vc, ct.ngayHieuLuc)
+    // Dòng 1 dừng ở cuối tháng trước khi hưởng lương mới (hoặc hết tháng nghỉ hưu nếu sớm hơn)
+    const den1 = tachHaiDong ? cuoiThangTruoc(dauLuong!) : undefined
+    const huongDen1 = den1 && (!h.huongDen || den1 < h.huongDen) ? den1 : h.huongDen
     pctn.push({
       vienChucId: vc.id,
       hoTen: vietHoaDauTu(`${vc.ho} ${vc.ten}`),
@@ -227,19 +268,36 @@ export function lapDongTruyLinh(d: DuLieuLapBang): { luong: DongTruyLinhLuong[];
       deXuatId: dx.id,
       deXuatMa: dx.ma,
       maNgach: maNgach(ct.chucDanhMoiId || ct.chucDanhCuId),
-      cu: { bac: cuBac, heSo: cuHeSo, vkPct: cuVk, pcChucVu: k.pcChucVu, tnnPct: lanDau ? 0 : ct.pctnCu ?? 0 },
-      moi: { bac: moiBac, heSo: moiHeSo, vkPct: moiVk, pcChucVu: k.pcChucVu, tnnPct: ct.pctnMoi ?? 0 },
+      cu: { ...nen, pcChucVu: k.pcChucVu, tnnPct: tnCu },
+      moi: { ...nen, pcChucVu: k.pcChucVu, tnnPct: tnMoi },
       mocCu: lanDau ? undefined : congNam(ct.ngayHieuLuc, -1),
       thoiGianHuong: ct.ngayHieuLuc,
       mocLanSau: congNam(ct.ngayHieuLuc, 1),
-      ...thangHuu(vc, ct.ngayHieuLuc),
+      soThang: huongDen1 ? soThangTruyLinh(ct.ngayHieuLuc, huongDen1) : h.soThang,
+      ...(huongDen1 ? { huongDen: huongDen1 } : {}),
+      ...(tachHaiDong ? { doan: 1 as const } : {}),
       ...noiGhiChu(lanDau ? 'Xếp PCTN lần đầu' : undefined, ghiChuTruyLinhMuon(dx, ct), huu(vc, ct.ngayHieuLuc).ghiChuHuu),
     })
+    // Dòng 2: lương mới từ tháng hưởng lương mới; người nghỉ hưu trước tháng đó thì không có dòng 2
+    if (tachHaiDong && (!h.huongDen || h.huongDen >= dauLuong!)) {
+      const truoc = pctn[pctn.length - 1]
+      const { huongDen: _bo, doan: _d, ghiChu: _g, ...chung } = truoc
+      pctn.push({
+        ...chung,
+        cu: { ...luongMoi, pcChucVu: k.pcChucVu, tnnPct: tnCu },
+        moi: { ...luongMoi, pcChucVu: k.pcChucVu, tnnPct: tnMoi },
+        thoiGianHuong: dauLuong!,
+        soThang: soThangTruyLinh(dauLuong!, h.huongDen ?? d.tinhDen),
+        ...(h.huongDen ? { huongDen: h.huongDen } : {}),
+        doan: 2,
+        ...noiGhiChu(`Lên lương từ ${n!.ngayHieuLuc.split('-').reverse().join('/')}`, huu(vc, ct.ngayHieuLuc).ghiChuHuu),
+      })
+    }
   }
 
   const sx = <T extends { thoiGianHuong: string; hoTen: string }>(a: T, b: T) =>
     a.thoiGianHuong.localeCompare(b.thoiGianHuong) || a.hoTen.localeCompare(b.hoTen, 'vi')
-  return { luong: luong.sort(sx), pctn: pctn.sort(sx) }
+  return { luong: luong.sort(sx), pctn: sapXepPctn(pctn) }
 }
 
 // ───────────────────────────── Đọc số thành chữ ─────────────────────────────
@@ -430,10 +488,13 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, '26=23-14', 27, '28=26x27'],
     ]
     const soCot = td[0].length // 28
-    const than: O[][] = b.pctn.map((d, i) => {
+    // Người nâng thâm niên trước khi lên lương có hai dòng cùng STT
+    let stt = 0
+    const than: O[][] = b.pctn.map((d) => {
       const c = tinhHeSo(d.cu)
       const m = tinhHeSo(d.moi)
-      return [i + 1, d.hoTen, d.gioiTinh === 'NAM' ? ngayVn(d.ngaySinh) : '', d.gioiTinh === 'NAM' ? '' : ngayVn(d.ngaySinh), d.thamNien ?? '',
+      if (d.doan !== 2) stt++
+      return [stt, d.hoTen, d.gioiTinh === 'NAM' ? ngayVn(d.ngaySinh) : '', d.gioiTinh === 'NAM' ? '' : ngayVn(d.ngaySinh), d.thamNien ?? '',
         d.maNgach, d.cu.bac ?? '', d.cu.heSo, d.cu.vkPct ? d.cu.vkPct / 100 : '', so(c.vkHs), so(d.cu.pcChucVu), d.cu.tnnPct ? d.cu.tnnPct / 100 : '', so(c.tnnHs), c.tongTn, ngayVn(d.mocCu),
         d.moi.bac ?? '', d.moi.heSo, d.moi.vkPct ? d.moi.vkPct / 100 : '', so(m.vkHs), so(d.moi.pcChucVu), d.moi.tnnPct ? d.moi.tnnPct / 100 : '', so(m.tnnHs), m.tongTn, ngayVn(d.mocLanSau), ngayVn(d.thoiGianHuong),
         chenhLechPctn(d), d.soThang, truyLinhPctn(d)]
@@ -442,7 +503,7 @@ export function xuatExcelTruyLinh(b: BangTruyLinh, ky: ThongTinKy) {
     const dongCong: O[] = [null, 'Tổng', ...Array(soCot - 2).fill(null)]
     const cuoi: O[][] = [
       [],
-      [`* Tổng số người nâng phụ cấp thâm niên: ${b.pctn.length} người`],
+      [`* Tổng số người nâng phụ cấp thâm niên: ${soNguoiPctn(b.pctn)} người`],
       [`* Tổng hệ số phụ cấp thâm niên nhà giáo truy lĩnh (tính đến ${ngayVn(b.tinhDen)}): ${tong.toLocaleString('vi-VN', { maximumFractionDigits: 3 })} (${docHeSo(tong)})`],
       ...khoiKy(soCot, 15, ky, b.nam),
     ]

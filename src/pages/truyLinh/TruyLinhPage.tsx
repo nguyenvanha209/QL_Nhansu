@@ -18,6 +18,7 @@ import { idBangTruyLinh, khoangKy, TEN_KY_TRUY_LINH, TRANG_THAI_TRUY_LINH } from
 import { isDangCongTac } from '@/types/vienChuc'
 import {
   lapDongTruyLinh, tinhHeSo, chenhLechLuong, truyLinhLuong, chenhLechPctn, truyLinhPctn, tongBang, soThangTruyLinh, xuatExcelTruyLinh, docHeSo,
+  khoaDongPctn, sapXepPctn, soNguoiPctn,
 } from '@/utils/truyLinh'
 import { soSanhTruong } from '@/utils/dinhMuc'
 import { formatDate, vietHoaDauTu } from '@/utils/helpers'
@@ -94,7 +95,7 @@ export default function TruyLinhPage() {
         id, donViId: dv, nam, ky, tinhDen, trangThai: 'NHAP', ...dong,
         nguoiLapId: currentUser?.id, nguoiLap: currentUser?.fullName, lichSu: [],
       }, 'LAP')
-      message.success(`Đã lập bảng từ phiếu đã phê duyệt: ${dong.luong.length} người nâng lương, ${dong.pctn.length} người nâng PCTN`)
+      message.success(`Đã lập bảng từ phiếu đã phê duyệt: ${dong.luong.length} người nâng lương, ${soNguoiPctn(dong.pctn)} người nâng PCTN`)
     }
     setParams({ id })
   }
@@ -154,7 +155,7 @@ export default function TruyLinhPage() {
           ...(scopeDonViId ? [] : [{ title: 'Đơn vị', key: 'dv', render: (_: unknown, b: BangTruyLinh) => tenDonVi(b.donViId) }]),
           { title: 'Kỳ', key: 'ky', width: 190, render: (_, b) => `${TEN_KY_TRUY_LINH[b.ky]} ${b.nam}` },
           { title: 'Nâng lương', key: 'nl', width: 110, align: 'center', render: (_, b) => b.luong.length || '-' },
-          { title: 'Nâng PCTN', key: 'tn', width: 110, align: 'center', render: (_, b) => b.pctn.length || '-' },
+          { title: 'Nâng PCTN', key: 'tn', width: 110, align: 'center', render: (_, b) => soNguoiPctn(b.pctn) || '-' },
           { title: 'Tổng hệ số truy lĩnh', key: 'tong', width: 160, align: 'right', render: (_, b) => <b>{d3(tongBang(b).tong) || '0'}</b> },
           { title: 'Trạng thái', key: 'tt', width: 200, render: (_, b) => <Tag color={TRANG_THAI_TRUY_LINH[b.trangThai].mau}>{TRANG_THAI_TRUY_LINH[b.trangThai].ten}</Tag> },
           { title: 'Cập nhật', key: 'cn', width: 120, render: (_, b) => formatDate(b.updatedAt) },
@@ -219,13 +220,13 @@ function ChiTietBang(p: {
     const moi = p.lapLai(ban.tinhDen)
     // Giữ ghi chú, thâm niên, số tháng đã sửa tay của người vẫn còn trong danh sách
     const giuLuong = new Map(ban.luong.map((x) => [`${x.deXuatId}:${x.vienChucId}`, x]))
-    const giuPctn = new Map(ban.pctn.map((x) => [`${x.deXuatId}:${x.vienChucId}`, x]))
+    const giuPctn = new Map(ban.pctn.map((x) => [khoaDongPctn(x), x]))
     doi({
       ...ban,
       luong: moi.luong.map((x) => { const c = giuLuong.get(`${x.deXuatId}:${x.vienChucId}`); return c ? { ...x, ghiChu: c.ghiChu } : x }),
-      pctn: moi.pctn.map((x) => { const c = giuPctn.get(`${x.deXuatId}:${x.vienChucId}`); return c ? { ...x, ghiChu: c.ghiChu, thamNien: c.thamNien ?? x.thamNien } : x }),
+      pctn: moi.pctn.map((x) => { const c = giuPctn.get(khoaDongPctn(x)); return c ? { ...x, ghiChu: c.ghiChu, thamNien: c.thamNien ?? x.thamNien } : x }),
     })
-    message.success(`Đã cập nhật từ phiếu đã phê duyệt: ${moi.luong.length} người nâng lương, ${moi.pctn.length} người nâng PCTN - bấm Lưu để giữ`)
+    message.success(`Đã cập nhật từ phiếu đã phê duyệt: ${moi.luong.length} người nâng lương, ${soNguoiPctn(moi.pctn)} người nâng PCTN - bấm Lưu để giữ`)
   }
 
   const luu = (hanhDong?: 'LAP' | 'TRINH' | 'DUYET' | 'TRA_LAI' | 'MO_LAI', patch: Partial<BangTruyLinh> = {}, ghiChu?: string) => {
@@ -237,8 +238,8 @@ function ChiTietBang(p: {
   // Trưởng phòng / Admin bổ sung thẳng vào bảng rồi duyệt; đơn vị rút về để tự cập nhật
   const sx = <T extends { thoiGianHuong: string; hoTen: string }>(a: T, b: T) => a.thoiGianHuong.localeCompare(b.thoiGianHuong) || a.hoTen.localeCompare(b.hoTen, 'vi')
   const boSungPhieuMoi = () => {
-    const b = chuan({ ...ban, luong: [...ban.luong, ...phieuMoi.luong].sort(sx), pctn: [...ban.pctn, ...phieuMoi.pctn].sort(sx) })
-    const gc = `Bổ sung từ phiếu mới phê duyệt: ${phieuMoi.luong.length ? `${phieuMoi.luong.length} người nâng lương` : ''}${phieuMoi.luong.length && phieuMoi.pctn.length ? ', ' : ''}${phieuMoi.pctn.length ? `${phieuMoi.pctn.length} người nâng PCTN` : ''}`
+    const b = chuan({ ...ban, luong: [...ban.luong, ...phieuMoi.luong].sort(sx), pctn: sapXepPctn([...ban.pctn, ...phieuMoi.pctn]) })
+    const gc = `Bổ sung từ phiếu mới phê duyệt: ${phieuMoi.luong.length ? `${phieuMoi.luong.length} người nâng lương` : ''}${phieuMoi.luong.length && phieuMoi.pctn.length ? ', ' : ''}${phieuMoi.pctn.length ? `${soNguoiPctn(phieuMoi.pctn)} người nâng PCTN` : ''}`
     p.luu(b, 'LAP', gc)
     setDaDoi(false)
     message.success(`${gc} - kiểm tra rồi bấm Duyệt`)
@@ -328,8 +329,10 @@ function ChiTietBang(p: {
       { title: tenMoc, key: `${k}moc`, width: 105, align: 'center' as const, render: (_: unknown, d: DongTruyLinhPctn) => thangNam(moc(d)) },
     ],
   })
+  // Người nâng thâm niên trước khi lên lương có hai dòng cùng TT
+  const sttPctn = (i: number) => ban.pctn.slice(0, i + 1).filter((x) => x.doan !== 2).length
   const colsPctn = [
-    { title: 'TT', key: 'tt', width: 42, align: 'center' as const, fixed: 'left' as const, render: (_: unknown, __: unknown, i: number) => i + 1 },
+    { title: 'TT', key: 'tt', width: 42, align: 'center' as const, fixed: 'left' as const, render: (_: unknown, __: unknown, i: number) => sttPctn(i) },
     cotTen('pctn'),
     { title: 'Ngày sinh', key: 'ns', width: 92, align: 'center' as const, render: (_: unknown, d: DongTruyLinhPctn) => <span>{formatDate(d.ngaySinh)} <Text type="secondary" style={{ fontSize: 12 }}>{d.gioiTinh === 'NAM' ? 'Nam' : 'Nữ'}</Text></span> },
     {
@@ -432,7 +435,7 @@ function ChiTietBang(p: {
         {suaDuoc && <Button icon={<SyncOutlined />} onClick={capNhatTuPhieu}>Cập nhật từ phiếu đã phê duyệt</Button>}
         {suaDuoc && <Button icon={<SaveOutlined />} disabled={!daDoi} onClick={() => { luu('LAP'); message.success('Đã lưu') }}>Lưu</Button>}
         {p.coTrinh && (ban.trangThai === 'NHAP' || ban.trangThai === 'TRA_LAI') && (
-          <Popconfirm title="Trình Trưởng phòng VHXH duyệt?" description={`${ban.luong.length} người nâng lương, ${ban.pctn.length} người nâng PCTN - tổng hệ số ${d3(tong.tong) || 0}`} okText="Trình" cancelText="Huỷ"
+          <Popconfirm title="Trình Trưởng phòng VHXH duyệt?" description={`${ban.luong.length} người nâng lương, ${soNguoiPctn(ban.pctn)} người nâng PCTN - tổng hệ số ${d3(tong.tong) || 0}`} okText="Trình" cancelText="Huỷ"
             onConfirm={() => { luu('TRINH', { trangThai: 'CHO_DUYET', ngayTrinh: new Date().toISOString(), yKienDuyet: undefined }); message.success('Đã trình Trưởng phòng duyệt') }}>
             <Button type="primary" icon={<SendOutlined />} disabled={!ban.luong.length && !ban.pctn.length}>Trình Trưởng phòng duyệt</Button>
           </Popconfirm>
@@ -487,10 +490,10 @@ function ChiTietBang(p: {
           },
           {
             key: 'pctn',
-            label: `Truy lĩnh phụ cấp thâm niên (${ban.pctn.length})`,
+            label: `Truy lĩnh phụ cấp thâm niên (${soNguoiPctn(ban.pctn)})`,
             children: (
               <Table<DongTruyLinhPctn>
-                dataSource={ban.pctn} rowKey={(d) => `${d.deXuatId}:${d.vienChucId}`} size="small" bordered pagination={false}
+                dataSource={ban.pctn} rowKey={khoaDongPctn} size="small" bordered pagination={false}
                 scroll={{ x: 1900 }} sticky={{ offsetHeader: 0 }} columns={colsPctn as never}
                 locale={{ emptyText: `Không có phiếu nâng phụ cấp thâm niên đã phê duyệt có thời gian hưởng trong ${TEN_KY_TRUY_LINH[ban.ky]} ${ban.nam}` }}
                 summary={() => (ban.pctn.length ? tongPctn(ban.pctn) : null)}

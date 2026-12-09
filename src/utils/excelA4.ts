@@ -331,7 +331,66 @@ function dungTrang(wb: Workbook, t0: TrangA4): Worksheet {
       ws.getRow(r + 1).height = Math.ceil(doDai(dong[0]) / (tongRong * 1.05)) * (coChu + 4) + 2
     }
   })
+  keDauVanBan(wb, ws, t, rong, soCot)
   return ws
+}
+
+// ── Đường kẻ phần đầu văn bản (NĐ 30/2020/NĐ-CP, theo mẫu của Phòng VHXH) ──
+// Dưới tên cơ quan ban hành: nét liền, dài 1/3 - 1/2 dòng chữ (mẫu 2,54 cm ở cỡ 13); dưới tiêu ngữ: nét liền, dài bằng
+// dòng chữ (5,64 cm ở cỡ 14). Excel không có hình đường thẳng qua ExcelJS nên dùng ảnh 1 điểm đen kéo dài, neo theo EMU.
+const TIEU_NGU = 'Độc lập - Tự do - Hạnh phúc'
+const DIEM_DEN = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=='
+const anhDiemDen = new WeakMap<Workbook, number>()
+const PX_CM = 96 / 2.54
+const EMU_PX = 9525
+/** Độ rộng cột Excel (đơn vị ký tự) ra điểm ảnh, phông mặc định Calibri 11 (chữ số rộng 7 px) */
+const pxCot = (w: number) => Math.trunc(((256 * w + Math.trunc(128 / 7)) / 256) * 7)
+const chuO = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+
+function keDauVanBan(wb: Workbook, ws: Worksheet, t: TrangA4, rong: number[], soCot: number) {
+  const vungCua = (r: number, c: number) => {
+    const g = t.gop?.find((x) => r >= x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2)
+    return g ? { c1: g.c1, c2: g.c2 } : { c1: c, c2: c }
+  }
+  const coChuO = (r: number, c: number) => (ws.getRow(r + 1).getCell(c + 1).font?.size ?? t.coChu ?? 11)
+  const ke = (r: number, c1: number, c2: number, dai: number) => {
+    let id = anhDiemDen.get(wb)
+    if (id == null) { id = wb.addImage({ base64: DIEM_DEN, extension: 'png' }); anhDiemDen.set(wb, id) }
+    const px = Array.from({ length: soCot }, (_, c) => pxCot(rong[c] ?? 10))
+    const truoc = px.slice(0, c1).reduce((a, b) => a + b, 0)
+    const vung = px.slice(c1, c2 + 1).reduce((a, b) => a + b, 0)
+    let x = truoc + Math.max(0, (vung - dai) / 2)
+    let cot = 0
+    while (cot < soCot - 1 && x >= px[cot]) { x -= px[cot]; cot++ }
+    // Neo ở mép trên dòng kế tiếp = ngay dưới dòng chữ
+    const tl = { nativeCol: cot, nativeColOff: Math.round(x * EMU_PX), nativeRow: r + 1, nativeRowOff: Math.round(1.5 * EMU_PX) }
+    ws.addImage(id, { tl: tl as unknown as { col: number; row: number }, ext: { width: Math.round(dai), height: 1 }, editAs: 'oneCell' })
+  }
+  t.dong.forEach((dong, r) => {
+    const cTn = dong.findIndex((v) => chuO(v) === TIEU_NGU)
+    let cCq: number
+    if (cTn >= 0) {
+      // Dưới tiêu ngữ: dài bằng dòng chữ
+      const vTn = vungCua(r, cTn)
+      ke(r, vTn.c1, vTn.c2, 5.64 * PX_CM * coChuO(r, cTn) / 14)
+      // Tên cơ quan ban hành: ô có chữ bên trái tiêu ngữ cùng dòng
+      cCq = dong.findIndex((v, c) => c < vTn.c1 && chuO(v))
+    } else {
+      // Biểu mẫu không có quốc hiệu (VD Mẫu 1b): tên đơn vị ngay dưới dòng "UBND ..." ở đầu trang
+      cCq = r > 0 && r <= 2 && chuO(dong[0]) && /^UBND\s/.test(chuO(t.dong[r - 1]?.[0])) ? 0 : -1
+    }
+    if (cCq < 0) return
+    const co = coChuO(r, cCq)
+    const rongChu = chuO(dong[cCq]).length * co * 0.7 * (96 / 72)
+    const vCq = vungCua(r, cCq)
+    ke(r, vCq.c1, vCq.c2, Math.min(rongChu / 2, Math.max(rongChu / 3, 2.54 * PX_CM * co / 13)))
+    // Cơ quan chủ quản (dòng trên, viết tắt "UBND ...") in hoa, không đậm
+    const tren = t.dong[r - 1]
+    if (tren && /^UBND\s/.test(chuO(tren[cCq]))) {
+      const o = ws.getRow(r).getCell(cCq + 1)
+      o.font = { ...o.font, bold: false }
+    }
+  })
 }
 
 /** Dựng file .xlsx (chưa tải về) */

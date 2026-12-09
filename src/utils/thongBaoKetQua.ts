@@ -17,6 +17,7 @@ import {
 } from '@/types/thongBao'
 import { CONG_VIEC_LABELS, nhomCoBan } from './nhomViTri'
 import { formatDate } from './helpers'
+import { taiDocx } from './vanBanWord'
 
 const LA_CAP = (l?: string): l is CapHocTB => l === 'MAM_NON' || l === 'TIEU_HOC' || l === 'THCS'
 
@@ -332,11 +333,11 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
         'Căn cứ Nghị định số 204/2004/NĐ-CP ngày 14/12/2004 của Chính phủ về chế độ tiền lương đối với cán bộ, công chức, viên chức; Căn cứ Thông tư số 08/2013/TT-BNV ngày 31/7/2013 của Bộ Nội vụ hướng dẫn thực hiện chế độ nâng bậc lương thường xuyên và nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động; Thông tư 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ sửa đổi, bổ sung chế độ nâng bậc lương thường xuyên, nâng bậc lương trước thời hạn và chế độ phụ cấp thâm niên vượt khung đối với cán bộ, công chức, viên chức và người lao động;',
         canCuQdHp(tb.ngayThongBao)],
       doan: [
-        `Xét đề nghị của Thủ trưởng các đơn vị sự nghiệp công lập, sau khi xem xét hồ sơ và đối chiếu với quy định, UBND phường Gia Viên thông báo viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky}, cụ thể như sau:`,
+        `Xét đề nghị của Hiệu trưởng các trường học công lập, sau khi xem xét hồ sơ và đối chiếu với quy định, UBND phường Gia Viên thông báo viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky}, cụ thể như sau:`,
         `Số viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky} là ${d.tong} người (Trong đó: Cán bộ quản lý: ${d.cbql} người, Giáo viên: ${d.gv} người, Nhân viên: ${d.nv} người).`,
         '(Có danh sách kèm theo Thông báo này)',
         'Căn cứ Thông báo này, UBND phường yêu cầu:',
-        '1. Thủ trưởng các đơn vị sự nghiệp công lập ban hành Quyết định nâng bậc lương thường xuyên đối với viên chức theo thẩm quyền và gửi Quyết định về UBND phường (qua Phòng Văn hóa - Xã hội) để tổng hợp, theo dõi.',
+        '1. Hiệu trưởng các trường học công lập ban hành Quyết định nâng bậc lương thường xuyên đối với viên chức theo thẩm quyền và gửi Quyết định về UBND phường (qua Phòng Văn hóa - Xã hội) để tổng hợp, theo dõi.',
         '2. Phòng Văn hóa - Xã hội phường tham mưu, giúp Chủ tịch UBND phường ban hành Quyết định nâng bậc lương thường xuyên đối với viên chức quản lý theo thẩm quyền.',
         'UBND phường thông báo để các đơn vị, cá nhân biết, thực hiện./.',
       ],
@@ -353,7 +354,7 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
         `Số viên chức được nâng bậc lương trước thời hạn năm ${tb.nam} là ${d.tong} người (Trong đó: Cán bộ quản lý: ${d.cbql} người, Giáo viên: ${d.gv} người, Nhân viên: ${d.nv} người).`,
         '(Có danh sách kèm theo Thông báo này)',
         'Căn cứ Thông báo này, UBND phường yêu cầu:',
-        '1. Thủ trưởng các đơn vị sự nghiệp công lập ban hành Quyết định nâng bậc lương trước thời hạn đối với viên chức theo thẩm quyền và gửi Quyết định về UBND phường (qua Phòng Văn hóa - Xã hội) để tổng hợp, theo dõi.',
+        '1. Hiệu trưởng các trường học công lập ban hành Quyết định nâng bậc lương trước thời hạn đối với viên chức theo thẩm quyền và gửi Quyết định về UBND phường (qua Phòng Văn hóa - Xã hội) để tổng hợp, theo dõi.',
         '2. Phòng Văn hóa - Xã hội phường tham mưu, giúp Chủ tịch UBND phường ban hành Quyết định nâng bậc lương trước thời hạn đối với viên chức quản lý theo thẩm quyền.',
         'UBND phường thông báo để các đơn vị, cá nhân biết, thực hiện./.',
       ],
@@ -377,37 +378,29 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
       `Số viên chức đủ điều kiện nâng phụ cấp thâm niên nhà giáo ${ky.replace('6 tháng', '06 tháng')}: ${d.tong} người (Trong đó: Cán bộ quản lý: ${d.cbql} người, giáo viên: ${d.gv} người).`,
       '(có danh sách cụ thể kèm theo).',
       'Căn cứ Thông báo này, UBND phường yêu cầu:',
-      '1. Thủ trưởng các đơn vị sự nghiệp công lập thuộc phường ban hành Quyết định nâng phụ cấp thâm niên nhà giáo đối với viên chức theo thẩm quyền và gửi quyết định về UBND phường (qua Phòng Văn hóa - Xã hội) để tổng hợp, theo dõi.',
+      '1. Hiệu trưởng các trường học công lập ban hành Quyết định nâng phụ cấp thâm niên nhà giáo đối với viên chức theo thẩm quyền và gửi Quyết định về UBND phường (qua Phòng Văn hóa - Xã hội) để tổng hợp, theo dõi.',
       '2. Phòng Văn hóa - Xã hội phường tham mưu, giúp Chủ tịch UBND phường ban hành Quyết định nâng phụ cấp thâm niên nhà giáo đối với viên chức quản lý theo thẩm quyền.',
       'UBND phường thông báo để các đơn vị, cá nhân có liên quan biết, thực hiện./.',
     ],
   }
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+/** Đoạn "(Có danh sách kèm theo...)" trình bày căn giữa, nghiêng như mẫu */
+const laDongKemTheo = (t: string) => /^\(.*\)\.?$/.test(t.trim())
 
-/** Tải thông báo dạng Word (.doc) theo mẫu thể thức - mở bằng Word để chỉnh, ký số */
+/** Tải thông báo dạng Word (.docx) đúng thể thức NĐ 30/2020/NĐ-CP theo mẫu của Phòng VHXH - mở bằng Word để chỉnh, ký số */
 export function taiWordThongBao(tb: ThongBaoKetQua) {
   const nd = noiDungThongBao(tb)
   const ngayTb = tb.ngayThongBao ? dayjs(tb.ngayThongBao) : undefined
-  const ngayChu = ngayTb ? `Gia Viên, ngày ${ngayTb.format('DD')} tháng ${ngayTb.month() + 1} năm ${ngayTb.year()}` : 'Gia Viên, ngày ..... tháng ..... năm .........'
-  const p = (t: string) => `<p style="text-indent:1cm;text-align:justify;margin:0 0 6pt 0">${esc(t)}</p>`
-  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8">
-<style>@page{size:21cm 29.7cm;margin:2cm 1.5cm 2cm 3cm} body{font-family:'Times New Roman';font-size:14pt;line-height:1.3} td{font-family:'Times New Roman';font-size:13pt;vertical-align:top}</style></head><body>
-<table width="100%" style="border-collapse:collapse"><tr>
-<td width="40%" style="text-align:center"><b>ỦY BAN NHÂN DÂN<br>PHƯỜNG GIA VIÊN</b><br>______<br>Số: ${esc(soTb(tb))}/TB-UBND</td>
-<td width="60%" style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br>Độc lập - Tự do - Hạnh phúc</b><br>_______________<br><i>${esc(ngayChu)}</i></td></tr></table>
-<p style="text-align:center;margin:18pt 0 0 0"><b>THÔNG BÁO</b></p>
-<p style="text-align:center;margin:0 0 12pt 0"><b>${esc(nd.tieuDe)}</b></p>
-${nd.canCu.map(p).join('')}${nd.doan.map(p).join('')}
-<table width="100%" style="border-collapse:collapse;margin-top:12pt"><tr>
-<td width="50%" style="font-size:12pt"><b><i>Nơi nhận:</i></b><br>- CT, các PCT UBND phường;<br>- Các phòng: VHXH, KT;<br>- Các trường học công lập;<br>- Lưu: VT.</td>
-<td width="50%" style="text-align:center"><b>TM. ỦY BAN NHÂN DÂN<br>CHỦ TỊCH</b><br><br><br><br><br><b>${esc(tb.nguoiKy || '')}</b></td></tr></table>
-</body></html>`
-  const blob = new Blob(['﻿', html], { type: 'application/msword' })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = `TB-${(tb.soThongBao || 'nhap').replace(/[\\/:*?"<>|]/g, '-')}-${LOAI_THONG_BAO_KQ[tb.loai].tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}.doc`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  taiDocx({
+    coQuan: ['ỦY BAN NHÂN DÂN', 'PHƯỜNG GIA VIÊN'],
+    so: `Số: ${soTb(tb)}/TB-UBND`,
+    ngay: ngayTb ? `Gia Viên, ngày ${ngayTb.format('DD')} tháng ${ngayTb.format('MM')} năm ${ngayTb.year()}` : 'Gia Viên, ngày ..... tháng ..... năm .........',
+    tenLoai: 'THÔNG BÁO',
+    trichYeu: nd.tieuDe,
+    doan: [...nd.canCu, ...nd.doan].map((t) => (laDongKemTheo(t) ? { text: t, giua: true, nghieng: true } : t)),
+    noiNhan: ['- CT, các PCT UBND phường;', '- Các phòng: VHXH, KT;', '- Các trường học công lập;', '- Lưu: VT.'],
+    ky: ['TM. ỦY BAN NHÂN DÂN', 'CHỦ TỊCH'],
+    nguoiKy: tb.nguoiKy || '',
+  }, `TB-${(tb.soThongBao || 'nhap').replace(/[\\/:*?"<>|]/g, '-')}-${LOAI_THONG_BAO_KQ[tb.loai].tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}.docx`)
 }

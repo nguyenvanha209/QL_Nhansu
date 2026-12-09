@@ -6,3 +6,8 @@
   - Bảng antd: `summary={() => <Table.Summary fixed="top">…</Table.Summary>}` kèm `sticky` (VD `{...BANG_CHUAN}` hoặc `sticky={{ offsetHeader: 0 }}`) - thiếu `sticky`/`scroll.y` thì antd vẫn vẽ dòng tổng ở cuối.
   - Bảng tự dựng dòng tổng trong `dataSource`: đưa dòng tổng lên đầu mảng; bảng chia khối (theo cấp, theo trường) thì dòng tổng của khối đứng đầu khối, tổng toàn bộ đứng đầu bảng.
   - Xuất Excel: dòng tổng ngay sau dòng tiêu đề cột (và dòng đánh số cột nếu có), trước người / dòng đầu tiên.
+
+## Thể thức văn bản (NĐ 30/2020/NĐ-CP)
+
+- Văn bản Word xuất ra dùng `src/utils/vanBanWord.ts` (`taiDocx`): file .docx thật, khổ A4, lề trên 2 cm, dưới 2 cm, trái 3 cm, phải 2 cm, Times New Roman; có đường kẻ nét liền dưới tên cơ quan ban hành, dưới tiêu ngữ, dưới trích yếu như mẫu thông báo anh Hạ gửi (09/12/2026). Không xuất Word bằng HTML (.doc) với dấu "____".
+- Biểu Excel có phần đầu quốc hiệu: `excelA4` tự kẻ đường dưới tên đơn vị và dưới tiêu ngữ, đồng thời để dòng "UBND PHƯỜNG GIA VIÊN" (cơ quan chủ quản) không đậm. Chỉ cần giữ ô gộp phần đầu cho đúng.

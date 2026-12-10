@@ -1,5 +1,5 @@
 import type { DeXuatLuong, ChiTietDeXuat } from '@/types/deXuat'
-import { laDongVuotKhung } from '@/types/deXuat'
+import { laDongVuotKhung, duocGhiHoSo } from '@/types/deXuat'
 import type { VienChuc } from '@/types/vienChuc'
 import type { BacLuong, ChucDanhNgheNghiep, LoaiPhuCap } from '@/types/danhMuc'
 import type { HeSoLuong, PhuCapVienChuc } from '@/types/luong'
@@ -172,7 +172,7 @@ export function lapDongTruyLinh(d: DuLieuLapBang): { luong: DongTruyLinhLuong[];
   const lay = (cacLoai: readonly string[]): Dong[] => daDuyet
     .filter((x) => cacLoai.includes(x.loai))
     .flatMap((dx) => dx.chiTiet
-      .filter((ct) => ct.thamDinh !== 'KHONG_DONG_Y' && vaoKy(dx, ct) && !d.daCo?.has(`${dx.id}:${ct.vienChucId}`))
+      .filter((ct) => duocGhiHoSo(ct) && vaoKy(dx, ct) && !d.daCo?.has(`${dx.id}:${ct.vienChucId}`))
       .map((ct) => ({ dx, ct })))
   /** Ghi chú cho người hưởng từ kỳ trước, phê duyệt muộn */
   const ghiChuTruyLinhMuon = (dx: DeXuatLuong, ct: ChiTietDeXuat) => (ct.ngayHieuLuc < tu

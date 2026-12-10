@@ -11,11 +11,13 @@ import { useVienChucStore } from '@/store/vienChucStore'
 import { useLuongStore } from '@/store/luongStore'
 import { lamMoiNgay } from '@/lib/supabase'
 import type { BoSungChiTieu, ChiTietDeXuat, DeXuatLuong } from '@/types/deXuat'
-import { TRANG_THAI_LABELS } from '@/types/deXuat'
+import { TRANG_THAI_LABELS, TEN_THAM_DINH, MAU_THAM_DINH } from '@/types/deXuat'
+import { CHUC_VU_LABELS } from '@/types/vienChuc'
+import { xuatExcelHoiDong, taiBaoCaoHoiDong, type CapTth, type NguoiHoiDong, type TruongHoiDong } from '@/utils/hoiDongTruocHan'
 import { laTruongHoc } from '@/types/donVi'
 import { BANG_CHUAN, cotChu, cotGiua } from '@/utils/cotBang'
 import { soSanhTruong } from '@/utils/dinhMuc'
-import { danhSachTraLuong, heSoDangHuong, kiemTraDong, soSuatToiDa, viTriChiTieu, xepTheoQuyDinh } from '@/utils/nangTruocHan'
+import { danhSachTraLuong, heSoDangHuong, kiemTraDong, moTaThanhTich, soSuatToiDa, viTriChiTieu, xepTheoQuyDinh } from '@/utils/nangTruocHan'
 
 const { Text, Title } = Typography
 const CAP: { key: string; ten: string }[] = [
@@ -40,6 +42,7 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
   const mucs = useDanhMucStore((s) => s.mucNangTruocHans)
   const vienChucs = useVienChucStore((s) => s.vienChucs)
   const heSoLuongs = useLuongStore((s) => s.heSoLuongs)
+  const truongPhongVhxh = useDanhMucStore((s) => s.truongPhongVhxh)
 
   const truongs = useMemo<DongTruong[]>(() => donVis.filter((d) => d.active && laTruongHoc(d.loai) && CAP.some((c) => c.key === d.loai) && trongPhamVi(d.id)).sort(soSanhTruong).map((d) => {
     const n = danhSachTraLuong(vienChucs, heSoLuongs, d.id).length
@@ -103,7 +106,7 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     const ra = new Map<string, BoSungChiTieu>()
     const cap = new Map(conCap)
     let con = phuong.con
-    const ds = nguoi.filter((r) => !r.ct.boSungChiTieu && !r.loi.length && doiDuoc(r))
+    const ds = nguoi.filter((r) => !r.ct.boSungChiTieu && r.ct.thamDinh === 'DU_PHONG' && !r.loi.length && doiDuoc(r))
     for (const r of ds) if (con > 0 && (cap.get(r.cap) ?? 0) > 0) { ra.set(r.key, 'CAP_HOC'); cap.set(r.cap, cap.get(r.cap)! - 1); con-- }
     for (const r of ds) if (con > 0 && !ra.has(r.key)) { ra.set(r.key, 'PHUONG'); con-- }
     return ra
@@ -119,6 +122,53 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
       message.success('Đã duyệt theo gợi ý')
     },
   })
+
+  // Hồ sơ trình Hội đồng (mẫu năm 2025): trong định mức, vượt chỉ tiêu đủ điều kiện (dự phòng), để lại.
+  // Chưa ghi kết quả Hội đồng thì cột "Đề xuất bổ sung" theo gợi ý (chỉ tiêu dư cấp học trước, rồi phường)
+  const duLieuHoiDong = (): { ts: TruongHoiDong[]; ps: NguoiHoiDong[] } => {
+    const daGhi = nguoi.some((r) => r.ct.boSungChiTieu)
+    const boSung = (key: string, ct: ChiTietDeXuat) => (daGhi ? !!ct.boSungChiTieu : goiY.has(key) || !!ct.boSungChiTieu)
+    const vcTheoId = new Map(vienChucs.map((v) => [v.id, v]))
+    const ngay = (d: string) => d.split('-').reverse().join('/')
+    const nguoiCua = (dx: DeXuatLuong, ct: ChiTietDeXuat, truong: string, cap: string, nhom: NguoiHoiDong['nhom'], bs: boolean): NguoiHoiDong => {
+      const vc = vcTheoId.get(ct.vienChucId)
+      const cd = chucDanhs.find((c) => c.id === ct.chucDanhCuId)
+      return {
+        ten: vc ? `${vc.ho} ${vc.ten}` : ct.vienChucId, ngaySinh: vc?.ngaySinh,
+        chucVu: (vc?.chucVu && CHUC_VU_LABELS[vc.chucVu]) || cd?.ten || '', truong, cap: cap as CapTth,
+        maNgach: cd?.ma ?? '', bacCu: ct.bacCu, heSoCu: ct.heSoCu, mocCu: ct.ngayHieuLucCu, bacMoi: ct.bacMoi, heSoMoi: ct.heSoMoi, ngayHieuLuc: ct.ngayHieuLuc,
+        thanhTich: moTaThanhTich(ct, ngay, '; '), soThang: ct.soThangTruocHan,
+        ghiChu: [ct.thamDinh ? '' : 'Chưa thẩm định', ct.yKienThamDinh, nhom === 'VUOT' ? ct.ghiChuVuot : '', dx.trangThai === 'DA_PHE_DUYET' ? 'Đã phê duyệt' : ''].filter(Boolean).join('; ') || undefined,
+        nhom, boSung: bs,
+      }
+    }
+    const ts: TruongHoiDong[] = []
+    const trong: NguoiHoiDong[] = []
+    const loai: NguoiHoiDong[] = []
+    for (const t of truongs) {
+      const n = t.dx?.hoSoTruocHan?.soNguoiTraLuong ?? t.n
+      if (!t.daTrinh || !t.dx) { ts.push({ ten: t.ten, cap: t.cap as CapTth, n, daTrinh: false, ghiChu: t.dx ? TRANG_THAI_LABELS[t.dx.trangThai] : 'Chưa lập hồ sơ', deNghiTrong: 0, deNghiVuot: 0, phongTrong: 0, phongBoSung: 0 }); continue }
+      const vt = viTriChiTieu(t.dx.chiTiet, soSuatToiDa(n))
+      const deNghiTrong = Math.min(t.dx.chiTiet.length, soSuatToiDa(n))
+      let phongBoSung = 0
+      for (const ct of t.dx.chiTiet) {
+        const k = vt.get(ct.vienChucId)
+        if (k === 'TRONG') trong.push(nguoiCua(t.dx, ct, t.ten, t.cap, 'TRONG', false))
+        else if (k === 'LOAI') loai.push(nguoiCua(t.dx, ct, t.ten, t.cap, 'LOAI', false))
+        else if (boSung(`${t.dx.id}|${ct.vienChucId}`, ct)) phongBoSung++
+      }
+      ts.push({ ten: t.ten, cap: t.cap as CapTth, n, daTrinh: true, ghiChu: t.dx.trangThai === 'DA_PHE_DUYET' ? 'Đã phê duyệt' : undefined, deNghiTrong, deNghiVuot: t.dx.chiTiet.length - deNghiTrong, phongTrong: [...vt.values()].filter((x) => x === 'TRONG').length, phongBoSung })
+    }
+    // Người vượt chỉ tiêu theo thứ tự ưu tiên toàn phường (Điều 4); người Phòng không đồng ý đã ở danh sách để lại
+    const vuot = nguoi.filter((r) => r.ct.thamDinh !== 'KHONG_DONG_Y').map((r) => nguoiCua(r.dx, r.ct, r.truong, r.cap, 'VUOT', boSung(r.key, r.ct)))
+    return { ts, ps: [...trong, ...vuot, ...loai] }
+  }
+  const xuatHoiDong = async (kieu: 'excel' | 'word') => {
+    const { ts, ps } = duLieuHoiDong()
+    if (!ps.length) { message.warning('Chưa có hồ sơ nào đã trình để tổng hợp'); return }
+    if (kieu === 'excel') await xuatExcelHoiDong(nam, ts, ps, truongPhongVhxh)
+    else taiBaoCaoHoiDong(nam, ts, ps, truongPhongVhxh)
+  }
 
   type DongTong = DongTruong | { key: string; ten: string; laTong: true; n: number; chiTieu: number; trong: number; giu: number; boSung: number; vuot: number; con: number; toanPhuong?: boolean }
   // Dòng tổng đứng trên: toàn phường đầu bảng, cộng cấp đầu khối cấp (nguyên tắc chung)
@@ -146,10 +196,11 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     cotGiua<DongNguoi>('Nâng trước', 'st', 80, (r) => `${r.ct.soThangTruocHan ?? '?'} tháng`),
     { title: 'Thành tích', key: 'tich', width: 260, render: (_, r) => <div style={{ lineHeight: 1.4 }}>{r.ct.thanhTich?.hinhThuc}{r.ct.thanhTich?.soKhac ? <Text type="secondary"> (+{r.ct.thanhTich.soKhac} thành tích khác)</Text> : null}{r.lyDo && <div><Text type="secondary" style={{ fontSize: 12.5 }}>hơn người sau: {r.lyDo}</Text></div>}</div> },
     { title: 'Ghi chú của trường', key: 'gc', width: 180, render: (_, r) => r.ct.ghiChuVuot ?? '' },
+    { title: 'VHXH thẩm định', key: 'td', width: 150, render: (_, r) => (r.ct.thamDinh ? <Tag color={MAU_THAM_DINH[r.ct.thamDinh]} style={{ whiteSpace: 'normal', marginInlineEnd: 0 }}>{TEN_THAM_DINH[r.ct.thamDinh]}</Tag> : <Text type="secondary">Chưa thẩm định</Text>) },
     { title: 'Kiểm tra', key: 'kt', width: 180, render: (_, r) => (r.loi.length ? <Text type="danger" style={{ fontSize: 12.5 }}>{r.loi.join('; ')}</Text> : <Tag color="success">Đủ điều kiện</Tag>) },
     cotGiua<DongNguoi>('Trạng thái', 'tt2', 140, (r) => TRANG_THAI_LABELS[r.dx.trangThai]),
     {
-      title: 'Quản trị duyệt bổ sung', key: 'd', width: 230, fixed: 'right',
+      title: <span>Hội đồng duyệt bổ sung<div style={{ fontWeight: 400, fontSize: 12 }}>Quản trị ghi kết quả</div></span>, key: 'd', width: 230, fixed: 'right',
       render: (_, r) => (doiDuoc(r)
         ? <Select<BoSungChiTieu> size="small" allowClear style={{ width: '100%' }} value={r.ct.boSungChiTieu} placeholder={goiY.has(r.key) ? `Gợi ý: ${goiY.get(r.key) === 'CAP_HOC' ? 'dư cấp học' : 'dư phường'}` : 'Chưa duyệt'} onChange={(v) => duyet(r, v)} options={[{ value: 'CAP_HOC', label: 'Chỉ tiêu dư cấp học' }, { value: 'PHUONG', label: 'Chỉ tiêu dư phường' }]} />
         : r.ct.boSungChiTieu ? <Tag color="blue">{r.ct.boSungChiTieu === 'CAP_HOC' ? 'Dư cấp học' : 'Dư phường'}</Tag> : <Text type="secondary">Chưa duyệt</Text>),
@@ -160,7 +211,9 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
       <Space wrap style={{ marginBottom: 12 }}>
         <Text>Năm xét:</Text>
         <Select value={nam} onChange={datNam} style={{ width: 110 }} options={[-2, -1, 0, 1].map((x) => dayjs().year() + x).map((n) => ({ value: n, label: n }))} />
-        {!laQuanTri && <Tag>Chỉ Quản trị duyệt bổ sung</Tag>}
+        {!laQuanTri && <Tag>Chỉ Quản trị ghi kết quả Hội đồng</Tag>}
+        <Button onClick={() => xuatHoiDong('excel')}>Xuất hồ sơ trình Hội đồng (Excel 4 phụ lục)</Button>
+        <Button onClick={() => xuatHoiDong('word')}>Báo cáo trình Hội đồng (Word)</Button>
       </Space>
       {chuaTrinh.length > 0 && <Alert style={{ marginBottom: 12 }} type="warning" showIcon title={`${chuaTrinh.length} trường chưa trình hồ sơ: ${chuaTrinh.map((t) => t.ten).join(', ')}`} description="Suất của các trường này đang được giữ, chưa tính vào chỉ tiêu dư." />}
       <Table<DongTong> {...BANG_CHUAN} rowKey="key" dataSource={dongTong} columns={cotTong} pagination={false} onRow={(r) => (la(r) ? { style: { background: r.toanPhuong ? '#dbeafe' : '#f1f5f9' } } : {})} />

@@ -92,12 +92,31 @@ export interface ChiTietDeXuat {
   boSungChiTieu?: BoSungChiTieu
   /** Ghi chú của trường cho người vượt chỉ tiêu */
   ghiChuVuot?: string
-  /** Phòng VHXH thẩm định từng người - người không đồng ý không được ghi hồ sơ khi phê duyệt */
-  thamDinh?: 'DONG_Y' | 'KHONG_DONG_Y'
+  /**
+   * Phòng VHXH thẩm định từng người - người không đồng ý không được ghi hồ sơ khi phê duyệt. Nâng trước thời hạn: người
+   * vượt chỉ tiêu của trường đủ điều kiện thì chọn DU_PHONG (đủ điều kiện - dự phòng chỉ tiêu) để trình Hội đồng xét
+   * bổ sung theo số dư; chỉ được ghi hồ sơ khi Hội đồng duyệt bổ sung (`boSungChiTieu`).
+   */
+  thamDinh?: KetQuaThamDinh
   yKienThamDinh?: string
   /** Phiếu Điều chỉnh: các phụ cấp điều chỉnh mức (cũ → mới) - phê duyệt xong ghi vào hồ sơ phụ cấp */
   phuCaps?: DieuChinhPhuCap[]
 }
+
+export type KetQuaThamDinh = 'DONG_Y' | 'DU_PHONG' | 'KHONG_DONG_Y'
+export const TEN_THAM_DINH: Record<KetQuaThamDinh, string> = {
+  DONG_Y: 'Đồng ý',
+  DU_PHONG: 'Đủ điều kiện - dự phòng chỉ tiêu',
+  KHONG_DONG_Y: 'Không đồng ý',
+}
+export const MAU_THAM_DINH: Record<KetQuaThamDinh, string> = { DONG_Y: 'success', DU_PHONG: 'orange', KHONG_DONG_Y: 'error' }
+
+/**
+ * Dòng phiếu được ghi hồ sơ, đưa vào thông báo khi phê duyệt: Phòng VHXH không chọn Không đồng ý; người dự phòng chỉ
+ * tiêu chỉ được khi Hội đồng đã duyệt bổ sung theo số dư.
+ */
+export const duocGhiHoSo = (ct: Pick<ChiTietDeXuat, 'thamDinh' | 'boSungChiTieu'>) =>
+  ct.thamDinh !== 'KHONG_DONG_Y' && !(ct.thamDinh === 'DU_PHONG' && !ct.boSungChiTieu)
 
 /** Dòng phiếu có đổi phần lương (ngạch, bậc, hệ số, mốc hưởng) - phiếu Điều chỉnh chỉ đổi phụ cấp thì giữ nguyên bản lương */
 export const coDoiLuong = (ct: ChiTietDeXuat) => ct.chucDanhMoiId !== ct.chucDanhCuId || ct.bacMoi !== ct.bacCu

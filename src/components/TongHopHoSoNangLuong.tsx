@@ -11,7 +11,7 @@ import { usePhamVi } from '@/hooks/usePhamVi'
 import { useUserStore } from '@/store/userStore'
 import NguoiDuyetPhieu from '@/components/NguoiDuyetPhieu'
 import type { ChiTietDeXuat, DeXuatLuong, LoaiDeXuat, TrangThaiDeXuat } from '@/types/deXuat'
-import { LOAI_DE_XUAT_LABELS, TRANG_THAI_COLORS, TRANG_THAI_LABELS, laDongVuotKhung } from '@/types/deXuat'
+import { LOAI_DE_XUAT_LABELS, TRANG_THAI_COLORS, TRANG_THAI_LABELS, laDongVuotKhung, TEN_THAM_DINH } from '@/types/deXuat'
 import { BANG_CHUAN, cotGiua, cotNgay, cotSTT, phanTrang } from '@/utils/cotBang'
 import { formatDate } from '@/utils/helpers'
 import { ngayDu5Nam } from '@/utils/pctnLanDau'
@@ -97,7 +97,7 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
       }))
   }, [phieu, buoc, truong, vcTheoId, thuTuTruong])
 
-  const tenThamDinh = (r: DongNguoi) => (r.ct.thamDinh === 'KHONG_DONG_Y' ? 'Không đồng ý' : r.ct.thamDinh === 'DONG_Y' ? 'Đồng ý'
+  const tenThamDinh = (r: DongNguoi) => (r.ct.thamDinh ? TEN_THAM_DINH[r.ct.thamDinh]
     : loai === 'NANG_TRUOC_HAN' || ['NHAP', 'CHO_HIEU_TRUONG_DUYET', 'CHO_XET_DUYET'].includes(r.dx.trangThai) ? 'Chưa thẩm định' : 'Đồng ý')
   const tenUser = (id?: string) => (id ? users.find((u) => u.id === id)?.fullName ?? '' : '')
   const tenBuoc = buoc === 'DA_TRINH' ? 'Tất cả đã trình' : BUOC.find((b) => b.key === buoc)?.ten ?? ''

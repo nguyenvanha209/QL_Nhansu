@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { nanoid } from 'nanoid'
-import type { DeXuatLuong, TrangThaiDeXuat, ChiTietDeXuat, LoaiDeXuat } from '@/types/deXuat'
-import { laDongVuotKhung, coDoiLuong, yKienTraLai, moTaTraLai, XOA_KET_QUA_DUYET } from '@/types/deXuat'
+import type { DeXuatLuong, TrangThaiDeXuat, ChiTietDeXuat, LoaiDeXuat, KetQuaThamDinh } from '@/types/deXuat'
+import { laDongVuotKhung, coDoiLuong, yKienTraLai, moTaTraLai, XOA_KET_QUA_DUYET, duocGhiHoSo } from '@/types/deXuat'
 import { chonBanDangHuong, hoPhuCap, hienMucPhuCap, ngayKetThucKhiThay } from '@/utils/phuCapDangHuong'
 import type { LyDoNangLuong } from '@/types/luong'
 import { laDienPhuCapThamNien } from '@/utils/nhomViTri'
@@ -59,7 +59,7 @@ interface DeXuatState {
   getById: (id: string) => DeXuatLuong | undefined
   getCountByStatus: (trangThai: TrangThaiDeXuat, donViId?: string | null) => number
   /** Phòng VHXH thẩm định từng người (nâng lương trước thời hạn) */
-  thamDinhNguoi: (id: string, vienChucId: string, ketQua: 'DONG_Y' | 'KHONG_DONG_Y' | undefined, yKien?: string) => void
+  thamDinhNguoi: (id: string, vienChucId: string, ketQua: KetQuaThamDinh | undefined, yKien?: string) => void
 
   /** Quản trị duyệt (hoặc bỏ) bổ sung chỉ tiêu dư cho người vượt chỉ tiêu của trường */
   duyetBoSungChiTieu: (ds: { id: string; vienChucId: string; loai?: 'CAP_HOC' | 'PHUONG' }[], actorId: string, actorName: string) => void
@@ -286,7 +286,7 @@ export const useDeXuatStore = create<DeXuatState>()(
 
           dx.chiTiet.forEach((ct: ChiTietDeXuat) => {
             // Người Phòng VHXH không đồng ý thì không ghi hồ sơ (thống nhất cả 4 loại hồ sơ nâng lương - PCTN)
-            if (ct.thamDinh === 'KHONG_DONG_Y') return
+            if (!duocGhiHoSo(ct)) return
             const quaTrinh = ct.lanDau?.quaTrinh ?? []
             const cuoi = quaTrinh[quaTrinh.length - 1]
             if (!loaiPctn || !cuoi) return
@@ -333,7 +333,7 @@ export const useDeXuatStore = create<DeXuatState>()(
           const { updateVienChuc, getById: getVienChuc } = useVienChucStore.getState()
 
           dx.chiTiet.forEach((ct: ChiTietDeXuat) => {
-            if (ct.thamDinh === 'KHONG_DONG_Y') return
+            if (!duocGhiHoSo(ct)) return
             if (!loaiPctn) return
             // Chốt chặn: nhân viên không hưởng phụ cấp thâm niên, bỏ qua dù phiếu có lọt
             const vc = getVienChuc(ct.vienChucId)
@@ -375,8 +375,8 @@ export const useDeXuatStore = create<DeXuatState>()(
           const loaiTnvk = useDanhMucStore.getState().loaiPhuCaps.find((p) => p.ma === 'PC_THAM_NIEN_VK')
 
           dx.chiTiet.forEach((ct: ChiTietDeXuat) => {
-            // Nâng trước thời hạn: người Phòng VHXH không đồng ý thì không ghi hồ sơ
-            if (ct.thamDinh === 'KHONG_DONG_Y') return
+            // Nâng trước thời hạn: người Phòng VHXH không đồng ý, người dự phòng Hội đồng không duyệt bổ sung thì không ghi hồ sơ
+            if (!duocGhiHoSo(ct)) return
             // Người ở bậc cuối: giữ bản lương, ghi phụ cấp thâm niên vượt khung mới;
             // lần xét tiếp theo sau 1 năm (+1%) nên dời ngày nâng lương tiếp theo thêm 1 năm
             if (laDongVuotKhung(ct)) {

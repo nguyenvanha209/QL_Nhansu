@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { Card, Steps, Button, Table, Tag, Descriptions, Modal, Input, Select, Space, Typography, Result, Divider, App } from 'antd'
+import { Card, Steps, Button, Table, Tag, Descriptions, Modal, Input, Select, Space, Typography, Result, Divider, App, Alert } from 'antd'
 import dayjs from 'dayjs'
 import { useLuongStore } from '@/store/luongStore'
 import { heSoDangHuong, kiemTraDong, namCoDuLieu, soSuatToiDa, viTriChiTieu } from '@/utils/nangTruocHan'
@@ -15,7 +15,7 @@ import { usePhamVi } from '@/hooks/usePhamVi'
 import { ngayDu5Nam, cacGiaiDoan, kiemTraGiaiDoan, quaTrinhLech } from '@/utils/pctnLanDau'
 import { formatDate, vietHoaDauTu } from '@/utils/helpers'
 import ThongBaoTraLai from '@/components/ThongBaoTraLai'
-import { TEN_BO_SUNG, TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, TRANG_THAI_LABELS, TRANG_THAI_COLORS, LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, trangDanhSachCuaLoai, laHoSoNangLuong, coDoiLuong, truongSuaDuoc, laTraLaiTruong } from '@/types/deXuat'
+import { TEN_BO_SUNG, TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, TRANG_THAI_LABELS, TRANG_THAI_COLORS, LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, trangDanhSachCuaLoai, laHoSoNangLuong, coDoiLuong, truongSuaDuoc, laTraLaiTruong, TEN_THAM_DINH, MAU_THAM_DINH, duocGhiHoSo } from '@/types/deXuat'
 import { CHUC_VU_LABELS } from '@/types/vienChuc'
 import NoiDungDieuChinh from '@/components/NoiDungDieuChinh'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
@@ -76,12 +76,16 @@ export default function DeXuatDetailPage() {
     { title: 'Phòng VHXH thẩm định', content: dx.ngayXetDuyet ? `${formatDate(dx.ngayXetDuyet)} - ${ketQuaLabel(dx.ketQuaXetDuyet)}` : 'Chờ xử lý' },
     { title: 'Lãnh đạo Phòng phê duyệt', content: dx.ngayPheDuyet ? `${formatDate(dx.ngayPheDuyet)} - ${ketQuaLabel(dx.ketQuaPheDuyet)}` : 'Chờ duyệt' },
   ]
+  // Nâng trước thời hạn: người dự phòng chỉ tiêu được trình Hội đồng xét bổ sung theo số dư trước khi Lãnh đạo Phòng phê duyệt
+  const soDuPhong = laTruocHan ? dx.chiTiet.filter((c) => c.thamDinh === 'DU_PHONG').length : 0
+  const soDuocBoSung = dx.chiTiet.filter((c) => c.thamDinh === 'DU_PHONG' && c.boSungChiTieu).length
+  if (laTruocHan) stepItems.splice(3, 0, { title: 'Hội đồng xét (dự phòng chỉ tiêu)', content: soDuPhong ? `Duyệt bổ sung ${soDuocBoSung}/${soDuPhong} người` : 'Không có người dự phòng' })
 
   const currentStep = dx.trangThai === 'NHAP' ? 0
     : dx.trangThai === 'CHO_HIEU_TRUONG_DUYET' ? 1
     : dx.trangThai === 'CHO_XET_DUYET' ? 2
-    : dx.trangThai === 'CHO_PHE_DUYET' ? 3
-    : 4
+    : dx.trangThai === 'CHO_PHE_DUYET' ? (laTruocHan && soDuocBoSung < soDuPhong ? 3 : laTruocHan ? 4 : 3)
+    : laTruocHan ? 5 : 4
 
   // Người nghỉ hưu sau mốc hưởng: vẫn nâng đúng mốc, gắn nhãn ngày nghỉ hưu (truy lĩnh đến hết tháng nghỉ hưu)
   const colVienChuc = {
@@ -152,13 +156,20 @@ export default function DeXuatDetailPage() {
           <Select
             size="small" style={{ width: '100%' }} placeholder={batBuocThamDinh ? 'Chọn kết quả' : 'Đồng ý (mặc định)'} value={r.thamDinh} allowClear={!batBuocThamDinh}
             onChange={(v) => thamDinhNguoi(dx.id, r.vienChucId, v, r.yKienThamDinh)}
-            options={[{ value: 'DONG_Y', label: 'Đồng ý' }, { value: 'KHONG_DONG_Y', label: 'Không đồng ý' }]}
+            options={[
+              { value: 'DONG_Y', label: TEN_THAM_DINH.DONG_Y },
+              // Người vượt chỉ tiêu của trường đủ điều kiện: dự phòng, trình Hội đồng xét bổ sung theo số dư
+              ...(laTruocHan && (viTri.get(r.vienChucId) === 'VUOT' || r.thamDinh === 'DU_PHONG') ? [{ value: 'DU_PHONG', label: TEN_THAM_DINH.DU_PHONG }] : []),
+              { value: 'KHONG_DONG_Y', label: TEN_THAM_DINH.KHONG_DONG_Y },
+            ]}
           />
+          {r.thamDinh === 'DU_PHONG' && viTri.get(r.vienChucId) === 'TRONG' && <Text type="danger" style={{ fontSize: 12.5 }}>Đã vào trong chỉ tiêu - chọn Đồng ý</Text>}
           <Input size="small" placeholder="Ý kiến (nếu có)" defaultValue={r.yKienThamDinh} onBlur={(e) => thamDinhNguoi(dx.id, r.vienChucId, r.thamDinh, e.target.value || undefined)} />
         </Space>
       )
       : r.thamDinh
-        ? <div><Tag color={r.thamDinh === 'DONG_Y' ? 'success' : 'error'} style={{ marginInlineEnd: 0 }}>{r.thamDinh === 'DONG_Y' ? 'Đồng ý' : 'Không đồng ý'}</Tag>{r.yKienThamDinh && <div style={{ fontSize: 13, marginTop: 2 }}>{r.yKienThamDinh}</div>}</div>
+        ? <div><Tag color={MAU_THAM_DINH[r.thamDinh]} style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{TEN_THAM_DINH[r.thamDinh]}</Tag>
+          {r.thamDinh === 'DU_PHONG' && <div style={{ fontSize: 12.5, marginTop: 2 }}>{r.boSungChiTieu ? <Text type="success">Hội đồng đã duyệt bổ sung</Text> : <Text type="warning">Chờ Hội đồng xét bổ sung - chưa duyệt thì không ghi hồ sơ</Text>}</div>}{r.yKienThamDinh && <div style={{ fontSize: 13, marginTop: 2 }}>{r.yKienThamDinh}</div>}</div>
         : <Text type="secondary">{batBuocThamDinh || dx.trangThai === 'NHAP' || dx.trangThai === 'CHO_HIEU_TRUONG_DUYET' || dx.trangThai === 'CHO_XET_DUYET' ? 'Chưa thẩm định' : 'Đồng ý'}</Text>),
   }
 
@@ -316,13 +327,18 @@ export default function DeXuatDetailPage() {
   const canXetDuyet = dx.trangThai === 'CHO_XET_DUYET' && (laQuanTri || (hasPermission('deXuat', 'thamDinh') && !scopeDonViId && trongPhamVi(dx.donViId)))
   const canPheDuyet = dx.trangThai === 'CHO_PHE_DUYET' && (laQuanTri || (hasPermission('deXuat', 'pheDuyet') && !scopeDonViId && trongPhamVi(dx.donViId)))
 
-  // Người vượt chỉ tiêu chỉ được đi tiếp khi Quản trị đã duyệt bổ sung từ chỉ tiêu dư, hoặc Phòng chọn Không đồng ý
+  // Người vượt chỉ tiêu: chuyên viên chọn "Đủ điều kiện - dự phòng chỉ tiêu" (trình Hội đồng xét bổ sung theo số dư)
+  // hoặc Không đồng ý; người dự phòng đã vào trong chỉ tiêu (do người trên bị loại) phải chọn lại Đồng ý
   const chanVuot = (ds?: ChiTietDeXuat[]) => {
     const vt = viTriChiTieu(ds ?? [], soSuatToiDa(dx.hoSoTruocHan?.soNguoiTraLuong ?? 0))
-    const n = [...vt.values()].filter((x) => x === 'VUOT').length
-    if (n) message.warning(`Còn ${n} người vượt chỉ tiêu: chờ Quản trị duyệt bổ sung ở thẻ "Chỉ tiêu bổ sung", hoặc chọn Không đồng ý`)
-    return n > 0
+    const chuaChon = (ds ?? []).filter((c) => vt.get(c.vienChucId) === 'VUOT' && c.thamDinh !== 'DU_PHONG').length
+    const vaoTrong = (ds ?? []).filter((c) => vt.get(c.vienChucId) === 'TRONG' && c.thamDinh === 'DU_PHONG').length
+    if (chuaChon) message.warning(`Còn ${chuaChon} người vượt chỉ tiêu của trường: chọn "${TEN_THAM_DINH.DU_PHONG}" để trình Hội đồng xét bổ sung, hoặc Không đồng ý`)
+    else if (vaoTrong) message.warning(`${vaoTrong} người dự phòng đã vào trong chỉ tiêu của trường - chọn Đồng ý`)
+    return chuaChon + vaoTrong > 0
   }
+  // Người dự phòng Hội đồng chưa duyệt bổ sung: phê duyệt thì để lại (không ghi hồ sơ, không vào thông báo)
+  const duPhongChuaDuyet = laTruocHan ? dx.chiTiet.filter((c) => c.thamDinh === 'DU_PHONG' && !c.boSungChiTieu) : []
 
   const handleAction = async () => {
     if (!currentUser) return
@@ -359,7 +375,7 @@ export default function DeXuatDetailPage() {
         xetDuyetDeXuat(id!, 'YEU_CAU_BO_SUNG', ghiChu, currentUser.id, currentUser.fullName)
         message.info('Đã yêu cầu bổ sung hồ sơ')
       } else if (modalAction === 'pd_approve') {
-        if (laTruocHan && chanVuot(useDeXuatStore.getState().getById(id!)?.chiTiet)) return
+        if (!useDeXuatStore.getState().getById(id!)?.chiTiet.some(duocGhiHoSo)) { message.warning('Không có người nào được ghi hồ sơ (dự phòng chưa được Hội đồng duyệt bổ sung) - chọn Từ chối nếu không phê duyệt'); return }
         pheDuyetDeXuat(id!, 'PHE_DUYET', ghiChu, currentUser.id, currentUser.fullName)
         message.success(laPctn ? 'Phê duyệt thành công - phụ cấp thâm niên đã cập nhật' : 'Phê duyệt thành công - hồ sơ lương đã cập nhật')
       } else if (modalAction === 'pd_reject') {
@@ -400,7 +416,8 @@ export default function DeXuatDetailPage() {
                 const n = dx.hoSoTruocHan?.soNguoiTraLuong ?? 0
                 const toiDa = soSuatToiDa(n)
                 const dongY = dx.chiTiet.filter((c) => c.thamDinh === 'DONG_Y').length
-                return <span>Danh sách trả lương {n} người → tối đa <b>{toiDa}</b> suất; đề nghị <Text strong type={dx.chiTiet.length > toiDa ? 'danger' : undefined}>{dx.chiTiet.length}</Text>{dongY ? <>; VHXH đồng ý <b>{dongY}</b></> : null}</span>
+                const duPhong = dx.chiTiet.filter((c) => c.thamDinh === 'DU_PHONG').length
+                return <span>Danh sách trả lương {n} người → tối đa <b>{toiDa}</b> suất; đề nghị <Text strong type={dx.chiTiet.length > toiDa ? 'danger' : undefined}>{dx.chiTiet.length}</Text>{dongY ? <>; VHXH đồng ý <b>{dongY}</b></> : null}{duPhong ? <>; dự phòng chỉ tiêu <b>{duPhong}</b></> : null}</span>
               })()}
             </Descriptions.Item>
             {dx.hoSoTruocHan?.lyDoThuTu && <Descriptions.Item label="Lý do xếp khác thứ tự ưu tiên" span={2}>{dx.hoSoTruocHan.lyDoThuTu}</Descriptions.Item>}
@@ -413,6 +430,7 @@ export default function DeXuatDetailPage() {
 
         <Title level={5}>
           Chi tiết đề xuất ({dx.chiTiet.length} người)
+          {dx.chiTiet.some((c) => c.thamDinh === 'DU_PHONG') && <Tag color="orange" style={{ marginLeft: 8, fontWeight: 400 }}>Dự phòng chỉ tiêu {dx.chiTiet.filter((c) => c.thamDinh === 'DU_PHONG').length} người - Hội đồng duyệt bổ sung {dx.chiTiet.filter((c) => c.thamDinh === 'DU_PHONG' && c.boSungChiTieu).length}</Tag>}
           {dx.chiTiet.some((c) => c.thamDinh === 'KHONG_DONG_Y') && <Tag color="error" style={{ marginLeft: 8, fontWeight: 400 }}>VHXH không đồng ý {dx.chiTiet.filter((c) => c.thamDinh === 'KHONG_DONG_Y').length} người - không ghi hồ sơ, không đưa vào thông báo</Tag>}
         </Title>
         {canXetDuyet && !laTruocHan && laHoSoNangLuong(dx.loai) && (
@@ -459,6 +477,12 @@ export default function DeXuatDetailPage() {
         okText="Xác nhận"
         cancelText="Hủy"
       >
+        {modalAction === 'xd_approve' && dx.chiTiet.some((c) => c.thamDinh === 'DU_PHONG') && (
+          <Alert type="info" showIcon style={{ marginBottom: 8 }} title={`${dx.chiTiet.filter((c) => c.thamDinh === 'DU_PHONG').length} người đủ điều kiện - dự phòng chỉ tiêu`} description='Được tổng hợp vào danh sách vượt chỉ tiêu (thẻ "Chỉ tiêu bổ sung") để trình Hội đồng xét bổ sung theo số dư.' />
+        )}
+        {modalAction === 'pd_approve' && duPhongChuaDuyet.length > 0 && (
+          <Alert type="warning" showIcon style={{ marginBottom: 8 }} title={`${duPhongChuaDuyet.length} người dự phòng chưa được Hội đồng duyệt bổ sung`} description={`${duPhongChuaDuyet.map((c) => { const v = vienChucs.find((x) => x.id === c.vienChucId); return v ? vietHoaDauTu(`${v.ho} ${v.ten}`) : c.vienChucId }).join(', ')}: phê duyệt thì để lại, không ghi hồ sơ lương, không đưa vào thông báo.`} />
+        )}
         <TextArea rows={4} placeholder="Nhập ghi chú / lý do..." value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} />
       </Modal>
     </div>

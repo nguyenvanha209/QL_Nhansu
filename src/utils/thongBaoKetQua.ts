@@ -5,7 +5,7 @@ import { xuatExcelA4, ganCotTinh, lamTronExcel } from './excelA4'
 import type { TrangA4, O } from './excelA4'
 import dayjs from 'dayjs'
 import type { DeXuatLuong } from '@/types/deXuat'
-import { TEN_BO_SUNG } from '@/types/deXuat'
+import { TEN_BO_SUNG, duocGhiHoSo } from '@/types/deXuat'
 import type { VienChuc } from '@/types/vienChuc'
 import { CHUC_VU_LABELS } from '@/types/vienChuc'
 import type { DonVi } from '@/types/donVi'
@@ -80,7 +80,7 @@ export function tongHopDanhSach(loai: LoaiThongBaoKQ, nam: number, ky: KyXet, ng
       const key = `${dx.id}__${ct.vienChucId}`
       if (daCo.has(key) || !ct.ngayHieuLuc) continue
       // Người Phòng VHXH không đồng ý thì không đưa vào thông báo (hồ sơ lương cũng không cập nhật)
-      if (ct.thamDinh === 'KHONG_DONG_Y') continue
+      if (!duocGhiHoSo(ct)) continue
       const lanDau = dx.loai === 'PCTN_LAN_DAU' || !(ct.pctnCu && ct.pctnCu > 0)
       if (loai === 'PCTN_LAN_DAU' && !lanDau) continue
       if (loai === 'PCTN_NANG' && lanDau) continue

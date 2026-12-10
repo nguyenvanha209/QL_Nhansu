@@ -17,7 +17,7 @@ import MinhChungField from '@/components/MinhChungField'
 import NutXoaPhieuNhap from '@/components/NutXoaPhieuNhap'
 import type { MinhChung } from '@/lib/minhChung'
 import type { ChiTietDeXuat, DanhHieuTapThe, HoSoTruocHan, ThanhTichTapThe, XepLoaiToChucDang } from '@/types/deXuat'
-import { TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, mucTheoQuyDinh, truongSuaDuoc, laTraLaiTruong } from '@/types/deXuat'
+import { TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, mucTheoQuyDinh, truongSuaDuoc, laTraLaiTruong, duocGhiHoSo } from '@/types/deXuat'
 import type { VienChuc } from '@/types/vienChuc'
 import { CHUC_VU_LABELS, duocTinhSoLieu, laLanhDaoQuanLy } from '@/types/vienChuc'
 import { formatDate } from '@/utils/helpers'
@@ -103,7 +103,7 @@ export default function HoSoTruocHanPage() {
     for (const d of deXuats) {
       if (d.loai !== 'NANG_TRUOC_HAN' || d.namXet !== nam - 1 || d.trangThai === 'NHAP') continue
       const suat = soSuatToiDa(d.hoSoTruocHan?.soNguoiTraLuong ?? 0)
-      d.chiTiet.forEach((c, i) => { if (i >= suat && !(d.trangThai === 'DA_PHE_DUYET' && c.thamDinh !== 'KHONG_DONG_Y')) ra.add(c.vienChucId) })
+      d.chiTiet.forEach((c, i) => { if (i >= suat && !(d.trangThai === 'DA_PHE_DUYET' && duocGhiHoSo(c))) ra.add(c.vienChucId) })
     }
     return ra
   }, [deXuats, nam])

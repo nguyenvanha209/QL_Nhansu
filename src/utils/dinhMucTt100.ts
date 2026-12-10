@@ -1,6 +1,6 @@
 import type { QuyMoTruong } from '@/types/quyMo'
 import type { CanCuTruong } from '@/types/raSoatTt100'
-import { type CapHoc, type KetQuaDinhMuc, KHOI, lamTron1 } from './dinhMuc'
+import { type CapHoc, type KetQuaDinhMuc, KHOI, chiaTheoTyLe, lamTron1 } from './dinhMuc'
 
 // Định mức số lượng người làm việc theo Thông tư 100/2026/TT-BGDĐT ngày 30/11/2026 (thay TT 19, 20/2023).
 // Mầm non: Chương II (Điều 5-8); Tiểu học: Chương III (Điều 9-12); THCS: Chương IV (Điều 13-16).
@@ -11,7 +11,7 @@ export const TEN_NHOM_TT100: Record<NhomTt100, string> = {
   QUAN_LY: 'I. Cán bộ quản lý',
   GIAO_VIEN: 'II. Giáo viên',
   HO_TRO: 'III. Nhân sự hỗ trợ giáo dục',
-  NGOAI: 'IV. Ngoài định mức (bảo vệ, phục vụ, vị trí khác)',
+  NGOAI: 'IV. Vị trí khác trong khung VTVL (NĐ 232), bảo vệ, phục vụ - ngoài định mức TT 100',
 }
 
 export interface DongTt100 {
@@ -33,6 +33,13 @@ export interface DongTt100 {
   canCu: string
   /** Định mức là mức tối đa được bố trí / còn cần trường xác định thêm */
   luuY?: string
+  /**
+   * Dòng chi tiết của một mục (VD Kế toán trong "Kế toán, văn thư, thủ quỹ"; từng môn trong giáo viên):
+   * key của dòng mục. Không cộng vào tổng - số đã nằm trong dòng mục.
+   */
+  cha?: string
+  /** Dòng chi tiết dùng chung định mức của mục (không có định mức riêng): hiện "-", không tính thừa / thiếu */
+  dmChung?: boolean
 }
 
 export interface KetQuaTt100 {
@@ -209,21 +216,71 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
     moiCoSo('QLHS', 'Quản lý học sinh', null, laTH ? 'khoản 8' : 'khoản 9')
   }
 
-  // ── IV. Người đang làm việc ở vị trí không thuộc các dòng trên (bảo vệ, phục vụ, lao công, vị trí khác): vẫn đếm có mặt
-  // để số người hiện có (biên chế, hợp đồng) đủ toàn trường; không tính định mức, không cộng vào thừa / thiếu
+  // ── IV. Các vị trí còn lại của khung vị trí việc làm (NĐ 232 - biểu Cơ cấu VTVL): lưu trữ, quản trị công sở, tổ chức cán bộ,
+  // bảo vệ, phục vụ... - luôn liệt kê đủ để thấy toàn bộ vị trí; có người thì đếm có mặt cho đủ số người toàn trường,
+  // không tính định mức, không cộng vào thừa / thiếu
   const daDem = new Set(dong.flatMap((d) => d.ma ?? []))
   for (const x of kq.dong) {
-    if (x.trongGv || x.coMat <= 0 || daDem.has(x.ma)) continue
+    if (x.trongGv || daDem.has(x.ma) || x.laGiaoVien || (x.dongPhu && x.coMat <= 0)) continue
     const bvpv = ['BAO_VE', 'PHUC_VU', 'LAO_CONG'].includes(x.ma)
     them({
       key: 'NGOAI_' + x.ma, nhom: 'NGOAI', ten: x.ten, dm: 0, cm: x.coMat, ma: [x.ma], dmCu: null,
-      canCu: bvpv ? `Hợp đồng bảo vệ, phục vụ do Hiệu trưởng tự xác định, không tính định mức (Điều ${cap === 'MAM_NON' ? 8 : cap === 'TIEU_HOC' ? 12 : 16})` : 'Vị trí không có trong định mức TT 100 - đơn vị rà soát, bố trí lại',
+      canCu: bvpv ? `Hợp đồng bảo vệ, phục vụ do Hiệu trưởng tự xác định, không tính định mức (Điều ${cap === 'MAM_NON' ? 8 : cap === 'TIEU_HOC' ? 12 : 16})`
+        : x.dongPhu ? 'Chưa rõ công việc - khai "Công việc cụ thể" trong hồ sơ nhân viên'
+          : 'Vị trí trong khung VTVL (NĐ 232) không có định mức riêng theo TT 100 - bố trí kiêm nhiệm hoặc rà soát lại',
     })
     dong[dong.length - 1].cl = null
   }
 
-  const trongDm = dong.filter((d) => d.nhom !== 'NGOAI')
-  const cmNgoai = dong.filter((d) => d.nhom === 'NGOAI').reduce((a, d) => a + (d.cm ?? 0), 0)
+  // ── Dòng chi tiết từng vị trí, từng môn dưới mỗi mục (không cộng vào tổng)
+  const cuaKq = (ma: string) => kq.dong.find((d) => d.ma === ma)
+  const chiTiet: DongTt100[] = []
+  for (const d of dong) {
+    chiTiet.push(d)
+    if (d.nhom === 'HO_TRO' && (d.ma?.length ?? 0) > 1) {
+      for (const ma of d.ma!) {
+        const x = cuaKq(ma)
+        chiTiet.push({
+          key: `${d.key}__${ma}`, cha: d.key, dmChung: true, nhom: d.nhom, ten: x?.ten ?? ma, dm: 0, cl: null,
+          cm: x?.coMat ?? 0, cmVC: x?.coMatVC ?? 0, cmHD: x?.coMatHD ?? 0, ma: [ma], dmCu: x?.dinhMuc ?? null,
+          canCu: 'Trong định mức chung của mục',
+        })
+      }
+    }
+    if (d.key === 'GV' && cap !== 'MAM_NON') {
+      const mons = kq.dong.filter((x) => x.laGiaoVien && x.ma !== 'TONG_PHU_TRACH' && !x.dongPhu)
+      // Trọng số chia định mức TT 100 cho từng môn - cùng cách tính của biểu Cơ cấu VTVL và định mức VC
+      let w: number[]
+      let moTa: (i: number) => string
+      if (cap === 'TIEU_HOC') {
+        const chuyen = mons.map((x) => (x.ma === 'VAN_HOA' ? 0 : x.dinhMucTinh ?? x.dinhMuc ?? 0))
+        const conLai = Math.max(0, d.dm - chuyen.reduce((a, b) => a + b, 0))
+        w = mons.map((x, i) => (x.ma === 'VAN_HOA' ? conLai : chuyen[i]))
+        moTa = (i) => (mons[i].ma === 'VAN_HOA' ? 'Định mức giáo viên TT 100 trừ giáo viên các môn' : `${mons[i].canCu} (theo số tiết)`)
+      } else {
+        const pb = kq.phanBoKiem?.dong ?? []
+        const dungLop = mons.map((x) => pb.find((p) => p.ma === x.ma)?.dungLop ?? 0)
+        const tyLe = mons.map((x, i) => pb.find((p) => p.ma === x.ma)?.apDung ?? dungLop[i])
+        const kiem = chiaTheoTyLe(Math.max(0, lamTron1(d.dm - dungLop.reduce((a, b) => a + b, 0))), tyLe.some((v) => v > 0) ? tyLe : dungLop)
+        w = mons.map((_, i) => dungLop[i] + kiem[i])
+        moTa = (i) => `Đứng lớp ${lamTron1(dungLop[i]).toLocaleString('vi-VN')} + kiêm nhiệm ${kiem[i].toLocaleString('vi-VN')} (chia theo phân bổ ở biểu Cơ cấu VTVL)`
+      }
+      const dm = chiaTheoTyLe(d.dm, w)
+      mons.forEach((x, i) => chiTiet.push({
+        key: `GV__${x.ma}`, cha: 'GV', nhom: 'GIAO_VIEN', ten: x.ten, dm: dm[i], cm: x.coMat, cmVC: x.coMatVC, cmHD: x.coMatHD,
+        cl: lamTron1(x.coMat - dm[i]), ma: [x.ma], dmCu: x.dinhMuc, canCu: moTa(i),
+      }))
+      const cpm = kq.dong.find((x) => x.laGiaoVien && x.dongPhu && x.coMat > 0)
+      if (cpm) chiTiet.push({ key: 'GV__' + cpm.ma, cha: 'GV', dmChung: true, nhom: 'GIAO_VIEN', ten: cpm.ten, dm: 0, cl: null, cm: cpm.coMat, cmVC: cpm.coMatVC, cmHD: cpm.coMatHD, ma: [cpm.ma], dmCu: null, canCu: cpm.canCu })
+    }
+  }
+  // Đánh số mục trong từng nhóm, dòng chi tiết gạch đầu dòng
+  const stt: Partial<Record<NhomTt100, number>> = {}
+  for (const d of chiTiet) d.ten = d.cha ? `- ${d.ten}` : `${(stt[d.nhom] = (stt[d.nhom] ?? 0) + 1)}. ${d.ten}`
+  dong.splice(0, dong.length, ...chiTiet)
+
+  const trongDm = dong.filter((d) => d.nhom !== 'NGOAI' && !d.cha)
+  const cmNgoai = dong.filter((d) => d.nhom === 'NGOAI' && !d.cha).reduce((a, d) => a + (d.cm ?? 0), 0)
   const tong = trongDm.reduce((s, d) => ({ ...s, dm: s.dm + d.dm, cm: s.cm + (d.cm ?? 0), dmCu: s.dmCu + (d.dmCu ?? 0) }), { dm: 0, cm: 0, cl: 0, dmCu: 0, cmNgoai, cmToanTruong: 0, cmVC: 0, cmHD: 0 })
   tong.dm = lamTron1(tong.dm); tong.cm = lamTron1(tong.cm); tong.dmCu = lamTron1(tong.dmCu)
   tong.cl = lamTron1(tong.cm - tong.dm)

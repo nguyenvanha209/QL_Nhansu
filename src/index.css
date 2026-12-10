@@ -224,3 +224,6 @@ body {
   font-size: 12px; font-weight: 600; white-space: nowrap;
 }
 .nhan-the-giai-doan .giai-doan b { font-weight: 800; }
+
+/* Rà soát TT 100: dòng chi tiết từng vị trí, từng môn dưới mỗi mục */
+.rs-con { padding-left: 16px; color: #475569; font-size: 12.5px; }

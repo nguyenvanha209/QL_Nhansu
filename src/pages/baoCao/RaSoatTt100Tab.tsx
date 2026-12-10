@@ -40,7 +40,7 @@ const oToanTruong = (t: { cmToanTruong: number; cmVC: number; cmHD: number }) =>
   <span>{fmt(t.cmToanTruong)}<br /><Text type="secondary" style={{ fontSize: 12 }}>BC {fmt(t.cmVC)} · HĐ {fmt(t.cmHD)}</Text></span>
 )
 
-interface DongCap { k: string; nhom: NhomTt100; ten: string; dm: number; dmCu: number | null; cm: number | null; cmVC: number | null; cmHD: number | null; cl: number | null }
+interface DongCap { k: string; nhom: NhomTt100; ten: string; cha?: string; dmChung?: boolean; dm: number; dmCu: number | null; cm: number | null; cmVC: number | null; cmHD: number | null; cl: number | null }
 interface TongHopCap { cap: CapHoc; soTruong: number; daGui: number; dong: DongCap[]; tong: { dm: number; dmCu: number; cm: number; cl: number; cmNgoai: number; cmToanTruong: number; cmVC: number; cmHD: number } }
 
 /** Cộng từng vị trí của các trường cùng cấp học: biểu tổng hợp toàn phường theo cấp cho Phòng VHXH */
@@ -55,12 +55,12 @@ function tongHopTheoCap(ds: KetQuaTruong[]): TongHopCap[] {
       tong.dm += k.kq.tong.dm; tong.dmCu += k.kq.tong.dmCu; tong.cm += k.kq.tong.cm
       tong.cmNgoai += k.kq.tong.cmNgoai; tong.cmToanTruong += k.kq.tong.cmToanTruong; tong.cmVC += k.kq.tong.cmVC; tong.cmHD += k.kq.tong.cmHD
       for (const d of k.kq.dong) {
-        const c = m.get(d.key) ?? { k: d.key, nhom: d.nhom, ten: d.ten, dm: 0, dmCu: null, cm: null, cmVC: null, cmHD: null, cl: null }
+        const c = m.get(d.key) ?? { k: d.key, nhom: d.nhom, ten: d.ten, cha: d.cha, dmChung: d.dmChung, dm: 0, dmCu: null, cm: null, cmVC: null, cmHD: null, cl: null }
         c.dm += d.dm; c.dmCu = cong(c.dmCu, d.dmCu); c.cm = cong(c.cm, d.cm); c.cmVC = cong(c.cmVC, d.cmVC); c.cmHD = cong(c.cmHD, d.cmHD)
         m.set(d.key, c)
       }
     }
-    const dong = [...m.values()].map((c) => ({ ...c, dm: lam1(c.dm), dmCu: c.dmCu == null ? null : lam1(c.dmCu), cm: c.cm == null ? null : lam1(c.cm), cl: c.cm == null || c.nhom === 'NGOAI' ? null : lam1(c.cm - c.dm) }))
+    const dong = [...m.values()].map((c) => ({ ...c, dm: lam1(c.dm), dmCu: c.dmCu == null ? null : lam1(c.dmCu), cm: c.cm == null ? null : lam1(c.cm), cl: c.cm == null || c.nhom === 'NGOAI' || c.dmChung ? null : lam1(c.cm - c.dm) }))
     return [{ cap, soTruong: truongs.length, daGui: truongs.filter((k) => k.xacNhan).length, dong, tong: { ...tong, dm: lam1(tong.dm), dmCu: lam1(tong.dmCu), cm: lam1(tong.cm), cl: lam1(tong.cm - tong.dm) } }]
   })
 }
@@ -81,8 +81,8 @@ function BangChiTiet({ kq }: { kq: KetQuaTt100 }) {
   rows.push({ k: 'tong', laNhom: true, ten: 'CỘNG (I + II + III)', dm: kq.tong.dm, dmCu: kq.tong.dmCu, cm: kq.tong.cm, cl: kq.tong.cl })
   ;(['QUAN_LY', 'GIAO_VIEN', 'HO_TRO', 'NGOAI'] as NhomTt100[]).forEach(nhomDs)
   const columns: ColumnsType<DongHien> = [
-    { title: 'Vị trí', dataIndex: 'ten', width: 300, render: (v, d) => (d.laNhom ? <b>{v}</b> : v) },
-    { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : d.nhom === 'NGOAI' ? '-' : <b>{fmt(v)}</b>) },
+    { title: 'Vị trí', dataIndex: 'ten', width: 300, render: (v, d) => (d.laNhom ? <b>{v}</b> : d.cha ? <span className="rs-con">{v}</span> : v) },
+    { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : d.nhom === 'NGOAI' || d.dmChung ? '-' : d.cha ? fmt(v) : <b>{fmt(v)}</b>) },
     { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : v == null ? '-' : fmt(v)) },
     {
       title: 'Có mặt', dataIndex: 'cm', width: 110, align: 'center',
@@ -146,8 +146,8 @@ function BieuTongHopCap({ ds }: { ds: TongHopCap[] }) {
       <Table<DongHien>
         size="small" bordered pagination={false} rowKey="k" dataSource={dong} scroll={{ x: 680 }}
         columns={[
-          { title: 'Vị trí', dataIndex: 'ten', render: (v, d) => (d.laNhom || d.k === 'tong' || d.k === 'toan' ? <b>{v}</b> : v) },
-          { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom ? '' : d.nhom === 'NGOAI' ? '-' : <b>{fmt(v)}</b>) },
+          { title: 'Vị trí', dataIndex: 'ten', render: (v, d) => (d.laNhom || d.k === 'tong' || d.k === 'toan' ? <b>{v}</b> : d.cha ? <span className="rs-con">{v}</span> : v) },
+          { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom ? '' : d.nhom === 'NGOAI' || d.dmChung ? '-' : d.cha ? fmt(v) : <b>{fmt(v)}</b>) },
           { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom ? '' : v == null ? '-' : fmt(v)) },
           {
             title: 'Có mặt', dataIndex: 'cm', width: 110, align: 'center',
@@ -181,11 +181,11 @@ function ChiTietTruong({ k, dot }: { k: KetQuaTruong; dot: DotRaSoat }) {
   const tongHs = khois.reduce((s, x) => s + x.hs, 0)
   const tongLop2 = khois.reduce((s, x) => s + x.lop2, 0)
   const nhom = (n: NhomTt100) => {
-    const ds = kq.dong.filter((d) => d.nhom === n)
+    const ds = kq.dong.filter((d) => d.nhom === n && !d.cha)
     return { dm: ds.reduce((s, d) => s + d.dm, 0), cm: ds.reduce((s, d) => s + (d.cm ?? 0), 0), dmCu: ds.reduce((s, d) => s + (d.dmCu ?? 0), 0) }
   }
   const ql = nhom('QUAN_LY'), gv = nhom('GIAO_VIEN'), ht = nhom('HO_TRO')
-  const doi = [...kq.dong].filter((d) => d.dmCu != null && Math.abs(d.dm - (d.dmCu ?? 0)) >= 0.5)
+  const doi = kq.dong.filter((d) => !d.cha && d.dmCu != null && Math.abs(d.dm - (d.dmCu ?? 0)) >= 0.5)
     .sort((a, b) => Math.abs(b.dm - (b.dmCu ?? 0)) - Math.abs(a.dm - (a.dmCu ?? 0))).slice(0, 4)
   const thieu = kq.dong.filter((d) => d.cl != null && d.cl <= -0.5)
   const thua = kq.dong.filter((d) => d.cl != null && d.cl >= 0.5)
@@ -351,7 +351,7 @@ export default function RaSoatTt100Tab() {
         for (const d of k.kq.dong) {
           rows.push({
             'Trường': k.dv.ten, 'Cấp học': TEN_CAP[k.cap], 'Nhóm': TEN_NHOM_TT100[d.nhom], 'Vị trí': d.ten,
-            'Định mức TT 100': d.nhom === 'NGOAI' ? '' : d.dm, 'Định mức cũ': d.dmCu ?? '', 'Có mặt': d.cm ?? '',
+            'Định mức TT 100': d.nhom === 'NGOAI' || d.dmChung ? '' : d.dm, 'Định mức cũ': d.dmCu ?? '', 'Có mặt': d.cm ?? '',
             'Biên chế': d.cmVC ?? '', 'Hợp đồng': d.cmHD ?? '', 'Thừa (+)/thiếu (-)': d.cl ?? '',
             'Căn cứ': d.canCu, 'Tình trạng': k.xacNhan ? `Đã gửi ${formatDate(k.xacNhan.guiLuc)}` : 'Chưa xác nhận',
           })
@@ -419,7 +419,7 @@ export default function RaSoatTt100Tab() {
           const ct = c.dong.filter((d) => d.nhom === n)
           if (!ct.length) return
           dong(TEN_NHOM_TT100[n], '', '', '', '')
-          for (const d of ct) dong(d.ten, n === 'NGOAI' ? '' : d.dm, v(d.dmCu), v(d.cm), v(d.cl), v(d.cmVC), v(d.cmHD))
+          for (const d of ct) dong(d.ten, n === 'NGOAI' || d.dmChung ? '' : d.dm, v(d.dmCu), v(d.cm), v(d.cl), v(d.cmVC), v(d.cmHD))
         }
         ;(['QUAN_LY', 'GIAO_VIEN', 'HO_TRO', 'NGOAI'] as NhomTt100[]).forEach(theoNhom)
       }

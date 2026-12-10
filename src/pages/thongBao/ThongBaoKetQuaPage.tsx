@@ -280,11 +280,12 @@ function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky:
         <Button icon={<DownloadOutlined />} onClick={() => xuatExcelThongBao(ban)}>Danh sách (Excel)</Button>
         <Button icon={<FileWordOutlined />} onClick={() => taiWordThongBao(ban)}>Thông báo (Word)</Button>
         {/* Thông báo đã ban hành: Phòng VHXH soạn quyết định của UBND phường cho Hiệu trưởng, Phó Hiệu trưởng */}
-        {daBanHanh && (
-          <Tooltip title={ban.dong.some((d) => d.laCBQL) ? 'Mỗi Hiệu trưởng, Phó Hiệu trưởng trong danh sách một quyết định' : 'Danh sách không có Hiệu trưởng, Phó Hiệu trưởng'}>
-            <Button icon={<FileWordOutlined />} disabled={!ban.dong.some((d) => d.laCBQL)} onClick={() => setMoQd(true)}>Soạn quyết định CBQL ({ban.dong.filter((d) => d.laCBQL).length})</Button>
-          </Tooltip>
-        )}
+        <Tooltip title={!daBanHanh ? 'Ban hành thông báo trước, sau đó soạn quyết định cho Hiệu trưởng, Phó Hiệu trưởng từ danh sách đã ban hành'
+          : ban.dong.some((d) => d.laCBQL) ? 'Mỗi Hiệu trưởng, Phó Hiệu trưởng trong danh sách một quyết định' : 'Danh sách không có Hiệu trưởng, Phó Hiệu trưởng'}>
+          <Button type={daBanHanh ? 'primary' : 'default'} ghost={daBanHanh} icon={<FileWordOutlined />} disabled={!daBanHanh || !ban.dong.some((d) => d.laCBQL)} onClick={() => setMoQd(true)}>
+            Soạn quyết định CBQL ({ban.dong.filter((d) => d.laCBQL).length})
+          </Button>
+        </Tooltip>
       </Space>
       {moQd && daBanHanh && <QuyetDinhCbqlModal tb={ban} onClose={() => setMoQd(false)} />}
       {!daBanHanh && ungVien.some((u) => !ban.dong.some((d) => d.key === u.key)) && (

@@ -11,7 +11,7 @@ export const TEN_NHOM_TT100: Record<NhomTt100, string> = {
   QUAN_LY: 'I. Cán bộ quản lý',
   GIAO_VIEN: 'II. Giáo viên',
   HO_TRO: 'III. Nhân sự hỗ trợ giáo dục',
-  NGOAI: 'IV. Vị trí khác trong khung VTVL (NĐ 232), bảo vệ, phục vụ - ngoài định mức TT 100',
+  NGOAI: 'IV. Bảo vệ, phục vụ, chưa rõ công việc - ngoài định mức',
 }
 
 export interface DongTt100 {
@@ -216,18 +216,24 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
     moiCoSo('QLHS', 'Quản lý học sinh', null, laTH ? 'khoản 8' : 'khoản 9')
   }
 
-  // ── IV. Các vị trí còn lại của khung vị trí việc làm (NĐ 232 - biểu Cơ cấu VTVL): lưu trữ, quản trị công sở, tổ chức cán bộ,
-  // bảo vệ, phục vụ... - luôn liệt kê đủ để thấy toàn bộ vị trí; có người thì đếm có mặt cho đủ số người toàn trường,
-  // không tính định mức, không cộng vào thừa / thiếu
+  // ── Các vị trí còn lại của khung vị trí việc làm (NĐ 232 - biểu Cơ cấu VTVL): lưu trữ, quản trị công sở, tổ chức cán bộ...
+  // đứng cuối nhóm III, luôn liệt kê đủ; TT 100 không có định mức riêng (định mức 0) nên người đang làm là thừa so với TT 100.
+  // ── IV. Bảo vệ, phục vụ (Hiệu trưởng tự xác định), nhân viên chưa rõ công việc: đếm có mặt cho đủ toàn trường, không tính định mức
   const daDem = new Set(dong.flatMap((d) => d.ma ?? []))
   for (const x of kq.dong) {
     if (x.trongGv || daDem.has(x.ma) || x.laGiaoVien || (x.dongPhu && x.coMat <= 0)) continue
     const bvpv = ['BAO_VE', 'PHUC_VU', 'LAO_CONG'].includes(x.ma)
+    if (!bvpv && !x.dongPhu) {
+      them({
+        key: 'VTVL_' + x.ma, nhom: 'HO_TRO', ten: `${x.ten} (NĐ 232)`, dm: 0, cm: x.coMat, ma: [x.ma], dmCu: x.dinhMuc,
+        canCu: 'Vị trí trong khung VTVL theo NĐ 232; TT 100 không quy định định mức riêng - bố trí kiêm nhiệm hoặc rà soát lại',
+      })
+      continue
+    }
     them({
       key: 'NGOAI_' + x.ma, nhom: 'NGOAI', ten: x.ten, dm: 0, cm: x.coMat, ma: [x.ma], dmCu: null,
       canCu: bvpv ? `Hợp đồng bảo vệ, phục vụ do Hiệu trưởng tự xác định, không tính định mức (Điều ${cap === 'MAM_NON' ? 8 : cap === 'TIEU_HOC' ? 12 : 16})`
-        : x.dongPhu ? 'Chưa rõ công việc - khai "Công việc cụ thể" trong hồ sơ nhân viên'
-          : 'Vị trí trong khung VTVL (NĐ 232) không có định mức riêng theo TT 100 - bố trí kiêm nhiệm hoặc rà soát lại',
+        : 'Chưa rõ công việc - khai "Công việc cụ thể" trong hồ sơ nhân viên',
     })
     dong[dong.length - 1].cl = null
   }

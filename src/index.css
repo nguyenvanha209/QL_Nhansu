@@ -227,3 +227,5 @@ body {
 
 /* Rà soát TT 100: dòng chi tiết từng vị trí, từng môn dưới mỗi mục */
 .rs-con { padding-left: 16px; color: #475569; font-size: 12.5px; }
+.rs-nhom td { background: #f1f5f9 !important; font-weight: 600; }
+.rs-tong td { background: #eef4fd !important; font-weight: 600; }

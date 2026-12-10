@@ -8,7 +8,7 @@ import type { KhaiPctnLanDau, DongQuaTrinhPctn, GiaiDoanBhxh } from '@/types/deX
 // Đối chiếu 17 trường hợp trong danh sách TB423/2026: mốc đủ 5 năm = ngày 01 của
 // (tháng bắt đầu đóng BHXH giảng dạy + 60 tháng + số tháng không tính).
 
-type KhaiDu5Nam = Pick<KhaiPctnLanDau, 'batDauBhxh' | 'giaiDoanBhxh' | 'thangTapSu' | 'thangKhongTinhKhac'>
+type KhaiDu5Nam = Pick<KhaiPctnLanDau, 'batDauBhxh' | 'giaiDoanBhxh' | 'thangTapSu' | 'thangKhongTinhKhac'> & Partial<Pick<KhaiPctnLanDau, 'ngayTuyenDung'>>
 const laThang = (s?: string) => !!s && /^\d{4}-\d{2}$/.test(s)
 
 /** Các giai đoạn đóng BHXH tính hưởng (đã sắp theo thời gian); chưa khai giai đoạn thì là 1 giai đoạn từ `batDauBhxh` đến nay */
@@ -42,22 +42,47 @@ export function kiemTraGiaiDoan(gd: GiaiDoanBhxh[]): { gianDoan: { tu: string; d
 }
 
 /**
- * Ngày đủ 5 năm (60 tháng) thời gian tính hưởng: cộng dồn số tháng các giai đoạn đóng BHXH đến khi đủ
- * 60 tháng + thời gian tập sự + thời gian không tính khác; ngày đủ là ngày 01 của tháng kế tiếp.
- * undefined khi chưa khai tháng bắt đầu hoặc các giai đoạn đã kết thúc mà chưa đủ.
+ * Thời gian tập sự nằm ở đâu trên dòng thời gian: từ tháng tuyển dụng viên chức, kéo dài `thangTapSu` tháng.
+ * Chỉ trừ những tháng tập sự trùng với giai đoạn đóng BHXH đang cộng - người đã giảng dạy hợp đồng có đóng BHXH
+ * đủ 5 năm trước khi tuyển dụng thì tập sự sau đó không làm lùi mốc 5 năm, chỉ làm lùi các mốc nâng sau.
+ * Chưa có ngày tuyển dụng: coi tập sự ở đầu quá trình (cách tính cũ: bắt đầu + tập sự + 60 tháng).
  */
-export function ngayDu5Nam(k: KhaiDu5Nam): string | undefined {
+function khoangTapSu(k: KhaiDu5Nam, gd: GiaiDoanBhxh[]): { tu: string; den: string } | undefined {
+  const n = Math.max(0, Math.floor(k.thangTapSu || 0))
+  if (!n) return undefined
+  // Tuyển dụng giữa tháng thì tập sự tính từ tháng sau (như ngày được hưởng); không sớm hơn tháng đầu đóng BHXH
+  const td = huongTuMacDinh(k.ngayTuyenDung && /^\d{4}-\d{2}-\d{2}/.test(k.ngayTuyenDung) ? k.ngayTuyenDung : undefined)?.slice(0, 7)
+  const dau = gd[0]?.tu
+  const tu = td && dau && td < dau ? dau : td ?? dau
+  if (!tu) return undefined
+  return { tu, den: dayjs(`${tu}-01`).add(n - 1, 'month').format('YYYY-MM') }
+}
+
+/**
+ * Ngày đủ `can` tháng thời gian tính hưởng: đi lần lượt từng tháng của các giai đoạn đóng BHXH, bỏ tháng tập sự và
+ * trừ trước thời gian không tính khác; ngày đủ là ngày 01 của tháng kế tiếp tháng đủ. undefined khi các giai đoạn đã
+ * kết thúc mà chưa đủ (giai đoạn chưa kết thúc coi như còn kéo dài).
+ */
+export function ngayDuSoThang(k: KhaiDu5Nam, can: number): string | undefined {
   const gd = cacGiaiDoan(k)
   if (!gd.length) return undefined
-  let conThieu = 60 + Math.max(0, (k.thangTapSu || 0) + (k.thangKhongTinhKhac || 0))
+  const ts = khoangTapSu(k, gd)
+  let conThieu = can + Math.max(0, k.thangKhongTinhKhac || 0)
   for (const g of gd) {
-    const soThang = g.den ? dayjs(`${g.den}-01`).diff(dayjs(`${g.tu}-01`), 'month') + 1 : Infinity
-    if (soThang <= 0) continue
-    if (soThang >= conThieu) return dayjs(`${g.tu}-01`).add(conThieu, 'month').format('YYYY-MM-DD')
-    conThieu -= soThang
+    let m = dayjs(`${g.tu}-01`)
+    const het = g.den ? dayjs(`${g.den}-01`) : undefined
+    // Giới hạn an toàn: tối đa 60 năm mỗi giai đoạn
+    for (let i = 0; i < 720 && (!het || !m.isAfter(het)); i++, m = m.add(1, 'month')) {
+      const ym = m.format('YYYY-MM')
+      if (ts && ym >= ts.tu && ym <= ts.den) continue
+      if (--conThieu <= 0) return m.add(1, 'month').format('YYYY-MM-DD')
+    }
   }
   return undefined
 }
+
+/** Ngày đủ 5 năm (60 tháng) thời gian tính hưởng - xem `ngayDuSoThang` */
+export const ngayDu5Nam = (k: KhaiDu5Nam): string | undefined => ngayDuSoThang(k, 60)
 
 /** Diễn giải các giai đoạn ngắn gọn: "03/2015-08/2018; 01/2019-nay" */
 export function dienGiaiGiaiDoan(k: Pick<KhaiPctnLanDau, 'batDauBhxh' | 'giaiDoanBhxh'>): string {
@@ -72,7 +97,7 @@ export const tapSuToiDa = (loaiDonVi?: string) => (loaiDonVi === 'MAM_NON' ? 9 :
 export const thangTapSuCua = (vc: { thangTapSu?: number } | undefined, loaiDonVi?: string) =>
   vc?.thangTapSu ?? tapSuToiDa(loaiDonVi)
 
-export const GHI_CHU_DU_5_NAM = 'Đủ 5 năm = tháng bắt đầu đóng BHXH + thời gian tập sự + 60 tháng (tập sự không tính vào thời gian hưởng; mầm non tối đa 9 tháng, tiểu học, THCS tối đa 12 tháng; khai riêng từng người, người không tập sự ghi 0)'
+export const GHI_CHU_DU_5_NAM = 'Đủ 5 năm = tháng bắt đầu đóng BHXH + thời gian tập sự + 60 tháng (tập sự không tính vào thời gian hưởng; mầm non tối đa 9 tháng, tiểu học, THCS tối đa 12 tháng; khai riêng từng người, người không tập sự ghi 0). Phiếu xếp lần đầu trừ đúng các tháng tập sự kể từ ngày tuyển dụng: người đã dạy hợp đồng có BHXH đủ 5 năm trước khi tuyển dụng thì tập sự chỉ làm lùi mốc nâng sau'
 
 /** Ngày dự kiến đủ 5 năm từ tháng bắt đầu đóng BHXH trong ngành ghi ở hồ sơ + thời gian tập sự */
 export const du5NamTuHoSo = (batDauBhxhGd: string | undefined, thangTapSu: number) =>
@@ -110,6 +135,7 @@ export function huongTuMacDinh(ngayTuyenDung?: string): string | undefined {
 
 /**
  * Gợi ý quá trình hưởng tính đến hết kỳ xét (`denNgay`): mỗi mốc kỷ niệm từ ngày đủ 5 năm là một dòng (5%, 6%…).
+ * Ngày được hưởng không sớm hơn ngày tuyển dụng (`huongTu`) và tháng kế tiếp hết tập sự.
  * Mốc trước ngày được hưởng (`huongTu`) không trả tiền; nếu mốc kế tiếp còn ở sau kỳ thì giữ dòng của
  * mức đang có tại ngày được hưởng, hưởng từ ngày đó (VD TB423: 10% mốc 01/12/2025, hưởng từ 01/03/2026).
  * Kế toán sửa được từng dòng khi hồ sơ có trường hợp riêng.
@@ -117,11 +143,15 @@ export function huongTuMacDinh(ngayTuyenDung?: string): string | undefined {
 export function goiYQuaTrinh(k: KhaiPctnLanDau, denNgay: string): DongQuaTrinhPctn[] {
   const du = ngayDu5Nam(k)
   if (!du || du > denNgay) return []
-  const huongTu = k.huongTu && k.huongTu > du ? k.huongTu : du
+  // Trong thời gian tập sự không hưởng: được hưởng sớm nhất từ tháng kế tiếp tháng hết tập sự (anh Hạ chốt 10/12/2026)
+  const ts = khoangTapSu(k, cacGiaiDoan(k))
+  const hetTapSu = ts ? dayjs(`${ts.den}-01`).add(1, 'month').format('YYYY-MM-DD') : undefined
+  const huongTu = [du, k.huongTu, hetTapSu].filter((x): x is string => !!x).sort().at(-1)!
+  // Mốc năm thứ n: đủ 60 + 12n tháng tính hưởng (tháng tập sự, gián đoạn sau mốc 5 năm làm lùi các mốc sau)
   const moc: DongQuaTrinhPctn[] = []
-  for (let n = 0; ; n++) {
-    const m = dayjs(du).add(n, 'year').format('YYYY-MM-DD')
-    if (m > denNgay) break
+  for (let n = 0; n < 40; n++) {
+    const m = n === 0 ? du : ngayDuSoThang(k, 60 + 12 * n)
+    if (!m || m > denNgay) break
     moc.push({ tyLe: 5 + n, mocXet: m, thoiGianHuong: m })
   }
   const sauHuong = moc.filter((d) => d.mocXet >= huongTu)

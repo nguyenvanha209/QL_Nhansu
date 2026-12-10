@@ -862,7 +862,12 @@ function KhaiLanDauModal({ ten, khai, denNgay, loaiDonVi, onHuy, onLuu }: {
 }) {
   // Mở khai báo: chưa có giai đoạn thì dựng 1 giai đoạn từ tháng bắt đầu đóng BHXH đến nay
   const [k, setK] = useState<KhaiPctnLanDau>(() => ({ ...khai, giaiDoanBhxh: khai.giaiDoanBhxh?.length ? khai.giaiDoanBhxh : cacGiaiDoan(khai) }))
-  const doi = (patch: Partial<KhaiPctnLanDau>) => setK((x) => ({ ...x, ...patch }))
+  // Sửa khai báo (giai đoạn BHXH, tập sự, ngày tuyển dụng…) thì tính lại quá trình hưởng ngay - tránh quá trình cũ
+  // còn sót lại không khớp mốc đủ 5 năm; sửa trực tiếp từng dòng quá trình thì giữ nguyên
+  const doi = (patch: Partial<KhaiPctnLanDau>) => setK((x) => {
+    const moi = { ...x, ...patch }
+    return 'quaTrinh' in patch ? moi : { ...moi, quaTrinh: goiYQuaTrinh(moi, denNgay) }
+  })
   const du = ngayDu5Nam(k)
   const gd = k.giaiDoanBhxh ?? []
   // Đổi giai đoạn → tháng bắt đầu (giai đoạn sớm nhất) cập nhật theo để các nơi khác dùng

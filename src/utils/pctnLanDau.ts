@@ -163,6 +163,19 @@ export function goiYQuaTrinh(k: KhaiPctnLanDau, denNgay: string): DongQuaTrinhPc
   return sauHuong
 }
 
+/**
+ * Quá trình đã lưu có khớp khai báo không (dùng khi xem, thẩm định phiếu): mỗi dòng phải trùng một mốc tính được
+ * (tỷ lệ, mốc xét) và ngày hưởng dòng đầu không sớm hơn ngày được hưởng. Trả về gợi ý khi lệch, undefined khi khớp.
+ */
+export function quaTrinhLech(k: KhaiPctnLanDau, denNgay: string): DongQuaTrinhPctn[] | undefined {
+  const goiY = goiYQuaTrinh(k, denNgay)
+  const q = k.quaTrinh ?? []
+  const lech = !q.length !== !goiY.length
+    || q.some((d) => !goiY.some((g) => g.tyLe === d.tyLe && g.mocXet === d.mocXet))
+    || (!!q[0] && !!goiY[0] && q[0].thoiGianHuong < goiY[0].thoiGianHuong)
+  return lech ? goiY : undefined
+}
+
 /** Dòng cuối của quá trình là mức đang hưởng: căn cứ ghi phụ cấp và mốc xét nâng lần sau */
 export const dongCuoi = (q?: DongQuaTrinhPctn[]) => (q?.length ? q[q.length - 1] : undefined)
 

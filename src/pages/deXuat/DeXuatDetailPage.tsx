@@ -12,7 +12,7 @@ import { useVienChucStore } from '@/store/vienChucStore'
 import { nghiHuuSauMoc, ghiChuNghiHuu } from '@/utils/nghiHuuTrongKy'
 import { useAuth } from '@/hooks/useAuth'
 import { usePhamVi } from '@/hooks/usePhamVi'
-import { ngayDu5Nam, cacGiaiDoan, kiemTraGiaiDoan } from '@/utils/pctnLanDau'
+import { ngayDu5Nam, cacGiaiDoan, kiemTraGiaiDoan, quaTrinhLech } from '@/utils/pctnLanDau'
 import { formatDate, vietHoaDauTu } from '@/utils/helpers'
 import ThongBaoTraLai from '@/components/ThongBaoTraLai'
 import { TEN_BO_SUNG, TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, TRANG_THAI_LABELS, TRANG_THAI_COLORS, LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, trangDanhSachCuaLoai, laHoSoNangLuong, coDoiLuong, truongSuaDuoc, laTraLaiTruong } from '@/types/deXuat'
@@ -119,9 +119,23 @@ export default function DeXuatDetailPage() {
     },
     {
       title: 'Quá trình hưởng', key: 'qt', width: 270,
-      render: (_: any, r: any) => (r.lanDau?.quaTrinh ?? []).map((q: any) => (
-        <div key={q.mocXet} style={{ fontSize: 13.5 }}><b>{q.tyLe}%</b> · mốc xét {formatDate(q.mocXet)} · hưởng từ {formatDate(q.thoiGianHuong)}</div>
-      )),
+      render: (_: any, r: any) => {
+        if (!r.lanDau) return null
+        // Cảnh báo quá trình không khớp khai báo (VD còn sót quá trình cũ, chưa trừ gián đoạn, tập sự)
+        const goiY = quaTrinhLech(r.lanDau, `${(dx.ngayDeXuat || dayjs().format('YYYY')).slice(0, 4)}-12-31`)
+        return (
+          <>
+            {(r.lanDau.quaTrinh ?? []).map((q: any) => (
+              <div key={q.mocXet} style={{ fontSize: 13.5 }}><b>{q.tyLe}%</b> · mốc xét {formatDate(q.mocXet)} · hưởng từ {formatDate(q.thoiGianHuong)}</div>
+            ))}
+            {goiY && (
+              <div style={{ fontSize: 12.5, color: '#cf1322', marginTop: 4 }}>
+                Không khớp khai báo - theo khai báo: {goiY.length ? goiY.map((q) => `${q.tyLe}% mốc ${formatDate(q.mocXet)} hưởng từ ${formatDate(q.thoiGianHuong)}`).join('; ') : 'chưa đủ 5 năm'}
+              </div>
+            )}
+          </>
+        )
+      },
     },
     { title: 'Ghi chú', dataIndex: 'ghiChu', key: 'gc', width: 170 },
     colMinhChung,

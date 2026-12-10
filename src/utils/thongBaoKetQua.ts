@@ -312,7 +312,7 @@ export function xuatExcelThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
   return xuatExcelA4(`DS-TB-${so}-${loaiInfo.tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}${chiCap ? `-${tenCapNgan[chiCap]}` : ''}`, trangs)
 }
 
-const CAN_CU_CHUNG = [
+export const CAN_CU_CHUNG = [
   'Căn cứ Luật Tổ chức Chính quyền địa phương số 72/2025/QH15 ngày 16/06/2025;',
   'Căn cứ Luật Viên chức số 129/2025/QH15 ngày 10/12/2025;',
 ]
@@ -320,7 +320,7 @@ const CAN_CU_CHUNG = [
 // và QĐ 36/2024. Thông báo ban hành trước 01/12/2026 giữ căn cứ cũ cho đúng thời điểm.
 const CAN_CU_QD_HP_CU = 'Căn cứ Quyết định số 62/2022/QĐ-UBND ngày 02/11/2022 của Uỷ ban nhân dân thành phố Hải Phòng về việc ban hành quy định một số nội dung về quản lý tổ chức bộ máy, quản lý viên chức và lao động hợp đồng trong các đơn vị sự nghiệp công lập thuộc thành phố Hải Phòng, Quyết định số 36/2024/QĐ-UBND ngày 31/10/2024 của Uỷ ban nhân dân thành phố Hải Phòng sửa đổi, bổ sung một số điều của Quy định ban hành kèm theo Quyết định số 62/2022/QĐ-UBND;'
 const CAN_CU_QD_HP_MOI = 'Căn cứ Quyết định số 101/2026/QĐ-UBND ngày 23/11/2026 của Ủy ban nhân dân thành phố Hải Phòng phân cấp một số nội dung về quản lý viên chức trong các cơ quan, đơn vị sự nghiệp công lập thuộc thành phố Hải Phòng;'
-const canCuQdHp = (ngay?: string) => ((ngay || new Date().toISOString().slice(0, 10)) >= '2026-12-01' ? CAN_CU_QD_HP_MOI : CAN_CU_QD_HP_CU)
+export const canCuQdHp = (ngay?: string) => ((ngay || new Date().toISOString().slice(0, 10)) >= '2026-12-01' ? CAN_CU_QD_HP_MOI : CAN_CU_QD_HP_CU)
 
 /** Nội dung thông báo theo mẫu, điền sẵn số liệu - các đoạn văn trả về để vừa xem trước vừa xuất Word */
 export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: string[]; doan: string[] } {

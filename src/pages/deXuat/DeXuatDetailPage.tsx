@@ -478,7 +478,7 @@ export default function DeXuatDetailPage() {
         cancelText="Hủy"
       >
         {modalAction === 'xd_approve' && dx.chiTiet.some((c) => c.thamDinh === 'DU_PHONG') && (
-          <Alert type="info" showIcon style={{ marginBottom: 8 }} title={`${dx.chiTiet.filter((c) => c.thamDinh === 'DU_PHONG').length} người đủ điều kiện - dự phòng chỉ tiêu`} description='Được tổng hợp vào danh sách vượt chỉ tiêu (thẻ "Chỉ tiêu bổ sung") để trình Hội đồng xét bổ sung theo số dư.' />
+          <Alert type="info" showIcon style={{ marginBottom: 8 }} title={`${dx.chiTiet.filter((c) => c.thamDinh === 'DU_PHONG').length} người đủ điều kiện - dự phòng chỉ tiêu`} description='Được tổng hợp vào danh sách vượt chỉ tiêu (thẻ "Sơ duyệt trình Hội đồng - Chỉ tiêu bổ sung") để trình Hội đồng xét bổ sung theo số dư.' />
         )}
         {modalAction === 'pd_approve' && duPhongChuaDuyet.length > 0 && (
           <Alert type="warning" showIcon style={{ marginBottom: 8 }} title={`${duPhongChuaDuyet.length} người dự phòng chưa được Hội đồng duyệt bổ sung`} description={`${duPhongChuaDuyet.map((c) => { const v = vienChucs.find((x) => x.id === c.vienChucId); return v ? vietHoaDauTu(`${v.ho} ${v.ten}`) : c.vienChucId }).join(', ')}: phê duyệt thì để lại, không ghi hồ sơ lương, không đưa vào thông báo.`} />

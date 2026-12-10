@@ -17,6 +17,10 @@ export interface DoanVan {
   giua?: boolean
   nghieng?: boolean
   dam?: boolean
+  /** Đoạn nhiều kiểu chữ (VD "Điều 1." đậm, phần sau thường) - có thì thay cho `text` */
+  phan?: { text: string; dam?: boolean; nghieng?: boolean }[]
+  /** Cách trước đoạn (pt) - VD dòng "QUYẾT ĐỊNH:" */
+  truoc?: number
 }
 
 export interface VanBanWord {
@@ -126,8 +130,9 @@ function noiDungVanBan(vb: VanBanWord): string {
   // ── Nội dung ──
   const than = vb.doan.map((d0) => {
     const d: DoanVan = typeof d0 === 'string' ? { text: d0 } : d0
-    return doan(run(d.text, { co: 14, dam: d.dam, nghieng: d.nghieng }), {
-      can: d.giua ? 'center' : 'both', co: 14, sau: 6, dong: 1.2, thut: d.giua ? undefined : 567,
+    const noiDung = d.phan?.length ? d.phan.map((p) => run(p.text, { co: 14, dam: p.dam ?? d.dam, nghieng: p.nghieng ?? d.nghieng })).join('') : run(d.text, { co: 14, dam: d.dam, nghieng: d.nghieng })
+    return doan(noiDung, {
+      can: d.giua ? 'center' : 'both', co: 14, sau: 6, dong: 1.2, thut: d.giua ? undefined : 567, truoc: d.truoc,
     })
   }).join('')
   // ── Nơi nhận | quyền hạn, chức vụ, họ tên người ký ──
@@ -194,14 +199,14 @@ function crc32(b: Uint8Array): number {
   for (let i = 0; i < b.length; i++) c = BANG_CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8)
   return (c ^ 0xffffffff) >>> 0
 }
-function nenZip(tep: Record<string, string>): Uint8Array {
+function nenZip(tep: Record<string, string | Uint8Array>): Uint8Array {
   const enc = new TextEncoder()
   const phan: Uint8Array[] = []
   const mucLuc: Uint8Array[] = []
   let viTri = 0
   for (const [ten, noiDung] of Object.entries(tep)) {
     const t = enc.encode(ten)
-    const d = enc.encode(noiDung)
+    const d = typeof noiDung === 'string' ? enc.encode(noiDung) : noiDung
     const crc = crc32(d)
     const dau = new DataView(new ArrayBuffer(30))
     dau.setUint32(0, 0x04034b50, true); dau.setUint16(4, 20, true); dau.setUint16(6, 0x0800, true) // tên tệp UTF-8
@@ -234,14 +239,25 @@ export function taoDocx(vb: VanBanWord): Uint8Array {
   return nenZip(cacTep(vb))
 }
 
-/** Dựng và tải văn bản .docx về máy */
-export function taiDocx(vb: VanBanWord, tenFile: string) {
-  const blob = new Blob([taoDocx(vb) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+const taiBlob = (blob: Blob, tenFile: string) => {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = tenFile.endsWith('.docx') ? tenFile : `${tenFile}.docx`
+  a.download = tenFile
   document.body.appendChild(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+const DUOI_DOCX = (ten: string) => (ten.endsWith('.docx') ? ten : `${ten}.docx`)
+
+/** Dựng và tải văn bản .docx về máy */
+export function taiDocx(vb: VanBanWord, tenFile: string) {
+  taiBlob(new Blob([taoDocx(vb) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), DUOI_DOCX(tenFile))
+}
+
+/** Tải nhiều văn bản .docx gói trong một tệp .zip (VD quyết định cho từng người) */
+export function taiZipDocx(ds: { vb: VanBanWord; tenFile: string }[], tenZip: string) {
+  const tep: Record<string, Uint8Array> = {}
+  for (const x of ds) tep[DUOI_DOCX(x.tenFile.replace(/[\\/:*?"<>|]/g, '-'))] = taoDocx(x.vb)
+  taiBlob(new Blob([nenZip(tep) as BlobPart], { type: 'application/zip' }), tenZip.endsWith('.zip') ? tenZip : `${tenZip}.zip`)
 }

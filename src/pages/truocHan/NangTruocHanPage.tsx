@@ -124,7 +124,7 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
         size={nhung ? 'small' : undefined}
         items={[
           { key: 'ho-so', label: 'Hồ sơ các đơn vị', children: hoSo },
-          ...(!scopeDonViId ? [{ key: 'bo-sung', label: 'Chỉ tiêu bổ sung', children: <ChiTieuBoSungTab nam={nam} datNam={setNam} /> }] : []),
+          ...(!scopeDonViId ? [{ key: 'bo-sung', label: 'Sơ duyệt trình Hội đồng - Chỉ tiêu bổ sung', children: <ChiTieuBoSungTab nam={nam} datNam={setNam} /> }] : []),
           { key: 'da-nang', label: 'Đã nâng trước thời hạn', children: <DaNangTruocHanTab /> },
           { key: 'muc', label: 'Mức nâng theo thành tích', children: <BangMuc suaDuoc={hasPermission('quyDinh', 'write')} /> },
         ]}

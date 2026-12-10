@@ -5,7 +5,8 @@ import { vietHoaDauTu } from './helpers'
 /**
  * Hồ sơ trình Hội đồng xét nâng bậc lương trước thời hạn (theo mẫu năm 2025 của Phòng VHXH):
  * - Excel 4 phụ lục: Pl1 Tổng hợp theo đơn vị; Pl2 Danh sách trong định mức (10 người trả lương được 01 người);
- *   Pl3 Danh sách vượt chỉ tiêu đủ điều kiện (dự phòng - xét bổ sung theo số dư); Pl4 Danh sách để lại.
+ *   Pl3 Danh sách vượt chỉ tiêu đủ điều kiện (dự phòng - xét bổ sung theo số dư); Pl4 Danh sách để lại: chỉ người
+ *   không đủ điều kiện (chuyên viên thẩm định Không đồng ý).
  * - Word: Báo cáo của Phòng VHXH trình Hội đồng (thể thức NĐ 30/2020/NĐ-CP).
  */
 
@@ -204,10 +205,7 @@ export async function xuatExcelHoiDong(nam: number, truongs: TruongHoiDong[], ng
     trangTongHop(nam, truongs, truongPhong),
     trangDanhSach({ ten: 'Pl2. DS theo định mức', tieuDe: 'TỔNG HỢP DANH SÁCH VIÊN CHỨC ĐƠN VỊ SỰ NGHIỆP GIÁO DỤC ĐỀ NGHỊ NÂNG BẬC LƯƠNG TRƯỚC THỜI HẠN', phuDe: `Năm ${nam} - theo định mức (10 người trong danh sách trả lương được 01 người)`, nhoms: theoCap(p.trong), nam, truongPhong, tenTong: 'Tổng số đề nghị theo định mức' }),
     trangDanhSach({ ten: 'Pl3. DS vượt chỉ tiêu', tieuDe: 'TỔNG HỢP DANH SÁCH VIÊN CHỨC ĐỦ ĐIỀU KIỆN - DỰ PHÒNG CHỈ TIÊU XÉT BỔ SUNG THEO SỐ DƯ', phuDe: `Nâng bậc lương trước thời hạn năm ${nam} (vượt định mức của trường, xếp theo thứ tự ưu tiên)`, nhoms: theoCap(p.vuot), cotX: 'Đề xuất bổ sung (theo số dư)', nam, truongPhong, tenTong: 'Tổng số đủ điều kiện vượt chỉ tiêu' }),
-    trangDanhSach({ ten: 'Pl4. DS để lại', tieuDe: 'TỔNG HỢP DANH SÁCH VIÊN CHỨC ĐƠN VỊ SỰ NGHIỆP GIÁO DỤC KHÔNG ĐỀ NGHỊ NÂNG BẬC LƯƠNG TRƯỚC THỜI HẠN', phuDe: `Năm ${nam}`, nhoms: [
-      { ten: `A.|KHÔNG ĐỦ ĐIỀU KIỆN (${p.khongDuDk.length} người)`, ds: p.khongDuDk, chiTieuDe: true },
-      ...(p.deLaiVuot.length ? [{ ten: `B.|KHÔNG ĐỀ NGHỊ DO VƯỢT CHỈ TIÊU CHUNG - trong danh sách vượt chỉ tiêu (${p.deLaiVuot.length} người)`, ds: [], chiTieuDe: true }, ...theoCap(p.deLaiVuot)] : []),
-    ], nam, truongPhong, tenTong: 'Tổng số không đề nghị' }),
+    trangDanhSach({ ten: 'Pl4. DS để lại', tieuDe: 'TỔNG HỢP DANH SÁCH VIÊN CHỨC ĐƠN VỊ SỰ NGHIỆP GIÁO DỤC KHÔNG ĐỦ ĐIỀU KIỆN NÂNG BẬC LƯƠNG TRƯỚC THỜI HẠN', phuDe: `Năm ${nam} (Phòng Văn hóa - Xã hội thẩm định không đồng ý)`, nhoms: theoCap(p.khongDuDk), nam, truongPhong, tenTong: 'Tổng số không đủ điều kiện' }),
   ])
 }
 
@@ -262,7 +260,8 @@ export function taiBaoCaoHoiDong(nam: number, truongs: TruongHoiDong[], nguois: 
       `* Nâng lương trước thời hạn giao thêm theo số dư: tổng số còn dư ${dm} - ${p.trong.length} = ${conDu} người. Có ${p.vuot.length} người vượt định mức của trường đủ điều kiện (dự phòng chỉ tiêu); căn cứ cấp độ thành tích và thứ tự ưu tiên, Phòng Văn hóa - Xã hội đề xuất bổ sung ${boSung.length} người:`,
       ...CAC_CAP.map(dsBoSung),
       { text: '(Phụ lục 3)', giua: true, nghieng: true },
-      `* Không đề nghị nâng lương trước thời hạn: ${p.khongDuDk.length + p.deLaiVuot.length} người, trong đó: không đủ điều kiện ${p.khongDuDk.length} người; vượt chỉ tiêu (xếp theo thứ tự thành tích và thứ tự ưu tiên) ${p.deLaiVuot.length} người. (Phụ lục 4)`,
+      ...(p.deLaiVuot.length ? [`* Vượt chỉ tiêu chưa đề xuất bổ sung (xếp theo thứ tự thành tích và thứ tự ưu tiên): ${p.deLaiVuot.length} người. (Phụ lục 3)`] : []),
+      `* Không đủ điều kiện nâng lương trước thời hạn: ${p.khongDuDk.length} người. (Phụ lục 4)`,
       { text: '3. Phòng Văn hóa - Xã hội đề xuất Hội đồng', dam: true },
       `Sau khi rà soát danh sách và hồ sơ đề nghị nâng lương trước thời hạn của các cơ sở giáo dục công lập, Phòng Văn hóa - Xã hội đề nghị Hội đồng xét nâng bậc lương trước thời hạn phường xem xét nâng bậc lương trước thời hạn năm ${nam} cho ${p.trong.length + boSung.length} người${p.trong.length + boSung.length === dm ? ' (bằng định mức quy định)' : ` (định mức ${dm} người)`}, trong đó:`,
       `- Số người trong định mức: ${p.trong.length} người.`,

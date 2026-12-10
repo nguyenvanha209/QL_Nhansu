@@ -21,6 +21,7 @@ import {
 import { demTheoNhom, ghiChuTheoThamQuyen, noiDungThongBao, sapXepDong, taiWordThongBao, tongHopDanhSach, xuatExcelThongBao } from '@/utils/thongBaoKetQua'
 import { formatDate, formatDatetime } from '@/utils/helpers'
 import { danhDauDaXem, daXemThongBao } from '@/utils/thongBaoDaXem'
+import QuyetDinhCbqlModal from '@/components/QuyetDinhCbqlModal'
 
 const { Title, Text, Paragraph } = Typography
 
@@ -134,6 +135,7 @@ function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky:
   const [ban, setBan] = useState<ThongBaoKetQua | undefined>(daLuu)
   useEffect(() => { setBan(daLuu) }, [daLuu?.updatedAt])
   const daBanHanh = ban?.trangThai === 'DA_BAN_HANH'
+  const [moQd, setMoQd] = useState(false)
 
   const tongHop = (): DongThongBao[] => tongHopDanhSach(loai, nam, ky, {
     deXuats, vienChucs, donVis, chucDanhs, heSoLuongs,
@@ -277,7 +279,14 @@ function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky:
         )}
         <Button icon={<DownloadOutlined />} onClick={() => xuatExcelThongBao(ban)}>Danh sách (Excel)</Button>
         <Button icon={<FileWordOutlined />} onClick={() => taiWordThongBao(ban)}>Thông báo (Word)</Button>
+        {/* Thông báo đã ban hành: Phòng VHXH soạn quyết định của UBND phường cho Hiệu trưởng, Phó Hiệu trưởng */}
+        {daBanHanh && (
+          <Tooltip title={ban.dong.some((d) => d.laCBQL) ? 'Mỗi Hiệu trưởng, Phó Hiệu trưởng trong danh sách một quyết định' : 'Danh sách không có Hiệu trưởng, Phó Hiệu trưởng'}>
+            <Button icon={<FileWordOutlined />} disabled={!ban.dong.some((d) => d.laCBQL)} onClick={() => setMoQd(true)}>Soạn quyết định CBQL ({ban.dong.filter((d) => d.laCBQL).length})</Button>
+          </Tooltip>
+        )}
       </Space>
+      {moQd && daBanHanh && <QuyetDinhCbqlModal tb={ban} onClose={() => setMoQd(false)} />}
       {!daBanHanh && ungVien.some((u) => !ban.dong.some((d) => d.key === u.key)) && (
         <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={`Có ${ungVien.filter((u) => !ban.dong.some((d) => d.key === u.key)).length} người mới đủ điều kiện chưa có trong danh sách - bấm "Tổng hợp lại"`} />
       )}

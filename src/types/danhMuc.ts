@@ -20,6 +20,11 @@ export interface ChucDanhNgheNghiep {
   bangLuong: string
   khoi?: KhoiApDung
   active: boolean
+  /**
+   * Vị trí chưa có quy định chức danh nghề nghiệp (mã "Chưa có"): các mục cùng giá trị này là một chức danh,
+   * mỗi mục một bảng lương - trên hồ sơ hiện một dòng, kế toán tự chọn bảng lương rồi bậc, hệ số theo ngạch cũ
+   */
+  tuChonBang?: string
 }
 
 export interface ViTriViecLam {

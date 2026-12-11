@@ -30,6 +30,10 @@ import { tinhNgayHetBaoLuu, tenHienThiLoaiPhuCap, TEN_PCCV_BAO_LUU, TEN_HS_CHENH
 import { lamMoiNgay } from '@/lib/supabase'
 import { formatDate } from '@/utils/helpers'
 
+/** Giá trị tạm của ô ngạch khi chọn vị trí chưa có chức danh mà chưa chọn bảng lương */
+const TIEN_TO_BANG = '__bang__'
+const THU_TU_BANG = ['A3.1', 'A3.2', 'A2.1', 'A2.2', 'A1', 'A0', 'B', 'C1']
+
 const { Title, Text } = Typography
 
 const KHONG_CHUC_VU = ''
@@ -182,17 +186,29 @@ export default function VienChucFormPage() {
   const watchChucDanhIdRaw = Form.useWatch('chucDanhId', form) as string | undefined
   const duocHuongPctn = coPhuCapThamNien(watchVtvl, chucDanhs.find((c) => c.id === watchChucDanhIdRaw)?.nhom)
 
+  // Vị trí chưa có chức danh (mã "Chưa có"): một dòng cho mỗi vị trí, kế toán chọn bảng lương ở ô riêng.
+  // Chưa chọn bảng thì ô ngạch giữ giá trị tạm "${TIEN_TO_BANG}<vị trí>".
+  const nhomBangDangChon = watchChucDanhIdRaw?.startsWith(TIEN_TO_BANG)
+    ? watchChucDanhIdRaw.slice(TIEN_TO_BANG.length)
+    : chucDanhs.find((c) => c.id === watchChucDanhIdRaw)?.tuChonBang
+  const bangLuongTuChonOptions = nhomBangDangChon
+    ? chucDanhs.filter((c) => c.tuChonBang === nhomBangDangChon && (c.active || c.id === watchChucDanhIdRaw))
+      .sort((a, b) => THU_TU_BANG.indexOf(a.bangLuong) - THU_TU_BANG.indexOf(b.bangLuong))
+      .map((c) => ({ value: c.id, label: `Bảng ${c.bangLuong}` }))
+    : []
   // Ngạch/hạng lọc theo VTVL; ngạch đang gán của hồ sơ cũ luôn được giữ lại để không mất dữ liệu
+  const daCoNhomBang = new Set<string>()
   const chucDanhOptions = chucDanhs
     .filter((c) => c.active)
     .filter((c) => (apDungChoKhoi(khoiChucDanh(c), khoiForm) && chucDanhHopLeVoiVtvl(c.nhom, watchVtvl)) || c.id === watchChucDanhIdRaw)
     .sort(soSanhMaChucDanh)
-    .map((c) => ({
-      value: c.id,
-      label: chucDanhHopLeVoiVtvl(c.nhom, watchVtvl)
-        ? `${c.ma} - ${c.ten}`
-        : `${c.ma} - ${c.ten} (không thuộc VTVL đang chọn)`,
-    }))
+    .flatMap((c) => {
+      const nhan = chucDanhHopLeVoiVtvl(c.nhom, watchVtvl) ? `${c.ma} - ${c.ten}` : `${c.ma} - ${c.ten} (không thuộc VTVL đang chọn)`
+      if (!c.tuChonBang) return [{ value: c.id, label: nhan }]
+      if (daCoNhomBang.has(c.tuChonBang)) return []
+      daCoNhomBang.add(c.tuChonBang)
+      return [{ value: nhomBangDangChon === c.tuChonBang ? watchChucDanhIdRaw! : TIEN_TO_BANG + c.tuChonBang, label: nhan }]
+    })
 
   const pcDangChon = new Set((Form.useWatch('phuCaps', form) as { loaiPhuCapId?: string }[] | undefined ?? []).map((p) => p?.loaiPhuCapId))
   const phuCapOptions = sapXepLoaiPhuCap(loaiPhuCaps.filter((pc) => pc.active))
@@ -933,7 +949,10 @@ export default function VienChucFormPage() {
             >
               {/* Ô bị khoá vẫn bắt được cú bấm (Select của antd là thẻ div) để báo lý do và chỉ đường lập phiếu */}
               <OKhoaLuong khoa={khoaLuong} onBam={baoKhoaLuong}>
-                <Form.Item name="chucDanhId" noStyle rules={[{ required: laBienChe, message: 'Chọn mã ngạch/hạng' }]}>
+                <Form.Item name="chucDanhId" noStyle rules={[
+                  { required: laBienChe, message: 'Chọn mã ngạch/hạng' },
+                  { validator: (_, v?: string) => (v?.startsWith(TIEN_TO_BANG) ? Promise.reject(new Error('Chọn bảng lương cho vị trí chưa có chức danh')) : Promise.resolve()) },
+                ]}>
                   <Select
                     options={chucDanhOptions}
                     placeholder={laBienChe ? 'Chọn chức danh' : 'Không bắt buộc'}
@@ -948,6 +967,26 @@ export default function VienChucFormPage() {
               </OKhoaLuong>
             </Form.Item>
           </Col>
+          {nhomBangDangChon && (
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item
+                label={khoaLuong ? <NhanKhoaLuong ten="Bảng lương" /> : 'Bảng lương'}
+                required
+                extra="Chưa có quy định chức danh nghề nghiệp - chọn bảng lương, bậc, hệ số đang hưởng theo ngạch cũ"
+              >
+                <OKhoaLuong khoa={khoaLuong} onBam={baoKhoaLuong}>
+                  <Select
+                    value={watchChucDanhIdRaw?.startsWith(TIEN_TO_BANG) ? undefined : watchChucDanhIdRaw}
+                    options={bangLuongTuChonOptions}
+                    placeholder="Chọn bảng lương"
+                    disabled={khoaLuong}
+                    onChange={(v: string) => { form.setFieldsValue({ chucDanhId: v, bacLuongId: undefined }); form.validateFields(['chucDanhId']).catch(() => {}) }}
+                    style={{ width: '100%' }}
+                  />
+                </OKhoaLuong>
+              </Form.Item>
+            </Col>
+          )}
           {laBienChe && (
             <>
               <Col xs={24} sm={12} md={8}>
@@ -1245,8 +1284,8 @@ export default function VienChucFormPage() {
                 <Form.Item name="bacLuongId" noStyle rules={[{ required: laBienChe && !isEdit, message: 'Chọn bậc lương' }]}>
                   <Select
                     options={bacLuongOptions}
-                    placeholder={watchChucDanhId ? (laBienChe ? 'Chọn bậc lương' : 'Không bắt buộc') : 'Chọn chức danh trước'}
-                    disabled={!watchChucDanhId || khoaLuong}
+                    placeholder={!watchChucDanhId ? 'Chọn chức danh trước' : String(watchChucDanhId).startsWith(TIEN_TO_BANG) ? 'Chọn bảng lương trước' : laBienChe ? 'Chọn bậc lương' : 'Không bắt buộc'}
+                    disabled={!watchChucDanhId || String(watchChucDanhId).startsWith(TIEN_TO_BANG) || khoaLuong}
                     allowClear={!laBienChe && !khoaLuong}
                     showSearch
                     optionFilterProp="label"

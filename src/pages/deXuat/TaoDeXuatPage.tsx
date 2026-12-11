@@ -368,6 +368,7 @@ export default function TaoDeXuatPage() {
         k?.quaTrinh.forEach((q) => {
           if (q.tyLe < 5 || !q.mocXet || !q.thoiGianHuong) loi.push(`${ten}: dòng quá trình hưởng chưa đủ tỷ lệ, mốc xét, thời gian hưởng`)
         })
+        if (trinh && !k?.ngayTotNghiep) loi.push(`${ten}: chưa khai ngày tốt nghiệp (bắt buộc)`)
         if (trinh && k?.batDauBhxh) {
           const dc = doiChieuTongBhxh(k)
           if (!dc) loi.push(`${ten}: nhập tổng thời gian tham gia BHXH theo sổ / VNeID để đối chiếu`)
@@ -900,7 +901,7 @@ function KhaiLanDauModal({ ten, khai, denNgay, loaiDonVi, onHuy, onLuu }: {
       <Row gutter={[12, 8]}>
         <Col xs={24} sm={8}><Text type="secondary" style={{ fontSize: 13 }}>Ngày tuyển dụng viên chức</Text><DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} value={d(k.ngayTuyenDung)} onChange={(v) => doi({ ngayTuyenDung: v?.format('YYYY-MM-DD'), huongTu: huongTuMacDinh(v?.format('YYYY-MM-DD')) })} /></Col>
         <Col xs={24} sm={8}><Text type="secondary" style={{ fontSize: 13 }}>Trình độ chuyên môn</Text><Input value={k.trinhDo} onChange={(e) => doi({ trinhDo: e.target.value })} placeholder="VD Đại học SPMN" /></Col>
-        <Col xs={24} sm={8}><Text type="secondary" style={{ fontSize: 13 }}>Ngày tốt nghiệp</Text><DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} value={d(k.ngayTotNghiep)} onChange={(v) => doi({ ngayTotNghiep: v?.format('YYYY-MM-DD') })} /></Col>
+        <Col xs={24} sm={8}><Text type="secondary" style={{ fontSize: 13 }}>Ngày tốt nghiệp <Text type="danger">*</Text></Text><DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} status={k.ngayTotNghiep ? undefined : 'error'} placeholder="Bắt buộc" value={d(k.ngayTotNghiep)} onChange={(v) => doi({ ngayTotNghiep: v?.format('YYYY-MM-DD') })} /></Col>
         <Col span={24}>
           <Text strong style={{ fontSize: 13.5 }}>Quá trình giảng dạy, giáo dục có đóng BHXH bắt buộc</Text>
           <Text type="secondary" style={{ fontSize: 12.5 }}> - theo sổ BHXH; đóng không liên tục (không tham gia BHXH, nghỉ không lương, thời gian làm nhân viên…) thì khai từng giai đoạn, khoảng giữa không được tính</Text>

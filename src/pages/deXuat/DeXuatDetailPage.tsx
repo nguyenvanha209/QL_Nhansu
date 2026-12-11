@@ -110,7 +110,7 @@ export default function DeXuatDetailPage() {
         if (!k) return null
         return (
           <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>
-            <div>Tuyển dụng: <b>{k.ngayTuyenDung ? formatDate(k.ngayTuyenDung) : '-'}</b> · {k.trinhDo || 'chưa ghi trình độ'}{k.ngayTotNghiep ? ` (TN ${formatDate(k.ngayTotNghiep)})` : ''}</div>
+            <div>Tuyển dụng: <b>{k.ngayTuyenDung ? formatDate(k.ngayTuyenDung) : '-'}</b> · {k.trinhDo || 'chưa ghi trình độ'}{k.ngayTotNghiep ? ` (TN ${formatDate(k.ngayTotNghiep)})` : <span style={{ color: '#cf1322' }}> · chưa khai ngày tốt nghiệp</span>}</div>
             {cacGiaiDoan(k).length > 1
               ? <div>Đóng BHXH giảng dạy: {cacGiaiDoan(k).map((g, i) => <div key={i} style={{ paddingLeft: 10 }}>- <b>{thangVN(g.tu)} - {g.den ? thangVN(g.den) : 'nay'}</b>{g.noiDung ? ` (${g.noiDung})` : ''}</div>)}
                   {kiemTraGiaiDoan(cacGiaiDoan(k)).gianDoan.map((g) => <div key={g.tu} style={{ paddingLeft: 10, color: '#d46b08' }}>Gián đoạn {thangVN(g.tu)} - {thangVN(g.den)} ({g.soThang} tháng, không tính)</div>)}</div>

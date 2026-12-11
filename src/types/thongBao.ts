@@ -1,3 +1,4 @@
+import type { MinhChung } from '@/lib/minhChung'
 // Thông báo kết quả nâng lương, phụ cấp thâm niên của UBND phường (Phòng VH-XH tham mưu) - 2 kỳ/năm:
 // tháng 6 cho 6 tháng đầu năm, tháng 12 cho 6 tháng cuối năm (Công văn hướng dẫn của Phòng VH-XH).
 // Ba loại theo mẫu: (1) nâng bậc lương thường xuyên kèm phụ cấp thâm niên vượt khung,
@@ -117,6 +118,8 @@ export interface ThongBaoKetQua {
   nguoiLap?: string
   banHanhLuc?: string
   nguoiBanHanh?: string
+  /** Bản thông báo đã ký số (PDF) do Phòng VHXH tải lên để các trường tra cứu */
+  fileKySo?: MinhChung[]
   createdAt: string
   updatedAt: string
 }

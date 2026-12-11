@@ -22,6 +22,7 @@ import { demTheoNhom, ghiChuTheoThamQuyen, noiDungThongBao, sapXepDong, taiWordT
 import { formatDate, formatDatetime } from '@/utils/helpers'
 import { danhDauDaXem, daXemThongBao } from '@/utils/thongBaoDaXem'
 import QuyetDinhCbqlModal from '@/components/QuyetDinhCbqlModal'
+import MinhChungField, { DanhSachMinhChung } from '@/components/MinhChungField'
 
 const { Title, Text, Paragraph } = Typography
 
@@ -145,6 +146,7 @@ function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky:
   const thongBaos = useThongBaoStore((s) => s.thongBaos)
   const luuThongBao = useThongBaoStore((s) => s.luuThongBao)
   const xoaThongBao = useThongBaoStore((s) => s.xoaThongBao)
+  const ganFileKySo = useThongBaoStore((s) => s.ganFileKySo)
   const deXuats = useDeXuatStore((s) => s.deXuats)
   const vienChucs = useVienChucStore((s) => s.vienChucs)
   const donVis = useDanhMucStore((s) => s.donVis)
@@ -309,6 +311,14 @@ function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky:
         </Tooltip>
       </Space>
       {moQd && daBanHanh && <QuyetDinhCbqlModal tb={ban} onClose={() => setMoQd(false)} />}
+      {daBanHanh && daLuu && (
+        <Card size="small" style={{ marginBottom: 12 }} title="Bản thông báo đã ký số (để các trường tra cứu)">
+          {coSoan || coBanHanh
+            ? <MinhChungField value={daLuu.fileKySo} onChange={(v) => ganFileKySo(daLuu.id, v)} taiLenBoi={currentUser?.fullName ?? ''} />
+            : <DanhSachMinhChung value={daLuu.fileKySo} />}
+          {!daLuu.fileKySo?.length && <Text type="warning" style={{ display: 'block', marginTop: 6, fontSize: 13 }}>Chưa tải bản ký số lên - các trường mới chỉ xem được trích ngang và danh sách.</Text>}
+        </Card>
+      )}
       {!daBanHanh && ungVien.some((u) => !ban.dong.some((d) => d.key === u.key)) && (
         <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={`Có ${ungVien.filter((u) => !ban.dong.some((d) => d.key === u.key)).length} người mới đủ điều kiện chưa có trong danh sách - bấm "Tổng hợp lại"`} />
       )}
@@ -536,7 +546,11 @@ function XemThongBao() {
                 <Descriptions size="small" bordered column={{ xs: 1, md: 2 }} style={{ marginBottom: 12 }}>
                   <Descriptions.Item label="Thông báo">Số {tb.soThongBao}/TB-UBND ngày {formatDate(tb.ngayThongBao)}</Descriptions.Item>
                   <Descriptions.Item label="Người ký">TM. UBND - Chủ tịch {tb.nguoiKy}</Descriptions.Item>
-                  <Descriptions.Item label="Nội dung" span={2}>{noiDungThongBao(tb).tieuDe}</Descriptions.Item>
+                  <Descriptions.Item label="Trích yếu" span={2}>{noiDungThongBao(tb).tieuDe}</Descriptions.Item>
+                  <Descriptions.Item label="Ban hành" span={2}>{formatDatetime(tb.banHanhLuc)}{tb.nguoiBanHanh ? ` - ${tb.nguoiBanHanh}` : ''}</Descriptions.Item>
+                  <Descriptions.Item label="Văn bản đã ký số" span={2}>
+                    {tb.fileKySo?.length ? <DanhSachMinhChung value={tb.fileKySo} /> : <Text type="secondary">Phòng VHXH chưa tải bản ký số lên</Text>}
+                  </Descriptions.Item>
                   {capTruong && (
                     <Descriptions.Item label={TEN_CAP_TB[capTruong].danhSach} span={2}>
                       {tb.dong.filter((d) => d.cap === capTruong).length} người, trong đó {truong?.ten}: <b>{tb.dong.filter((d) => d.donViId === scopeDonViId).length}</b> người
@@ -544,8 +558,9 @@ function XemThongBao() {
                   )}
                 </Descriptions>
                 <Space style={{ marginBottom: 12 }} wrap>
-                  <Button icon={<DownloadOutlined />} onClick={() => xuatExcelThongBao(tb, capTruong)}>Danh sách (Excel)</Button>
-                  <Button icon={<FileWordOutlined />} onClick={() => taiWordThongBao(tb)}>Thông báo (Word)</Button>
+                  <Button icon={<DownloadOutlined />} onClick={() => xuatExcelThongBao(tb, capTruong)}>{capTruong ? `Danh sách mềm cấp ${TEN_CAP_TB[capTruong].danhSach.replace('Các trường ', '')} (Excel)` : 'Danh sách (Excel)'}</Button>
+                  {/* Tài khoản trường không tải bản Word dự thảo - tra cứu bằng bản đã ký số */}
+                  {!scopeDonViId && <Button icon={<FileWordOutlined />} onClick={() => taiWordThongBao(tb)}>Thông báo (Word)</Button>}
                 </Space>
                 <BangDanhSach tb={tb} chiCap={capTruong} truongMinh={scopeDonViId ?? undefined} />
               </>

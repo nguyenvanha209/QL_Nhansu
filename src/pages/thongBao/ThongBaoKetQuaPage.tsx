@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Card, Typography, Select, Segmented, Tabs, Button, Space, Table, Tag, Alert, Input, DatePicker, App, Empty, Row, Col,
-  Statistic, Badge, Tooltip, Descriptions,
+  Statistic, Badge, Tooltip, Descriptions, Dropdown,
 } from 'antd'
 import {
   SyncOutlined, SaveOutlined, SendOutlined, DownloadOutlined, FileWordOutlined, DeleteOutlined, RollbackOutlined,
@@ -50,6 +50,10 @@ function QuanLyThongBao() {
   const thongBaos = useThongBaoStore((s) => s.thongBaos)
   const deXuats = useDeXuatStore((s) => s.deXuats)
   const donVis = useDanhMucStore((s) => s.donVis)
+  // Soạn quyết định CBQL: chọn từ mọi thông báo đã ban hành, không phụ thuộc thẻ / kỳ đang mở
+  const daBanHanhs = useMemo(() => thongBaos.filter((t) => t.trangThai === 'DA_BAN_HANH')
+    .sort((a, b) => (b.ngayThongBao || b.updatedAt).localeCompare(a.ngayThongBao || a.updatedAt)), [thongBaos])
+  const [tbQd, setTbQd] = useState<ThongBaoKetQua | undefined>()
 
   // Phiếu trong kỳ còn đang ở các bước trước - nhắc để không bỏ sót người khi tổng hợp
   const conDangXuLy = useMemo(() => {
@@ -80,6 +84,22 @@ function QuanLyThongBao() {
             onChange={(v) => setKy({ nam, ky: v })}
             options={[{ value: 'H1', label: '6 tháng đầu năm' }, { value: 'H2', label: '6 tháng cuối năm' }]}
           />
+          <Tooltip title={daBanHanhs.length ? 'Chọn thông báo đã ban hành để soạn quyết định cho Hiệu trưởng, Phó Hiệu trưởng' : 'Chưa có thông báo nào được ban hành'}>
+            <Dropdown
+              disabled={!daBanHanhs.length}
+              trigger={['click']}
+              menu={{
+                items: daBanHanhs.map((t) => ({
+                  key: t.id,
+                  disabled: !t.dong.some((d) => d.laCBQL),
+                  label: `TB số ${t.soThongBao}/TB-UBND - ${LOAI_THONG_BAO_KQ[t.loai].tenNgan} ${tenKy(t.ky, t.nam)} (${t.dong.filter((d) => d.laCBQL).length} CBQL)`,
+                })),
+                onClick: ({ key }) => setTbQd(daBanHanhs.find((t) => t.id === key)),
+              }}
+            >
+              <Button type="primary" icon={<FileWordOutlined />}>Soạn quyết định CBQL</Button>
+            </Dropdown>
+          </Tooltip>
         </Space>
       </div>
       <Alert
@@ -111,6 +131,7 @@ function QuanLyThongBao() {
           }
         })}
       />
+      {tbQd && <QuyetDinhCbqlModal tb={tbQd} onClose={() => setTbQd(undefined)} />}
     </Card>
   )
 }

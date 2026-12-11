@@ -12,7 +12,7 @@ import { useVienChucStore } from '@/store/vienChucStore'
 import { nghiHuuSauMoc, ghiChuNghiHuu } from '@/utils/nghiHuuTrongKy'
 import { useAuth } from '@/hooks/useAuth'
 import { usePhamVi } from '@/hooks/usePhamVi'
-import { ngayDu5Nam, cacGiaiDoan, kiemTraGiaiDoan, quaTrinhLech } from '@/utils/pctnLanDau'
+import { ngayDu5Nam, cacGiaiDoan, kiemTraGiaiDoan, quaTrinhLech, doiChieuTongBhxh } from '@/utils/pctnLanDau'
 import { formatDate, vietHoaDauTu } from '@/utils/helpers'
 import ThongBaoTraLai from '@/components/ThongBaoTraLai'
 import { TEN_BO_SUNG, TEN_DANH_HIEU_TAP_THE, TEN_XEP_LOAI_DANG, TRANG_THAI_LABELS, TRANG_THAI_COLORS, LOAI_DE_XUAT_LABELS, LOAI_CAN_MINH_CHUNG, trangDanhSachCuaLoai, laHoSoNangLuong, coDoiLuong, truongSuaDuoc, laTraLaiTruong, TEN_THAM_DINH, MAU_THAM_DINH, duocGhiHoSo } from '@/types/deXuat'
@@ -117,6 +117,12 @@ export default function DeXuatDetailPage() {
               : <div>Đóng BHXH giảng dạy từ: <b>{thangVN(k.batDauBhxh)}</b>{cacGiaiDoan(k)[0]?.den ? <> đến <b>{thangVN(cacGiaiDoan(k)[0].den)}</b></> : null}</div>}
             <div>Không tính: tập sự {k.thangTapSu} tháng{k.thangKhongTinhKhac ? `, ${k.lyDoKhongTinh || 'khác'} ${k.thangKhongTinhKhac} tháng` : ''}</div>
             <div>Đủ 5 năm: <b>{ngayDu5Nam(k) ? formatDate(ngayDu5Nam(k)!) : '-'}</b></div>
+            {(() => {
+              // Đối chiếu tổng thời gian tham gia BHXH trên sổ / VNeID với các giai đoạn đã khai
+              const dc = doiChieuTongBhxh(k)
+              if (!dc) return <div style={{ color: '#8c8c8c', fontSize: 12.5 }}>Chưa nhập tổng BHXH trên sổ để đối chiếu</div>
+              return <div style={{ fontSize: 12.5, color: dc.nhieuHon ? '#cf1322' : dc.itHon ? '#d46b08' : '#389e0d', fontWeight: dc.nhieuHon ? 600 : undefined }}>{dc.moTa}</div>
+            })()}
           </div>
         )
       },

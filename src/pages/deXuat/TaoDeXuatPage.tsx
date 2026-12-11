@@ -27,7 +27,7 @@ import { lamMoiNgay } from '@/lib/supabase'
 import { chonBanDangHuong } from '@/utils/phuCapDangHuong'
 import type { MinhChung } from '@/lib/minhChung'
 import { duocLapPhieu, conTruocNghiHuu, ngayHuongHuu, nghiHuuSauMoc, mocDuocXet, batDauKyHienTai, themGhiChuNghiHuu, ghiChuNghiHuu } from '@/utils/nghiHuuTrongKy'
-import { goiYQuaTrinh, huongTuMacDinh, ngayDu5Nam, dongCuoi, ghiChuMacDinh, thangTapSuCua, tapSuToiDa, GHI_CHU_DU_5_NAM, cacGiaiDoan, kiemTraGiaiDoan, soThangGiaiDoan } from '@/utils/pctnLanDau'
+import { goiYQuaTrinh, huongTuMacDinh, ngayDu5Nam, dongCuoi, ghiChuMacDinh, thangTapSuCua, tapSuToiDa, GHI_CHU_DU_5_NAM, cacGiaiDoan, kiemTraGiaiDoan, soThangGiaiDoan, doiChieuTongBhxh } from '@/utils/pctnLanDau'
 
 const { Title, Text } = Typography
 
@@ -368,6 +368,11 @@ export default function TaoDeXuatPage() {
         k?.quaTrinh.forEach((q) => {
           if (q.tyLe < 5 || !q.mocXet || !q.thoiGianHuong) loi.push(`${ten}: dòng quá trình hưởng chưa đủ tỷ lệ, mốc xét, thời gian hưởng`)
         })
+        if (trinh && k?.batDauBhxh) {
+          const dc = doiChieuTongBhxh(k)
+          if (!dc) loi.push(`${ten}: nhập tổng thời gian tham gia BHXH theo sổ / VNeID để đối chiếu`)
+          else if (dc.nhieuHon) loi.push(`${ten}: ${dc.moTa}`)
+        }
         if (trinh && !r.minhChung?.length) loi.push(`${ten}: đính kèm minh chứng riêng (bằng cấp, QĐ tuyển dụng, QĐ lương, quá trình BHXH)`)
         return
       }
@@ -920,6 +925,22 @@ function KhaiLanDauModal({ ten, khai, denNgay, loaiDonVi, onHuy, onLuu }: {
             {kt.chongLan && <Tag color="red">Các giai đoạn bị chồng thời gian - kiểm tra lại</Tag>}
             {kt.moGiua && <Tag color="red">Giai đoạn chưa ghi tháng kết thúc nhưng vẫn còn giai đoạn sau</Tag>}
           </Space>
+          {/* Đối chiếu với dòng "Tổng thời gian tham gia" trên sổ / VNeID - bắt lỗi khai thiếu khoảng gián đoạn */}
+          <div style={{ marginTop: 8, padding: '6px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+            <Space wrap size={[8, 4]} align="center">
+              <Text style={{ fontSize: 13 }}>Tổng thời gian tham gia BHXH trên sổ / VNeID:</Text>
+              <InputNumber size="small" min={0} max={60} style={{ width: 70 }} value={k.tongBhxhSo?.nam} onChange={(v) => doi({ tongBhxhSo: v == null ? undefined : { nam: v, thang: k.tongBhxhSo?.thang, denThang: k.tongBhxhSo?.denThang ?? denThang } })} />
+              <Text style={{ fontSize: 13 }}>năm</Text>
+              <InputNumber size="small" min={0} max={11} style={{ width: 64 }} placeholder="-" disabled={k.tongBhxhSo == null} value={k.tongBhxhSo?.thang} onChange={(v) => k.tongBhxhSo && doi({ tongBhxhSo: { ...k.tongBhxhSo, thang: v ?? undefined } })} />
+              <Text style={{ fontSize: 13 }}>tháng, tính đến tháng</Text>
+              <DatePicker size="small" picker="month" format="MM/YYYY" style={{ width: 110 }} disabled={k.tongBhxhSo == null} value={k.tongBhxhSo?.denThang ? dayjs(`${k.tongBhxhSo.denThang}-01`) : null} onChange={(v) => k.tongBhxhSo && v && doi({ tongBhxhSo: { ...k.tongBhxhSo, denThang: v.format('YYYY-MM') } })} />
+            </Space>
+            {(() => {
+              const dc = doiChieuTongBhxh(k)
+              if (!dc) return <Text type="secondary" style={{ display: 'block', fontSize: 12.5 }}>Bắt buộc khi trình phiếu. Sổ chỉ ghi số năm thì để trống ô tháng; "tính đến" là tháng in sổ hoặc chụp màn hình VNeID.</Text>
+              return <Text type={dc.nhieuHon ? 'danger' : dc.itHon ? 'warning' : 'success'} style={{ display: 'block', fontSize: 13 }}>{dc.moTa}</Text>
+            })()}
+          </div>
         </Col>
         <Col xs={12} sm={4}><Text type="secondary" style={{ fontSize: 13 }}>Tập sự (tháng)</Text><InputNumber min={0} max={tapSuToiDa(loaiDonVi)} style={{ width: '100%' }} value={k.thangTapSu} onChange={(v) => doi({ thangTapSu: v ?? 0 })} /></Col>
         <Col xs={12} sm={4}><Text type="secondary" style={{ fontSize: 13 }}>Không tính khác (tháng)</Text><InputNumber min={0} max={240} style={{ width: '100%' }} value={k.thangKhongTinhKhac} onChange={(v) => doi({ thangKhongTinhKhac: v ?? 0 })} /></Col>

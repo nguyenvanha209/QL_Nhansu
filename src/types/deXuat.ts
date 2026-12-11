@@ -40,6 +40,11 @@ export interface KhaiPctnLanDau {
    * thời gian làm nhân viên…). Có thì thay cho `batDauBhxh`; khoảng giữa các giai đoạn không được tính.
    */
   giaiDoanBhxh?: GiaiDoanBhxh[]
+  /**
+   * Tổng thời gian tham gia BHXH ghi trên sổ / VNeID ("Tổng thời gian tham gia: … năm … tháng") và tháng tính đến
+   * (tháng in sổ, chụp màn hình) - để đối chiếu với các giai đoạn đã khai, phát hiện khai thiếu gián đoạn
+   */
+  tongBhxhSo?: { nam: number; thang?: number; denThang: string }
   thangTapSu: number
   /** Thời gian không tính khác (nghỉ không lương, ốm đau quá hạn, đi học quá hạn…) - số tháng */
   thangKhongTinhKhac: number

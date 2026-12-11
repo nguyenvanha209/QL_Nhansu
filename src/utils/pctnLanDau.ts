@@ -84,6 +84,41 @@ export function ngayDuSoThang(k: KhaiDu5Nam, can: number): string | undefined {
 /** Ngày đủ 5 năm (60 tháng) thời gian tính hưởng - xem `ngayDuSoThang` */
 export const ngayDu5Nam = (k: KhaiDu5Nam): string | undefined => ngayDuSoThang(k, 60)
 
+export interface DoiChieuTongBhxh {
+  /** Số tháng các giai đoạn đã khai, tính đến tháng ghi trên sổ */
+  khai: number
+  /** Tổng trên sổ (chỉ ghi năm thì là khoảng năm*12 … năm*12+11) */
+  soTu: number
+  soDen: number
+  /** Khai nhiều hơn sổ - chắc chắn sai (thường là thiếu khoảng gián đoạn) */
+  nhieuHon: number
+  /** Sổ nhiều hơn khai - phần không tính (làm việc khác, không giảng dạy…), cần chuyên viên xem lại */
+  itHon: number
+  moTa: string
+}
+
+/**
+ * Đối chiếu các giai đoạn đã khai với tổng thời gian tham gia BHXH trên sổ / VNeID. Các giai đoạn khai chỉ gồm thời
+ * gian giảng dạy nên không được vượt tổng trên sổ (cho lệch 1 tháng vì tháng hiện tại có thể chưa ghi nhận).
+ */
+export function doiChieuTongBhxh(k: Pick<KhaiPctnLanDau, 'batDauBhxh' | 'giaiDoanBhxh' | 'tongBhxhSo'>): DoiChieuTongBhxh | undefined {
+  const t = k.tongBhxhSo
+  if (!t || !laThang(t.denThang) || !(t.nam >= 0)) return undefined
+  const khai = cacGiaiDoan(k).filter((g) => g.tu <= t.denThang).reduce((s, g) => s + soThangGiaiDoan(g, t.denThang), 0)
+  const soTu = t.nam * 12 + (t.thang ?? 0)
+  const soDen = t.thang == null ? t.nam * 12 + 11 : soTu
+  const nhieuHon = Math.max(0, khai - soDen - 1)
+  const itHon = Math.max(0, soTu - khai)
+  const tv = `${t.denThang.slice(5, 7)}/${t.denThang.slice(0, 4)}`
+  const so = `${t.nam} năm${t.thang != null ? ` ${t.thang} tháng` : ''}`
+  const moTa = nhieuHon
+    ? `Khai ${khai} tháng, nhiều hơn tổng trên sổ BHXH (${so} đến ${tv}) - kiểm tra lại các khoảng gián đoạn`
+    : itHon
+      ? `Sổ BHXH ${so} đến ${tv}, khai giảng dạy ${khai} tháng - ${itHon} tháng không tính (làm việc khác, không giảng dạy…), xem lại`
+      : `${t.thang == null ? "Không vượt tổng" : "Khớp tổng"} trên sổ BHXH (${so} đến ${tv}, khai ${khai} tháng)`
+  return { khai, soTu, soDen, nhieuHon, itHon, moTa }
+}
+
 /** Diễn giải các giai đoạn ngắn gọn: "03/2015-08/2018; 01/2019-nay" */
 export function dienGiaiGiaiDoan(k: Pick<KhaiPctnLanDau, 'batDauBhxh' | 'giaiDoanBhxh'>): string {
   const t = (ym: string) => `${ym.slice(5, 7)}/${ym.slice(0, 4)}`

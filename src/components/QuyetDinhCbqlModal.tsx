@@ -49,8 +49,7 @@ export default function QuyetDinhCbqlModal({ tb, onClose }: { tb: ThongBaoKetQua
       <Button key="z" type="primary" icon={<DownloadOutlined />} disabled={!ds.length} onClick={() => taiTatCaQuyetDinh(tb, ds.map((d) => ({ d, gioiTinh: gioiTinh(d) })), tt)}>Tải tất cả ({ds.length} quyết định, .zip)</Button>,
     ]}>
       <Alert type="info" showIcon style={{ marginBottom: 12 }}
-        title={`Dữ liệu trộn từ danh sách kèm Thông báo số ${tb.soThongBao}/TB-UBND ngày ${formatDate(tb.ngayThongBao)} (đã ban hành): Hiệu trưởng, Phó Hiệu trưởng - UBND phường ra quyết định.`}
-        description="Mỗi người một quyết định theo mẫu của UBND phường (QĐ 1483, 1495/QĐ-UBND năm 2026). Căn cứ đã cập nhật văn bản còn hiệu lực; kiểm tra lại trước khi trình ký." />
+        title={`Dữ liệu trộn từ danh sách kèm Thông báo số ${tb.soThongBao}/TB-UBND ngày ${formatDate(tb.ngayThongBao)} (đã ban hành): Hiệu trưởng, Phó Hiệu trưởng - UBND phường ra quyết định.`} />
       <Row gutter={[12, 8]} style={{ marginBottom: 8 }}>
         <Col xs={24} sm={6}><Text type="secondary" style={{ fontSize: 13 }}>Ngày ký</Text><DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Để trống" value={ngay ? dayjs(ngay) : null} onChange={(v) => setNgay(v?.format('YYYY-MM-DD'))} /></Col>
         <Col xs={24} sm={8}><Text type="secondary" style={{ fontSize: 13 }}>Thẩm quyền ký</Text><Select style={{ width: '100%' }} value={kieuKy} onChange={setKieuKy} options={[{ value: 'CT', label: 'CHỦ TỊCH' }, { value: 'PCT', label: 'KT. CHỦ TỊCH - PHÓ CHỦ TỊCH' }]} /></Col>

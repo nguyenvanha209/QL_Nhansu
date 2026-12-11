@@ -28,6 +28,7 @@ import LichSuQuyMoDrawer from '@/pages/thongTinTruong/LichSuQuyMoDrawer'
 import { HANG_TRUONG_LABELS, getHangTruong } from '@/utils/hangTruong'
 import { logAction } from '@/utils/auditLogger'
 import { exportToExcel } from '@/utils/exportExcel'
+import RaSoatTt100Tab from '@/pages/baoCao/RaSoatTt100Tab'
 import { formatDatetime, tenDonViIn } from '@/utils/helpers'
 import {
   type CapHoc, type ChucDanhTra, type DongDinhMuc, type KetQuaDinhMuc, type DongPhanBoKiem, type TongNhom,
@@ -86,7 +87,8 @@ export default function QuyMoDinhMucPage() {
   // Báo cáo chi tiết theo cấp học (trước đây ở trang Báo cáo): Quản trị, Phòng VHXH, Lãnh đạo
   const xemCapHoc = laQuanTri || isVHXH || isLanhDao
   const theUrl = params.get('tab')
-  const the = xemCapHoc && (theUrl === 'cap-hoc' || theUrl === 'chuc-danh') ? theUrl : 'tong-hop'
+  // Rà soát định mức TT 100 (trước ở trang Báo cáo): cấp phường thấy ở thẻ của trang; tài khoản trường ở thẻ trong trang trường
+  const the = (xemCapHoc && (theUrl === 'cap-hoc' || theUrl === 'chuc-danh')) || (!scopeDonViId && theUrl === 'tt100') ? theUrl! : 'tong-hop'
   const chonThe = (k: string) => setParams(k === 'tong-hop' ? {} : { tab: k }, { replace: true })
   const [namHoc, setNamHoc] = useState(namHocHienHanh)
   const [chon, setChon] = useState<string | undefined>()
@@ -135,6 +137,7 @@ export default function QuyMoDinhMucPage() {
       {donVi ? (
         <ChiTietTruong
           key={`${donVi.id}-${namHoc}`}
+          theDau={scopeDonViId && theUrl === 'tt100' ? 'tt100' : undefined}
           donVi={donVi}
           namHoc={namHoc}
           onBack={scopeDonViId ? undefined : () => setChon(undefined)}
@@ -151,6 +154,7 @@ export default function QuyMoDinhMucPage() {
               { key: 'cap-hoc', label: 'Báo cáo chi tiết theo cấp học', children: <BaoCaoDinhMucCapHoc namHoc={namHoc} /> },
               { key: 'chuc-danh', label: 'Chức danh & bậc nghề nghiệp (NĐ 232)', children: <ChucDanhBacNgheNghiep truongs={truongs} /> },
             ] : []),
+            { key: 'tt100', label: 'Rà soát định mức TT 100', children: <RaSoatTt100Tab /> },
           ]}
         />
       )}
@@ -394,10 +398,11 @@ function TongHopPhuong({ truongs, namHoc, onChon, onXemCapHoc }: { truongs: DonV
 
 // ───────────────────────────── Chi tiết một trường ─────────────────────────────
 
-function ChiTietTruong({ donVi, namHoc, onBack }: { donVi: DonVi; namHoc: string; onBack?: () => void }) {
+function ChiTietTruong({ donVi, namHoc, onBack, theDau }: { donVi: DonVi; namHoc: string; onBack?: () => void; theDau?: string }) {
   const { message } = App.useApp()
   const navigate = useNavigate()
   const { currentUser, hasPermission, scopeDonViId } = useAuth()
+  const laTaiKhoanTruong = !!scopeDonViId
   const cap = donVi.loai as CapHoc
   const id = idQuyMo(donVi.id, namHoc)
   const quyMoDaLuu = useDanhMucStore((s) => s.quyMoTruongs.find((q) => q.id === id))
@@ -518,6 +523,8 @@ function ChiTietTruong({ donVi, namHoc, onBack }: { donVi: DonVi; namHoc: string
       children: <ThePhanMon cap={cap} nhanSu={nhanSu} kq={kq} coTheSua={coTheSuaMon} donVi={donVi} nhap={quyMoTinh} />,
     },
     { key: 'chucDanh', label: 'Chức danh & bậc nghề nghiệp (NĐ 232)', children: <ChucDanhBacNgheNghiep truongs={[donVi]} /> },
+    // Tài khoản trường: rà soát, xác nhận định mức TT 100 theo đợt của thành phố
+    ...(laTaiKhoanTruong ? [{ key: 'tt100', label: 'Rà soát định mức TT 100', children: <RaSoatTt100Tab /> }] : []),
   ]
 
   return (
@@ -556,7 +563,7 @@ function ChiTietTruong({ donVi, namHoc, onBack }: { donVi: DonVi; namHoc: string
         </Space>
       </div>
       {daDoi && <Alert type="warning" showIcon style={{ marginBottom: 8 }} title="Có điều chỉnh chưa lưu - số liệu định mức đang tính theo bản đang nhập" />}
-      <Tabs items={items} />
+      <Tabs items={items} defaultActiveKey={theDau} />
       <LichSuQuyMoDrawer
         open={moLichSu}
         onClose={() => setMoLichSu(false)}

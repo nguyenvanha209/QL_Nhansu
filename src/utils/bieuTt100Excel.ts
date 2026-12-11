@@ -11,7 +11,7 @@ export interface TruongTongHop { cap: CapHoc; dv: { ten: string }; xacNhan?: unk
 const lam1 = (v: number) => Math.round(v * 10) / 10
 const cong = (a: number | null, b: number | null | undefined) => (b == null ? a : (a ?? 0) + b)
 
-export interface DongCap { k: string; nhom: NhomTt100; ten: string; cha?: string; dmChung?: boolean; dm: number; dmCu: number | null; cm: number | null; cmVC: number | null; cmHD: number | null; cl: number | null }
+export interface DongCap { k: string; nhom: NhomTt100; ten: string; cha?: string; dmChung?: boolean; danhSo?: boolean; dm: number; dmCu: number | null; cm: number | null; cmVC: number | null; cmHD: number | null; cl: number | null }
 export interface TongHopCap { cap: CapHoc; soTruong: number; daGui: number; truongs: { ten: string; kq: KetQuaTt100 }[]; dong: DongCap[]; tong: { dm: number; dmCu: number; cm: number; cl: number; cmNgoai: number; cmToanTruong: number; cmVC: number; cmHD: number } }
 
 /** Cộng từng vị trí của các trường cùng cấp học: biểu tổng hợp toàn phường theo cấp cho Phòng VHXH */
@@ -31,7 +31,7 @@ export function tongHopTheoCap(ds: TruongTongHop[]): TongHopCap[] {
       for (const d of k.kq.dong) {
         if (!m.has(d.key)) thuTu.splice(truoc ? thuTu.indexOf(truoc) + 1 : 0, 0, d.key)
         truoc = d.key
-        const c = m.get(d.key) ?? { k: d.key, nhom: d.nhom, ten: d.ten, cha: d.cha, dmChung: d.dmChung, dm: 0, dmCu: null, cm: null, cmVC: null, cmHD: null, cl: null }
+        const c = m.get(d.key) ?? { k: d.key, nhom: d.nhom, ten: d.ten, cha: d.cha, dmChung: d.dmChung, danhSo: d.danhSo, dm: 0, dmCu: null, cm: null, cmVC: null, cmHD: null, cl: null }
         c.dm += d.dm; c.dmCu = cong(c.dmCu, d.dmCu); c.cm = cong(c.cm, d.cm); c.cmVC = cong(c.cmVC, d.cmVC); c.cmHD = cong(c.cmHD, d.cmHD)
         m.set(d.key, c)
       }
@@ -113,7 +113,8 @@ function trangCap(c: CapIn, namHoc: string, truongPhong: string | undefined, nam
   ]
   const bd = dau.dong.length
   const than: O[][] = []
-  const loai: ('toan' | 'tong' | 'nhom' | 'muc' | 'con')[] = []
+  // 'theoDoi': dòng đánh số nhưng không cộng (tổ trưởng, tổ phó - kiêm nhiệm từ giáo viên)
+  const loai: ('toan' | 'tong' | 'nhom' | 'muc' | 'con' | 'theoDoi')[] = []
   const nhomCua: NhomTt100[] = []
   const so = (v: number | null | undefined) => (v == null ? '' : v)
   const theoTruong = c.truongs.map((t) => new Map(t.kq.dong.map((d) => [d.key, d])))
@@ -157,7 +158,7 @@ function trangCap(c: CapIn, namHoc: string, truongPhong: string | undefined, nam
         [C.dm]: ngoai || d.dmChung ? null : d.dm, [C.dmCu]: so(d.dmCu), [C.cm]: so(d.cm), [C.vc]: so(d.cmVC), [C.hd]: so(d.cmHD), [C.cl]: so(d.cl),
         ...Object.fromEntries(c.truongs.flatMap((_, i) => oTruong(theoTruong[i].get(d.k)).map((v, j) => [cTr(i) + j, v]))),
       }))
-      loai.push(d.cha ? 'con' : 'muc'); nhomCua.push(n)
+      loai.push(d.danhSo ? 'theoDoi' : d.cha ? 'con' : 'muc'); nhomCua.push(n)
     }
   })
 

@@ -8,9 +8,9 @@ import { type CapHoc, type KetQuaDinhMuc, KHOI, chiaTheoTyLe, lamTron1 } from '.
 
 export type NhomTt100 = 'QUAN_LY' | 'GIAO_VIEN' | 'HO_TRO' | 'NGOAI'
 export const TEN_NHOM_TT100: Record<NhomTt100, string> = {
-  QUAN_LY: 'I. Cán bộ quản lý',
-  GIAO_VIEN: 'II. Giáo viên',
-  HO_TRO: 'III. Nhân sự hỗ trợ giáo dục',
+  QUAN_LY: 'I. Vị trí việc làm lãnh đạo, quản lý',
+  GIAO_VIEN: 'II. Vị trí việc làm chuyên môn nghiệp vụ (giáo viên)',
+  HO_TRO: 'III. Vị trí việc làm hỗ trợ',
   NGOAI: 'IV. Bảo vệ, phục vụ, chưa rõ công việc - ngoài định mức',
 }
 
@@ -40,7 +40,27 @@ export interface DongTt100 {
   cha?: string
   /** Dòng chi tiết dùng chung định mức của mục (không có định mức riêng): hiện "-", không tính thừa / thiếu */
   dmChung?: boolean
+  /** Dòng theo dõi (không cộng vào tổng như dòng chi tiết) nhưng vẫn đánh số theo danh mục - VD tổ trưởng, tổ phó */
+  danhSo?: boolean
 }
+
+// Thứ tự, tên vị trí theo "Định hướng danh mục VTVL đơn vị sự nghiệp cấp xã" của Sở Nội vụ (Phụ lục 1A mầm non,
+// 1B tiểu học, 1C THCS). Định mức vẫn theo TT 100: mục TT 100 gộp nhiều vị trí (kế toán, văn thư, thủ quỹ...) đứng ở
+// chỗ vị trí đầu tiên của mục, các vị trí thành phần là dòng chi tiết. Vị trí TT 100 có mà danh mục không có để cuối nhóm.
+const THU_TU_HO_TRO: Record<CapHoc, string[]> = {
+  MAM_NON: ['KE_VT_TQ_TV', 'HTKT', 'YTE', 'CAP_DUONG', 'VTVL_LUU_TRU', 'VTVL_TCCB_TDKT', 'CNTT'],
+  TIEU_HOC: ['KE_VT_TQ', 'HTKT', 'YTE', 'GIAO_VU', 'TU_VAN', 'VTVL_LUU_TRU', 'TV_CNTT', 'VTVL_QUAN_TRI_CS', 'VTVL_TCCB_TDKT'],
+  THCS: ['KE_VT_TQ', 'HTKT', 'YTE', 'GIAO_VU', 'TU_VAN', 'THIET_BI', 'VTVL_LUU_TRU', 'TV_CNTT', 'VTVL_QUAN_TRI_CS', 'VTVL_TCCB_TDKT'],
+}
+/** Ghi chú của danh mục Sở Nội vụ theo mã vị trí */
+const GHI_CHU_SO_NV: Record<string, string> = {
+  THU_QUY: 'Danh mục Sở Nội vụ: kiêm nhiệm',
+  LUU_TRU: 'Danh mục Sở Nội vụ: kiêm nhiệm',
+  QUAN_TRI_CS: 'Danh mục Sở Nội vụ: kiêm nhiệm',
+  NAU_AN: 'Danh mục Sở Nội vụ: lao động hợp đồng',
+  Y_TE: 'Danh mục Sở Nội vụ: bố trí đối với các trường khu vực phía Tây Hải Phòng',
+}
+const NGOAI_DANH_MUC = 'Vị trí theo TT 100, không có trong danh mục VTVL gợi ý của Sở Nội vụ'
 
 export interface KetQuaTt100 {
   dong: DongTt100[]
@@ -238,6 +258,35 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
     dong[dong.length - 1].cl = null
   }
 
+  // ── Sắp lại theo danh mục VTVL của Sở Nội vụ; tổ trưởng, tổ phó (kiêm nhiệm từ giáo viên) theo dõi ở nhóm I
+  const coThuTu = THU_TU_HO_TRO[cap]
+  const viTriHt = (d: DongTt100) => { const i = coThuTu.indexOf(d.key); return i < 0 ? coThuTu.length : i }
+  const thuTuNhom: NhomTt100[] = ['QUAN_LY', 'GIAO_VIEN', 'HO_TRO', 'NGOAI']
+  const sap = dong.map((d, i) => ({ d, i })).sort((a, b) => {
+    const n = thuTuNhom.indexOf(a.d.nhom) - thuTuNhom.indexOf(b.d.nhom)
+    if (n) return n
+    if (a.d.nhom === 'HO_TRO') return viTriHt(a.d) - viTriHt(b.d) || a.i - b.i
+    return a.i - b.i
+  }).map((x) => x.d)
+  for (const d of sap) {
+    if (d.nhom !== 'HO_TRO') continue
+    const ngoaiDm = viTriHt(d) === coThuTu.length
+    const ghi = !ngoaiDm && (d.ma ?? []).length === 1 ? GHI_CHU_SO_NV[d.ma![0]] : undefined
+    // Vị trí trong danh mục: tên theo danh mục (bỏ đuôi "(NĐ 232)"); ngoài danh mục: ghi rõ nguồn
+    if (!ngoaiDm) d.ten = d.ten.replace(/ \(NĐ 232\)$/, '')
+    const ngoai = !ngoaiDm ? undefined : d.key.startsWith('VTVL_') ? 'Không có trong danh mục VTVL gợi ý của Sở Nội vụ và TT 100 - bố trí kiêm nhiệm' : NGOAI_DANH_MUC
+    const them2 = [ngoai, ghi].filter(Boolean).join('; ')
+    if (them2) d.luuY = [d.luuY, them2].filter(Boolean).join('; ')
+  }
+  const iPht = sap.findIndex((d) => d.key === 'PHT')
+  const toCm = ['TO_TRUONG', 'TO_PHO'].map(cuaMa).filter((x): x is NonNullable<typeof x> => !!x).map((x): DongTt100 => ({
+    key: x.ma, cha: 'GV', danhSo: true, dmChung: true, nhom: 'QUAN_LY', ten: x.ten, dm: 0, cl: null,
+    cm: x.coMat, cmVC: x.coMatVC, cmHD: x.coMatHD, ma: [x.ma], dmCu: null,
+    canCu: 'Kiêm nhiệm từ giáo viên - thuộc định mức giáo viên, chỉ theo dõi số người giữ chức vụ',
+  }))
+  sap.splice(iPht + 1, 0, ...toCm)
+  dong.splice(0, dong.length, ...sap)
+
   // ── Dòng chi tiết từng vị trí, từng môn dưới mỗi mục (không cộng vào tổng)
   const cuaKq = (ma: string) => kq.dong.find((d) => d.ma === ma)
   const chiTiet: DongTt100[] = []
@@ -249,7 +298,7 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
         chiTiet.push({
           key: `${d.key}__${ma}`, cha: d.key, dmChung: true, nhom: d.nhom, ten: x?.ten ?? ma, dm: 0, cl: null,
           cm: x?.coMat ?? 0, cmVC: x?.coMatVC ?? 0, cmHD: x?.coMatHD ?? 0, ma: [ma], dmCu: x?.dinhMuc ?? null,
-          canCu: 'Trong định mức chung của mục',
+          canCu: 'Trong định mức chung của mục', luuY: GHI_CHU_SO_NV[ma],
         })
       }
     }
@@ -282,7 +331,7 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
   }
   // Đánh số mục trong từng nhóm, dòng chi tiết gạch đầu dòng
   const stt: Partial<Record<NhomTt100, number>> = {}
-  for (const d of chiTiet) d.ten = d.cha ? `- ${d.ten}` : `${(stt[d.nhom] = (stt[d.nhom] ?? 0) + 1)}. ${d.ten}`
+  for (const d of chiTiet) d.ten = d.cha && !d.danhSo ? `- ${d.ten}` : `${(stt[d.nhom] = (stt[d.nhom] ?? 0) + 1)}. ${d.ten}`
   dong.splice(0, dong.length, ...chiTiet)
 
   const trongDm = dong.filter((d) => d.nhom !== 'NGOAI' && !d.cha)

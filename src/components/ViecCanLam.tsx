@@ -74,7 +74,7 @@ export default function ViecCanLam() {
     const sapDen = alerts.length - quaHan
     const ds: Viec[] = [
       // Rà soát định mức TT 100 theo yêu cầu của thành phố: đặt đầu danh sách vì có hạn hoàn thành
-      ...raSoat.map((r): Viec => ({ key: r.key, icon: <AuditOutlined />, mau: r.mau, so: r.so, noiDung: r.noiDung, den: '/bao-cao?tab=4', nut: scopeDonViId ? 'Rà soát' : 'Theo dõi' })),
+      ...raSoat.map((r): Viec => ({ key: r.key, icon: <AuditOutlined />, mau: r.mau, so: r.so, noiDung: r.noiDung, den: '/quy-mo?tab=tt100', nut: scopeDonViId ? 'Rà soát' : 'Theo dõi' })),
       { key: 'cho-nang-luong', icon: <AuditOutlined />, mau: 'red', so: soNangLuongCho, noiDung: khoi && khoi !== 'TRUONG_HOC' ? 'hồ sơ nâng lương chờ bạn xử lý' : 'hồ sơ nâng lương, PCTN chờ bạn xử lý', den: '/ho-so-nang-luong', nut: 'Xử lý' },
       { key: 'cho-dieu-chinh', icon: <FileTextOutlined />, mau: 'red', so: soDeXuatCho, noiDung: 'phiếu điều chỉnh hệ số lương - phụ cấp chờ bạn xử lý', den: '/de-xuat', nut: 'Xử lý' },
       { key: 'dang-dieu-chinh', icon: <FileTextOutlined />, mau: 'blue', so: soDeXuatDangXuLy, noiDung: 'phiếu điều chỉnh hệ số lương - phụ cấp đang trong quy trình (chưa phê duyệt xong)', den: '/de-xuat', nut: 'Theo dõi' },

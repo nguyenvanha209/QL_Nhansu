@@ -56,7 +56,7 @@ function BangChiTiet({ kq }: { kq: KetQuaTt100 }) {
   rows.push({ k: 'tong', laNhom: true, ten: 'CỘNG (I + II + III)', dm: kq.tong.dm, dmCu: kq.tong.dmCu, cm: kq.tong.cm, cl: kq.tong.cl })
   ;(['QUAN_LY', 'GIAO_VIEN', 'HO_TRO', 'NGOAI'] as NhomTt100[]).forEach(nhomDs)
   const columns: ColumnsType<DongHien> = [
-    { title: 'Vị trí', dataIndex: 'ten', width: 300, render: (v, d) => (d.laNhom ? <b>{v}</b> : d.cha ? <span className="rs-con">{v}</span> : v) },
+    { title: 'Vị trí', dataIndex: 'ten', width: 300, render: (v, d) => (d.laNhom ? <b>{v}</b> : d.cha && !d.danhSo ? <span className="rs-con">{v}</span> : v) },
     { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : d.nhom === 'NGOAI' || d.dmChung ? '-' : d.cha ? fmt(v) : <b>{fmt(v)}</b>) },
     { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : v == null ? '-' : fmt(v)) },
     {
@@ -135,7 +135,7 @@ function BieuTongHopCap({ ds }: { ds: TongHopCap[] }) {
         size="small" bordered pagination={false} rowKey="k" dataSource={dong} scroll={{ x: 680 + theoTruong.length * 190 }} sticky={{ offsetHeader: 0 }}
         rowClassName={(d) => (d.laNhom ? 'rs-nhom' : d.k === 'tong' || d.k === 'toan' ? 'rs-tong' : '')}
         columns={[
-          { title: 'Vị trí', dataIndex: 'ten', width: 300, fixed: 'left', render: (v, d) => (d.laNhom || d.k === 'tong' || d.k === 'toan' ? <b>{v}</b> : d.cha ? <span className="rs-con">{v}</span> : v) },
+          { title: 'Vị trí', dataIndex: 'ten', width: 300, fixed: 'left', render: (v, d) => (d.laNhom || d.k === 'tong' || d.k === 'toan' ? <b>{v}</b> : d.cha && !d.danhSo ? <span className="rs-con">{v}</span> : v) },
           {
             title: `Toàn cấp (${c.soTruong} trường)`, key: 'toanCap', align: 'center' as const,
             children: [

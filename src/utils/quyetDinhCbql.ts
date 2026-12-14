@@ -5,8 +5,9 @@ import { vietHoaDauTu } from './helpers'
 
 /**
  * Quyết định của Chủ tịch UBND phường nâng lương, phụ cấp thâm niên cho cán bộ quản lý (Hiệu trưởng, Phó Hiệu trưởng)
- * trình bày theo mẫu QĐ 3025/QĐ-UBND ngày 11/12/2026 (nâng PCTN nhà giáo): lề trên 1 cm, dòng đơn, cách đoạn 6 pt,
- * vừa 01 trang;
+ * trình bày theo quyết định chốt QĐ 3027/QĐ-UBND ngày 11/12/2026 (nâng PCTN nhà giáo): lề trên 1,25 cm, dòng đơn,
+ * cách đoạn 6 pt; ngày tháng, họ tên người ký cỡ 14; trích luật không ghi số hiệu; Điều 2 tách dòng
+ * "Quyết định này có hiệu lực kể từ ngày ký./.";
  * dữ liệu trộn từ danh sách của thông báo kết quả cùng loại đã ban hành. Căn cứ theo từng việc:
  * - Nâng PCTN nhà giáo, PCTN lần đầu: NĐ 77/2021.
  * - Nâng bậc lương thường xuyên: NĐ 204/2004 (sửa đổi NĐ 07/2026), TT 08/2013 (sửa đổi TT 03/2021).
@@ -57,8 +58,8 @@ export function canCuMacDinh(tb: ThongBaoKetQua, ngayQd?: string, vuotKhung = fa
   const veViec = tieuDe.charAt(0).toLowerCase() + tieuDe.slice(1)
   const theoLoai = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'PCTN_NANG' ? [CAN_CU_PCTN] : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, CAN_CU_TTH] : vuotKhung ? CAN_CU_VUOT_KHUNG : CAN_CU_LUONG
   return [
-    // Trích luật theo mẫu QĐ 3025: tên luật và ngày, không ghi số hiệu
-    ...CAN_CU_CHUNG.map((c) => c.replace(/ số \d+\/\d{4}\/QH\d+/, '')),
+    // Trích luật theo mẫu QĐ 3025, 3027: tên luật và ngày, không ghi số hiệu
+    ...CAN_CU_CHUNG.map((c) => c.replace(/ số \d+\/\d{4}\/QH\d+/, '').replace('Chính quyền địa phương', 'chính quyền địa phương')),
     CAN_CU_ND_259,
     ...theoLoai,
     canCuQdHp(ngayQd),
@@ -85,7 +86,7 @@ function dieu1(tb: ThongBaoKetQua, d: DongThongBao, xung: string): { trichYeu: s
       trichYeu: `Về việc nâng phụ cấp thâm niên đối với nhà giáo năm ${nam}`,
       mo: `Nâng phụ cấp thâm niên nhà giáo năm ${nam} đối với ${xung}: `,
       dong: [chucVu, `Đang hưởng phụ cấp thâm niên nhà giáo: ${d.pctnCu ?? 0}%.`, `Nay nâng phụ cấp thâm niên nhà giáo lên: ${d.pctnMoi ?? 0}%.`,
-        `Thời gian hưởng và mốc xét nâng phụ cấp thâm niên nhà giáo lần sau kể từ ngày: ${ngayVn(d.mocMoi)}.`],
+        `Thời gian hưởng và mốc xét nâng phụ cấp thâm niên nhà giáo lần sau kể từ ngày ${ngayVn(d.mocMoi)}.`],
     }
   }
   if (tb.loai === 'PCTN_LAN_DAU') {
@@ -96,8 +97,8 @@ function dieu1(tb: ThongBaoKetQua, d: DongThongBao, xung: string): { trichYeu: s
       mo: `Thực hiện chế độ phụ cấp thâm niên nhà giáo lần đầu đối với ${xung}: `,
       dong: [chucVu,
         ...(d.ngayTuyenDung ? [`Ngày tuyển dụng: ${ngayVn(d.ngayTuyenDung)}${d.thangBatDauBhxh ? `; tháng bắt đầu đóng bảo hiểm xã hội bắt buộc trong ngành: ${d.thangBatDauBhxh}` : ''}.`] : []),
-        ...q.map((x) => `Hưởng phụ cấp thâm niên nhà giáo ${x.tyLe}% (mốc xét ${ngayVn(x.mocXet)}) kể từ ngày: ${ngayVn(x.thoiGianHuong)};`),
-        `Mốc xét nâng phụ cấp thâm niên nhà giáo lần sau kể từ ngày: ${ngayVn(cuoi.mocXet)}.`],
+        ...q.map((x) => `Hưởng phụ cấp thâm niên nhà giáo ${x.tyLe}% (mốc xét ${ngayVn(x.mocXet)}) kể từ ngày ${ngayVn(x.thoiGianHuong)};`),
+        `Mốc xét nâng phụ cấp thâm niên nhà giáo lần sau kể từ ngày ${ngayVn(cuoi.mocXet)}.`],
     }
   }
   if (tb.loai === 'NANG_TRUOC_HAN') {
@@ -108,7 +109,7 @@ function dieu1(tb: ThongBaoKetQua, d: DongThongBao, xung: string): { trichYeu: s
         ...(d.thanhTich ? [`Thành tích: ${d.thanhTich};`] : []),
         `Từ bậc ${d.bacCu}; Hệ số ${hs(d.heSoCu)}; mốc hưởng: ${ngayVn(d.mocCu)};`,
         `Nâng lên bậc ${d.bacMoi}; Hệ số ${hs(d.heSoMoi)};`,
-        `Thời gian hưởng lương mới và mốc xét nâng bậc lương lần sau kể từ ngày: ${ngayVn(d.mocMoi)}.`],
+        `Thời gian hưởng lương mới và mốc xét nâng bậc lương lần sau kể từ ngày ${ngayVn(d.mocMoi)}.`],
     }
   }
   if (d.laVuotKhung) {
@@ -119,7 +120,7 @@ function dieu1(tb: ThongBaoKetQua, d: DongThongBao, xung: string): { trichYeu: s
       dong: [chucVu, cdnn,
         `Đang hưởng bậc ${d.bacCu}; Hệ số ${hs(d.heSoCu)}${lanDau ? '' : `; phụ cấp thâm niên vượt khung: ${d.tnvkCuPct}%`};`,
         `${lanDau ? 'Được hưởng' : 'Nay nâng'} phụ cấp thâm niên vượt khung${lanDau ? '' : ' lên'}: ${d.tnvkMoiPct}%;`,
-        `Thời gian hưởng và mốc xét nâng phụ cấp thâm niên vượt khung lần sau kể từ ngày: ${ngayVn(d.mocMoi)}.`],
+        `Thời gian hưởng và mốc xét nâng phụ cấp thâm niên vượt khung lần sau kể từ ngày ${ngayVn(d.mocMoi)}.`],
     }
   }
   return {
@@ -128,7 +129,7 @@ function dieu1(tb: ThongBaoKetQua, d: DongThongBao, xung: string): { trichYeu: s
     dong: [chucVu, cdnn,
       `Từ bậc ${d.bacCu}; Hệ số ${hs(d.heSoCu)}${d.baoLuu ? `; hệ số chênh lệch bảo lưu ${hs(d.baoLuu)}` : ''};`,
       `Nâng lên bậc ${d.bacMoi}; Hệ số ${hs(d.heSoMoi)};`,
-      `Thời gian hưởng lương mới và mốc xét nâng bậc lương lần sau kể từ ngày: ${ngayVn(d.mocMoi)}.`],
+      `Thời gian hưởng lương mới và mốc xét nâng bậc lương lần sau kể từ ngày ${ngayVn(d.mocMoi)}.`],
   }
 }
 
@@ -138,10 +139,10 @@ export function vanBanQuyetDinh(tb: ThongBaoKetQua, d: DongThongBao, gioiTinh: '
   const ten = vietHoaDauTu(d.hoTen)
   const n = dieu1(tb, d, xung)
   const laQdLuong = tb.loai === 'NANG_LUONG_TX' || tb.loai === 'NANG_TRUOC_HAN'
-  // Cách đoạn (pt): mẫu 6 pt; quyết định lương 3 pt ở phần căn cứ; trước thời hạn (thêm căn cứ QĐ 1720, dòng thành tích) gọn hơn nữa
+  // Cách đoạn (pt): mẫu 6 pt; quyết định lương (nhiều căn cứ, thêm dòng hiệu lực theo QĐ 3027) căn cứ 2 pt, Điều 1, Điều 2 3 pt cho vừa 01 trang
   const tth = tb.loai === 'NANG_TRUOC_HAN'
-  const cachCanCu = tth ? 2 : laQdLuong ? 3 : 6
-  const cachDoan = tth ? 3 : 6
+  const cachCanCu = laQdLuong ? 2 : 6
+  const cachDoan = laQdLuong ? 3 : 6
   const ngay = tt.ngay ? `Gia Viên, ngày ${tt.ngay.slice(8, 10)} tháng ${Number(tt.ngay.slice(5, 7))} năm ${tt.ngay.slice(0, 4)}` : `Gia Viên, ngày ..... tháng ..... năm ${tb.nam}`
   const doan: DoanVan[] = [
     { text: 'CHỦ TỊCH ỦY BAN NHÂN DÂN PHƯỜNG GIA VIÊN', giua: true, dam: true },
@@ -149,9 +150,10 @@ export function vanBanQuyetDinh(tb: ThongBaoKetQua, d: DongThongBao, gioiTinh: '
       // Quyết định lương có căn cứ dài: cách đoạn 3 pt ở phần căn cứ cho vừa 01 trang
       .filter((c) => c.trim()).map((c) => ({ text: c.trim(), nghieng: true, sau: cachCanCu })),
     { text: 'QUYẾT ĐỊNH:', giua: true, dam: true, truoc: 6 },
-    { text: '', sau: cachDoan, phan: [{ text: 'Điều 1. ', dam: true }, { text: n.mo }, { text: ten, dam: true }] },
+    { text: '', sau: cachDoan, nen: -0.4, phan: [{ text: 'Điều 1. ', dam: true }, { text: n.mo }, { text: ten, dam: true }] },
     ...n.dong.map((t) => ({ text: t, sau: cachDoan })),
-    { text: '', giuVoiSau: true, phan: [{ text: 'Điều 2. ', dam: true }, { text: `Thủ trưởng các phòng, ban, đơn vị: Văn phòng HĐND và UBND phường, Phòng Văn hóa - Xã hội phường, Phòng Kinh tế phường, ${truong(d)} và ${xung} ${ten} căn cứ Quyết định thi hành./.` }] },
+    { text: '', sau: cachDoan, giuVoiSau: true, phan: [{ text: 'Điều 2. ', dam: true }, { text: `Thủ trưởng các phòng ban, cơ quan, đơn vị: Văn phòng HĐND và UBND phường, Phòng Văn hóa - Xã hội phường, Phòng Kinh tế phường, ${truong(d)} và ${xung} ${ten} căn cứ Quyết định thi hành.` }] },
+    { text: 'Quyết định này có hiệu lực kể từ ngày ký./.', giuVoiSau: true },
   ]
   return {
     coQuan: ['ỦY BAN NHÂN DÂN', 'PHƯỜNG GIA VIÊN'],
@@ -164,7 +166,9 @@ export function vanBanQuyetDinh(tb: ThongBaoKetQua, d: DongThongBao, gioiTinh: '
     ky: tt.ky,
     nguoiKy: vietHoaDauTu(tt.nguoiKy) || '',
     gianDong: 1,
-    leTren: 1,
+    // Lề trên 1,25 cm, ngày tháng và họ tên người ký cỡ 14 theo quyết định chốt QĐ 3027/QĐ-UBND
+    leTren: 1.25,
+    coNgayKy: 14,
     // Quyết định lương nhiều căn cứ hơn quyết định phụ cấp thâm niên: cỡ 13 (NĐ 30 cho phép 13 - 14) cho vừa 01 trang
     coNoiDung: laQdLuong ? 13 : 14,
   }

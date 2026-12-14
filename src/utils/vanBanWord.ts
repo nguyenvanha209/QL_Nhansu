@@ -25,6 +25,8 @@ export interface DoanVan {
   sau?: number
   /** Giữ cùng trang với đoạn sau (VD điều cuối đi cùng phần chữ ký) */
   giuVoiSau?: boolean
+  /** Co giãn khoảng cách chữ (pt, âm là co lại) - VD dòng Điều 1 co 0,4 pt cho họ tên khỏi rớt dòng như QĐ 3027/QĐ-UBND */
+  nen?: number
 }
 
 export interface VanBanWord {
@@ -50,6 +52,8 @@ export interface VanBanWord {
   leTren?: number
   /** Cỡ chữ phần nội dung (13 - 14 theo NĐ 30), mặc định 14 */
   coNoiDung?: number
+  /** Cỡ chữ dòng địa danh, ngày tháng và họ tên người ký, mặc định 13 - quyết định chốt QĐ 3027/QĐ-UBND dùng 14 */
+  coNgayKy?: number
 }
 
 // ── Kích thước (twip: 1/1440 inch; EMU: 1/914400 inch; 1 twip = 635 EMU) ──
@@ -68,9 +72,9 @@ const KE_CACH = 25400
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-interface KieuChu { co?: number; dam?: boolean; nghieng?: boolean }
-const rPr = ({ co = 14, dam, nghieng }: KieuChu) =>
-  `<w:rPr>${dam ? '<w:b/><w:bCs/>' : ''}${nghieng ? '<w:i/><w:iCs/>' : ''}<w:sz w:val="${co * 2}"/><w:szCs w:val="${co * 2}"/></w:rPr>`
+interface KieuChu { co?: number; dam?: boolean; nghieng?: boolean; nen?: number }
+const rPr = ({ co = 14, dam, nghieng, nen }: KieuChu) =>
+  `<w:rPr>${dam ? '<w:b/><w:bCs/>' : ''}${nghieng ? '<w:i/><w:iCs/>' : ''}${nen ? `<w:spacing w:val="${Math.round(nen * 20)}"/>` : ''}<w:sz w:val="${co * 2}"/><w:szCs w:val="${co * 2}"/></w:rPr>`
 const run = (text: string, k: KieuChu) => `<w:r>${rPr(k)}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>`
 
 interface KieuDoan extends KieuChu {
@@ -130,7 +134,7 @@ function noiDungVanBan(vb: VanBanWord): string {
     giua('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', { co: 13, dam: true }),
     giua('Độc lập - Tự do - Hạnh phúc', { co: 14, dam: true }),
     doanKe(rongPhai, DAI_KE.tieuNgu, { can: 'center', co: 13 }),
-    giua(vb.ngay, { co: 13, nghieng: true }),
+    giua(vb.ngay, { co: vb.coNgayKy ?? 13, nghieng: true }),
   ].join('')
   // ── Tên loại, trích yếu, đường kẻ dưới trích yếu ──
   const tieuDe = giua(vb.tenLoai, { co: 14, dam: true }, { truoc: 18, giuVoiSau: true })
@@ -141,7 +145,7 @@ function noiDungVanBan(vb: VanBanWord): string {
   const coNd = vb.coNoiDung ?? 14
   const than = vb.doan.map((d0) => {
     const d: DoanVan = typeof d0 === 'string' ? { text: d0 } : d0
-    const noiDung = d.phan?.length ? d.phan.map((p) => run(p.text, { co: coNd, dam: p.dam ?? d.dam, nghieng: p.nghieng ?? d.nghieng })).join('') : run(d.text, { co: coNd, dam: d.dam, nghieng: d.nghieng })
+    const noiDung = d.phan?.length ? d.phan.map((p) => run(p.text, { co: coNd, dam: p.dam ?? d.dam, nghieng: p.nghieng ?? d.nghieng, nen: d.nen })).join('') : run(d.text, { co: coNd, dam: d.dam, nghieng: d.nghieng, nen: d.nen })
     return doan(noiDung, {
       can: d.giua ? 'center' : 'both', co: coNd, sau: d.sau ?? 6, giuVoiSau: d.giuVoiSau, dong: vb.gianDong ?? 1.2, thut: d.giua ? undefined : 567, truoc: d.truoc,
     })
@@ -151,7 +155,7 @@ function noiDungVanBan(vb: VanBanWord): string {
     + vb.noiNhan.map((n) => doan(run(n, { co: 11 }), { co: 11 })).join('')
   const ky = vb.ky.map((d, i) => giua(d, { co: 13, dam: true }, { truoc: i === 0 ? 12 : 0, giuVoiSau: true })).join('')
     + Array.from({ length: 4 }, () => doan('', { co: 13, giuVoiSau: true })).join('')
-    + giua(vb.nguoiKy, { co: 13, dam: true })
+    + giua(vb.nguoiKy, { co: vb.coNgayKy ?? 13, dam: true })
   const nua = Math.round(RONG_CHU / 2)
 
   return bang2Cot([COT_TRAI, COT_PHAI], trai, phai) + tieuDe + than + bang2Cot([nua, RONG_CHU - nua], noiNhan, ky)

@@ -57,7 +57,8 @@ export function canCuMacDinh(tb: ThongBaoKetQua, ngayQd?: string, vuotKhung = fa
   const veViec = tieuDe.charAt(0).toLowerCase() + tieuDe.slice(1)
   const theoLoai = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'PCTN_NANG' ? [CAN_CU_PCTN] : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, CAN_CU_TTH] : vuotKhung ? CAN_CU_VUOT_KHUNG : CAN_CU_LUONG
   return [
-    ...CAN_CU_CHUNG,
+    // Luật TCCQĐP trích theo mẫu QĐ 3025 (không ghi số hiệu)
+    ...CAN_CU_CHUNG.map((c) => c.replace(' số 72/2025/QH15', '')),
     CAN_CU_ND_259,
     ...theoLoai,
     canCuQdHp(ngayQd),

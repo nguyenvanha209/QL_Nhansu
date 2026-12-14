@@ -1,5 +1,5 @@
 import type { DongThongBao, ThongBaoKetQua } from '@/types/thongBao'
-import { CAN_CU_CHUNG, canCuQdHp, noiDungThongBao } from './thongBaoKetQua'
+import { CAN_CU_CHUNG, CAN_CU_LUONG, CAN_CU_ND_259, CAN_CU_PCTN, CAN_CU_TTH, CAN_CU_VUOT_KHUNG, canCuQdHp, noiDungThongBao } from './thongBaoKetQua'
 import { taiDocx, taiZipDocx, type DoanVan, type VanBanWord } from './vanBanWord'
 import { vietHoaDauTu } from './helpers'
 
@@ -34,19 +34,6 @@ export interface ThongTinQd {
 
 const ngayVn = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso ?? '')
 const hs = (v?: number) => (v == null ? '' : Number(v).toFixed(2).replace('.', ','))
-const CAN_CU_ND_204 = 'Căn cứ Nghị định số 204/2004/NĐ-CP ngày 14/12/2004 của Chính phủ về chế độ tiền lương đối với cán bộ, công chức, viên chức và lực lượng vũ trang, được sửa đổi, bổ sung bởi Nghị định số 07/2026/NĐ-CP ngày 10/01/2026 của Chính phủ;'
-const CAN_CU_LUONG = [
-  CAN_CU_ND_204,
-  'Căn cứ Thông tư số 08/2013/TT-BNV ngày 31/7/2013 của Bộ Nội vụ hướng dẫn thực hiện chế độ nâng bậc lương thường xuyên và nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động, được sửa đổi, bổ sung bởi Thông tư số 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ;',
-]
-// Tuyển dụng, sử dụng, quản lý viên chức (thay NĐ 115/2020, 85/2023), hiệu lực 01/7/2026
-const CAN_CU_ND_259 = 'Căn cứ Nghị định số 259/2026/NĐ-CP ngày 30/6/2026 của Chính phủ quy định về tuyển dụng, sử dụng và quản lý viên chức;'
-const CAN_CU_VUOT_KHUNG = [
-  CAN_CU_ND_204,
-  'Căn cứ Thông tư số 04/2005/TT-BNV ngày 05/01/2005 của Bộ Nội vụ hướng dẫn thực hiện chế độ phụ cấp thâm niên vượt khung đối với cán bộ, công chức, viên chức, được sửa đổi, bổ sung bởi Thông tư số 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ;',
-]
-const CAN_CU_PCTN = 'Căn cứ Nghị định số 77/2021/NĐ-CP ngày 01/8/2021 của Chính phủ quy định chế độ phụ cấp thâm niên nhà giáo;'
-const CAN_CU_TTH = 'Căn cứ Quyết định số 1720/QĐ-UBND ngày 25/11/2025 của UBND phường Gia Viên ban hành Quy định nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động lập thành tích xuất sắc trong thực hiện nhiệm vụ;'
 export const NOI_NHAN_QD = ['- Như Điều 2;', '- CT, các PCT UBND phường;', '- Lưu: VT, VHXH.']
 
 /**
@@ -58,8 +45,7 @@ export function canCuMacDinh(tb: ThongBaoKetQua, ngayQd?: string, vuotKhung = fa
   const veViec = tieuDe.charAt(0).toLowerCase() + tieuDe.slice(1)
   const theoLoai = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'PCTN_NANG' ? [CAN_CU_PCTN] : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, CAN_CU_TTH] : vuotKhung ? CAN_CU_VUOT_KHUNG : CAN_CU_LUONG
   return [
-    // Trích luật theo mẫu QĐ 3025, 3027: tên luật và ngày, không ghi số hiệu
-    ...CAN_CU_CHUNG.map((c) => c.replace(/ số \d+\/\d{4}\/QH\d+/, '').replace('Chính quyền địa phương', 'chính quyền địa phương')),
+    ...CAN_CU_CHUNG,
     CAN_CU_ND_259,
     ...theoLoai,
     canCuQdHp(ngayQd),

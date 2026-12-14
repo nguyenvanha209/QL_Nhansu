@@ -312,15 +312,43 @@ export function xuatExcelThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
   return xuatExcelA4(`DS-TB-${so}-${loaiInfo.tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}${chiCap ? `-${tenCapNgan[chiCap]}` : ''}`, trangs)
 }
 
+// Căn cứ dùng chung cho thông báo kết quả và quyết định CBQL, trích theo quyết định chốt QĐ 3027/QĐ-UBND ngày 11/12/2026:
+// luật ghi tên và ngày thông qua, không ghi số hiệu
 export const CAN_CU_CHUNG = [
-  'Căn cứ Luật Tổ chức Chính quyền địa phương số 72/2025/QH15 ngày 16/06/2025;',
-  'Căn cứ Luật Viên chức số 129/2025/QH15 ngày 10/12/2025;',
+  'Căn cứ Luật Tổ chức chính quyền địa phương ngày 16/06/2025;',
+  'Căn cứ Luật Viên chức ngày 10/12/2025;',
 ]
+export const CAN_CU_ND_204 = 'Căn cứ Nghị định số 204/2004/NĐ-CP ngày 14/12/2004 của Chính phủ về chế độ tiền lương đối với cán bộ, công chức, viên chức và lực lượng vũ trang, được sửa đổi, bổ sung bởi Nghị định số 07/2026/NĐ-CP ngày 10/01/2026 của Chính phủ;'
+export const CAN_CU_LUONG = [
+  CAN_CU_ND_204,
+  'Căn cứ Thông tư số 08/2013/TT-BNV ngày 31/7/2013 của Bộ Nội vụ hướng dẫn thực hiện chế độ nâng bậc lương thường xuyên và nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động, được sửa đổi, bổ sung bởi Thông tư số 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ;',
+]
+// Tuyển dụng, sử dụng, quản lý viên chức (thay NĐ 115/2020, 85/2023), hiệu lực 01/7/2026
+export const CAN_CU_ND_259 = 'Căn cứ Nghị định số 259/2026/NĐ-CP ngày 30/6/2026 của Chính phủ quy định về tuyển dụng, sử dụng và quản lý viên chức;'
+export const CAN_CU_VUOT_KHUNG = [
+  CAN_CU_ND_204,
+  'Căn cứ Thông tư số 04/2005/TT-BNV ngày 05/01/2005 của Bộ Nội vụ hướng dẫn thực hiện chế độ phụ cấp thâm niên vượt khung đối với cán bộ, công chức, viên chức, được sửa đổi, bổ sung bởi Thông tư số 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ;',
+]
+export const CAN_CU_PCTN = 'Căn cứ Nghị định số 77/2021/NĐ-CP ngày 01/8/2021 của Chính phủ quy định chế độ phụ cấp thâm niên nhà giáo;'
+export const CAN_CU_TTH = 'Căn cứ Quyết định số 1720/QĐ-UBND ngày 25/11/2025 của UBND phường Gia Viên ban hành Quy định nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động lập thành tích xuất sắc trong thực hiện nhiệm vụ;'
 // Phân cấp quản lý viên chức của UBND thành phố: QĐ 101/2026/QĐ-UBND ngày 23/11/2026 (hiệu lực 01/12/2026) thay QĐ 62/2022
 // và QĐ 36/2024. Thông báo ban hành trước 01/12/2026 giữ căn cứ cũ cho đúng thời điểm.
 const CAN_CU_QD_HP_CU = 'Căn cứ Quyết định số 62/2022/QĐ-UBND ngày 02/11/2022 của Uỷ ban nhân dân thành phố Hải Phòng về việc ban hành quy định một số nội dung về quản lý tổ chức bộ máy, quản lý viên chức và lao động hợp đồng trong các đơn vị sự nghiệp công lập thuộc thành phố Hải Phòng, Quyết định số 36/2024/QĐ-UBND ngày 31/10/2024 của Uỷ ban nhân dân thành phố Hải Phòng sửa đổi, bổ sung một số điều của Quy định ban hành kèm theo Quyết định số 62/2022/QĐ-UBND;'
 const CAN_CU_QD_HP_MOI = 'Căn cứ Quyết định số 101/2026/QĐ-UBND ngày 23/11/2026 của Ủy ban nhân dân thành phố Hải Phòng phân cấp một số nội dung về quản lý viên chức trong các cơ quan, đơn vị sự nghiệp công lập thuộc thành phố Hải Phòng;'
 export const canCuQdHp = (ngay?: string) => ((ngay || new Date().toISOString().slice(0, 10)) >= '2026-12-01' ? CAN_CU_QD_HP_MOI : CAN_CU_QD_HP_CU)
+
+/**
+ * Căn cứ thực hiện của thông báo, cùng bộ căn cứ với quyết định CBQL (QĐ 3027/QĐ-UBND): luật, NĐ 259/2026 (từ 01/7/2026),
+ * văn bản theo việc (NĐ 77/2021 cho PCTN; NĐ 204/2004, TT 08/2013 cho nâng lương, thêm TT 04/2005 khi có người hưởng
+ * thâm niên vượt khung, thêm QĐ 1720 cho nâng trước hạn), phân cấp của thành phố theo ngày thông báo
+ */
+export function canCuThongBao(tb: ThongBaoKetQua): string[] {
+  const ngay = tb.ngayThongBao || new Date().toISOString().slice(0, 10)
+  const theoLoai = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'PCTN_NANG' ? [CAN_CU_PCTN]
+    : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, CAN_CU_TTH]
+      : tb.dong.some((d) => d.laVuotKhung) ? [...CAN_CU_LUONG, CAN_CU_VUOT_KHUNG[1]] : CAN_CU_LUONG
+  return [...CAN_CU_CHUNG, ...(ngay >= '2026-07-01' ? [CAN_CU_ND_259] : []), ...theoLoai, canCuQdHp(ngay)]
+}
 
 /** Nội dung thông báo theo mẫu, điền sẵn số liệu - các đoạn văn trả về để vừa xem trước vừa xuất Word */
 export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: string[]; doan: string[] } {
@@ -329,9 +357,7 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
   if (tb.loai === 'NANG_LUONG_TX') {
     return {
       tieuDe: `Viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky}`,
-      canCu: [...CAN_CU_CHUNG,
-        'Căn cứ Nghị định số 204/2004/NĐ-CP ngày 14/12/2004 của Chính phủ về chế độ tiền lương đối với cán bộ, công chức, viên chức; Căn cứ Thông tư số 08/2013/TT-BNV ngày 31/7/2013 của Bộ Nội vụ hướng dẫn thực hiện chế độ nâng bậc lương thường xuyên và nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động; Thông tư 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ sửa đổi, bổ sung chế độ nâng bậc lương thường xuyên, nâng bậc lương trước thời hạn và chế độ phụ cấp thâm niên vượt khung đối với cán bộ, công chức, viên chức và người lao động;',
-        canCuQdHp(tb.ngayThongBao)],
+      canCu: canCuThongBao(tb),
       doan: [
         `Xét đề nghị của Hiệu trưởng các trường học công lập, sau khi xem xét hồ sơ và đối chiếu với quy định, UBND phường Gia Viên thông báo viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky}, cụ thể như sau:`,
         `Số viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky} là ${d.tong} người (Trong đó: Cán bộ quản lý: ${d.cbql} người, Giáo viên: ${d.gv} người, Nhân viên: ${d.nv} người).`,
@@ -346,9 +372,7 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
   if (tb.loai === 'NANG_TRUOC_HAN') {
     return {
       tieuDe: `Viên chức được nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ năm ${tb.nam}`,
-      canCu: [...CAN_CU_CHUNG,
-        'Căn cứ Nghị định số 204/2004/NĐ-CP ngày 14/12/2004 của Chính phủ về chế độ tiền lương đối với cán bộ, công chức, viên chức; Căn cứ Thông tư số 08/2013/TT-BNV ngày 31/7/2013 của Bộ Nội vụ hướng dẫn thực hiện chế độ nâng bậc lương thường xuyên và nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động; Thông tư 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ sửa đổi, bổ sung chế độ nâng bậc lương thường xuyên, nâng bậc lương trước thời hạn và chế độ phụ cấp thâm niên vượt khung đối với cán bộ, công chức, viên chức và người lao động;',
-        canCuQdHp(tb.ngayThongBao)],
+      canCu: canCuThongBao(tb),
       doan: [
         `Xét Tờ trình, Biên bản họp Hội đồng xét nâng bậc lương trước thời hạn của các trường mầm non, tiểu học, THCS thuộc phường và kết quả thẩm định hồ sơ của Phòng Văn hóa - Xã hội, UBND phường Gia Viên thông báo viên chức được nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ năm ${tb.nam}, cụ thể như sau:`,
         `Số viên chức được nâng bậc lương trước thời hạn năm ${tb.nam} là ${d.tong} người (Trong đó: Cán bộ quản lý: ${d.cbql} người, Giáo viên: ${d.gv} người, Nhân viên: ${d.nv} người).`,
@@ -363,7 +387,7 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
   if (tb.loai === 'PCTN_LAN_DAU') {
     return {
       tieuDe: `Về việc thực hiện chế độ phụ cấp thâm niên nhà giáo lần đầu năm ${tb.nam}`,
-      canCu: [...CAN_CU_CHUNG, 'Căn cứ Nghị định số 77/2021/NĐ-CP ngày 01/8/2021 của Chính phủ quy định chế độ phụ cấp thâm niên nhà giáo;', canCuQdHp(tb.ngayThongBao)],
+      canCu: canCuThongBao(tb),
       doan: [
         `Xét đề nghị của Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường về hưởng phụ cấp thâm niên nhà giáo lần đầu đối với viên chức giáo viên và kết quả thẩm định hồ sơ của Phòng Văn hóa - Xã hội, UBND phường Gia Viên thông báo để Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường ban hành quyết định thực hiện chế độ phụ cấp thâm niên nhà giáo lần đầu đối với ${d.tong} viên chức giáo viên (có danh sách cụ thể kèm theo).`,
         'UBND phường thông báo để Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường có cơ sở thực hiện. (Gửi 01 bản Quyết định về Phòng Văn hóa - Xã hội phường để tổng hợp hồ sơ, báo cáo UBND phường)./.',
@@ -372,7 +396,7 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
   }
   return {
     tieuDe: `Viên chức đủ điều kiện nâng phụ cấp thâm niên nhà giáo ${ky.replace('6 tháng', '06 tháng')}`,
-    canCu: [...CAN_CU_CHUNG, 'Căn cứ Nghị định số 77/2021/NĐ-CP ngày 01/8/2021 của Chính phủ quy định chế độ phụ cấp thâm niên nhà giáo;', canCuQdHp(tb.ngayThongBao)],
+    canCu: canCuThongBao(tb),
     doan: [
       `Xét đề nghị của Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường và kết quả thẩm định hồ sơ của Phòng Văn hóa - Xã hội, UBND phường Gia Viên thông báo viên chức đủ điều kiện nâng phụ cấp thâm niên nhà giáo ${ky.replace('6 tháng', '06 tháng')}, cụ thể như sau:`,
       `Số viên chức đủ điều kiện nâng phụ cấp thâm niên nhà giáo ${ky.replace('6 tháng', '06 tháng')}: ${d.tong} người (Trong đó: Cán bộ quản lý: ${d.cbql} người, giáo viên: ${d.gv} người).`,
@@ -398,9 +422,17 @@ export function taiWordThongBao(tb: ThongBaoKetQua) {
     ngay: ngayTb ? `Gia Viên, ngày ${ngayTb.format('DD')} tháng ${ngayTb.format('MM')} năm ${ngayTb.year()}` : 'Gia Viên, ngày ..... tháng ..... năm .........',
     tenLoai: 'THÔNG BÁO',
     trichYeu: nd.tieuDe,
-    doan: [...nd.canCu, ...nd.doan].map((t) => (laDongKemTheo(t) ? { text: t, giua: true, nghieng: true } : t)),
+    // Trình bày theo quyết định chốt QĐ 3027/QĐ-UBND: căn cứ in nghiêng, dòng đơn, lề trên 1,25 cm, ngày tháng và người ký cỡ 14
+    // Đoạn cuối giữ cùng trang với phần chữ ký (thông báo nâng lương nhiều căn cứ sang trang 2 thì chữ ký không đứng một mình)
+    doan: [
+      ...nd.canCu.map((t) => ({ text: t, nghieng: true })),
+      ...nd.doan.map((t, i) => (laDongKemTheo(t) ? { text: t, giua: true, nghieng: true } : { text: t, giuVoiSau: i === nd.doan.length - 1 })),
+    ],
     noiNhan: ['- CT, các PCT UBND phường;', '- Các phòng: VHXH, KT;', '- Các trường học công lập;', '- Lưu: VT.'],
     ky: ['TM. ỦY BAN NHÂN DÂN', 'CHỦ TỊCH'],
     nguoiKy: tb.nguoiKy || '',
+    gianDong: 1,
+    leTren: 1.25,
+    coNgayKy: 14,
   }, `TB-${(tb.soThongBao || 'nhap').replace(/[\\/:*?"<>|]/g, '-')}-${LOAI_THONG_BAO_KQ[tb.loai].tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}.docx`)
 }

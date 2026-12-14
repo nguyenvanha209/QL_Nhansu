@@ -21,6 +21,10 @@ export interface DoanVan {
   phan?: { text: string; dam?: boolean; nghieng?: boolean }[]
   /** Cách trước đoạn (pt) - VD dòng "QUYẾT ĐỊNH:" */
   truoc?: number
+  /** Cách sau đoạn (pt), mặc định 6 */
+  sau?: number
+  /** Giữ cùng trang với đoạn sau (VD điều cuối đi cùng phần chữ ký) */
+  giuVoiSau?: boolean
 }
 
 export interface VanBanWord {
@@ -40,6 +44,12 @@ export interface VanBanWord {
   /** Các dòng quyền hạn, chức vụ người ký (in hoa đậm) - VD ['TM. ỦY BAN NHÂN DÂN', 'CHỦ TỊCH'] */
   ky: string[]
   nguoiKy: string
+  /** Giãn dòng phần nội dung (mặc định 1,2); quyết định cá nhân theo mẫu QĐ 3025/QĐ-UBND dùng dòng đơn cho vừa 01 trang */
+  gianDong?: number
+  /** Lề trên (cm), mặc định 2 cm - mẫu QĐ 3025/QĐ-UBND để 1 cm cho quyết định vừa 01 trang */
+  leTren?: number
+  /** Cỡ chữ phần nội dung (13 - 14 theo NĐ 30), mặc định 14 */
+  coNoiDung?: number
 }
 
 // ── Kích thước (twip: 1/1440 inch; EMU: 1/914400 inch; 1 twip = 635 EMU) ──
@@ -128,11 +138,12 @@ function noiDungVanBan(vb: VanBanWord): string {
     // Trích yếu hay có dấu nặng ở dòng cuối: kẻ cách thêm 2 pt cho khỏi chạm chữ
     + doanKe(RONG_CHU, DAI_KE.trichYeu, { can: 'center', co: 4, sau: 6 }, 2 * KE_CACH)
   // ── Nội dung ──
+  const coNd = vb.coNoiDung ?? 14
   const than = vb.doan.map((d0) => {
     const d: DoanVan = typeof d0 === 'string' ? { text: d0 } : d0
-    const noiDung = d.phan?.length ? d.phan.map((p) => run(p.text, { co: 14, dam: p.dam ?? d.dam, nghieng: p.nghieng ?? d.nghieng })).join('') : run(d.text, { co: 14, dam: d.dam, nghieng: d.nghieng })
+    const noiDung = d.phan?.length ? d.phan.map((p) => run(p.text, { co: coNd, dam: p.dam ?? d.dam, nghieng: p.nghieng ?? d.nghieng })).join('') : run(d.text, { co: coNd, dam: d.dam, nghieng: d.nghieng })
     return doan(noiDung, {
-      can: d.giua ? 'center' : 'both', co: 14, sau: 6, dong: 1.2, thut: d.giua ? undefined : 567, truoc: d.truoc,
+      can: d.giua ? 'center' : 'both', co: coNd, sau: d.sau ?? 6, giuVoiSau: d.giuVoiSau, dong: vb.gianDong ?? 1.2, thut: d.giua ? undefined : 567, truoc: d.truoc,
     })
   }).join('')
   // ── Nơi nhận | quyền hạn, chức vụ, họ tên người ký ──
@@ -151,8 +162,10 @@ const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 
 function cacTep(vb: VanBanWord): Record<string, string> {
   const document = `${XML}<w:document ${NS}><w:body>${noiDungVanBan(vb)}`
+    // Đoạn cuối bắt buộc sau bảng chữ ký: cỡ 1 pt để không đẩy bảng chữ ký sang trang sau
+    + '<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>'
     + `<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:pgSz w:w="${A4.rong}" w:h="${A4.cao}"/>`
-    + `<w:pgMar w:top="${LE.tren}" w:right="${LE.phai}" w:bottom="${LE.duoi}" w:left="${LE.trai}" w:header="${LE.dauTrang}" w:footer="${LE.chanTrang}" w:gutter="0"/>`
+    + `<w:pgMar w:top="${vb.leTren != null ? Math.round(vb.leTren * 567) : LE.tren}" w:right="${LE.phai}" w:bottom="${LE.duoi}" w:left="${LE.trai}" w:header="${LE.dauTrang}" w:footer="${LE.chanTrang}" w:gutter="0"/>`
     + `<w:cols w:space="708"/><w:titlePg/><w:docGrid w:linePitch="360"/></w:sectPr></w:body></w:document>`
   // Số trang: giữa lề trên, chữ đứng cỡ 13, không hiện ở trang đầu (titlePg)
   const header = `${XML}<w:hdr ${NS}><w:p><w:pPr><w:jc w:val="center"/></w:pPr>`

@@ -5,7 +5,7 @@ import dayjs from 'dayjs'
 import type { DongThongBao, ThongBaoKetQua } from '@/types/thongBao'
 import { LOAI_THONG_BAO_KQ, tenKy } from '@/types/thongBao'
 import { useVienChucStore } from '@/store/vienChucStore'
-import { canCuMacDinh, dongCbql, NOI_NHAN_QD, taiQuyetDinh, taiTatCaQuyetDinh, type ThongTinQd } from '@/utils/quyetDinhCbql'
+import { canCuMacDinh, coVuotKhung, dongCbql, NOI_NHAN_QD, taiQuyetDinh, taiTatCaQuyetDinh, type ThongTinQd } from '@/utils/quyetDinhCbql'
 import { formatDate, vietHoaDauTu } from '@/utils/helpers'
 
 const { Text } = Typography
@@ -13,7 +13,7 @@ const KY = { CT: ['CHỦ TỊCH'], PCT: ['KT. CHỦ TỊCH', 'PHÓ CHỦ TỊCH'
 
 // Số quyết định, ngày, người ký nhớ theo từng thông báo trên máy này để lần sau mở lại không phải gõ
 const khoaNho = (tb: ThongBaoKetQua) => `qd-cbql::${tb.id}@${tb.banHanhLuc ?? ''}`
-interface DaNho { so: Record<string, string>; ngay?: string; kieuKy: keyof typeof KY; nguoiKy: string; canCu?: string }
+interface DaNho { so: Record<string, string>; ngay?: string; kieuKy: keyof typeof KY; nguoiKy: string; canCu?: string; canCuVk?: string }
 
 /**
  * Soạn quyết định của Chủ tịch UBND phường cho cán bộ quản lý (Hiệu trưởng, Phó Hiệu trưởng) trong thông báo đã ban hành:
@@ -30,11 +30,18 @@ export default function QuyetDinhCbqlModal({ tb, onClose }: { tb: ThongBaoKetQua
   // Căn cứ: mặc định theo loại và ngày ký (đổi ngày thì căn cứ phân cấp của thành phố đổi theo) - sửa tay thì giữ bản sửa
   const macDinh = canCuMacDinh(tb, ngay).join('\n')
   const [canCu, setCanCu] = useState<string | undefined>(nho?.canCu)
+  // Thông báo nâng lương thường xuyên có người hưởng phụ cấp thâm niên vượt khung: căn cứ riêng (TT 04/2005 thay TT 08/2013)
+  const coVk = coVuotKhung(tb)
+  const macDinhVk = canCuMacDinh(tb, ngay, true).join('\n')
+  const [canCuVk, setCanCuVk] = useState<string | undefined>(nho?.canCuVk)
   useEffect(() => {
-    localStorage.setItem(khoaNho(tb), JSON.stringify({ so, ngay, kieuKy, nguoiKy, canCu } satisfies DaNho))
-  }, [tb, so, ngay, kieuKy, nguoiKy, canCu])
+    localStorage.setItem(khoaNho(tb), JSON.stringify({ so, ngay, kieuKy, nguoiKy, canCu, canCuVk } satisfies DaNho))
+  }, [tb, so, ngay, kieuKy, nguoiKy, canCu, canCuVk])
 
-  const tt: ThongTinQd = { so, ngay, ky: KY[kieuKy], nguoiKy, canCu: (canCu ?? macDinh).split('\n'), noiNhan: NOI_NHAN_QD }
+  const tt: ThongTinQd = {
+    so, ngay, ky: KY[kieuKy], nguoiKy, canCu: (canCu ?? macDinh).split('\n'), noiNhan: NOI_NHAN_QD,
+    canCuVuotKhung: coVk ? (canCuVk ?? macDinhVk).split('\n') : undefined,
+  }
   const gioiTinh = (d: DongThongBao) => vienChucs.find((v) => v.id === d.vienChucId)?.gioiTinh
   const noiDung = (d: DongThongBao) => {
     if (tb.loai === 'PCTN_NANG') return `PCTN ${d.pctnCu ?? 0}% → ${d.pctnMoi ?? 0}% từ ${formatDate(d.mocMoi ?? '')}`
@@ -56,11 +63,20 @@ export default function QuyetDinhCbqlModal({ tb, onClose }: { tb: ThongBaoKetQua
         <Col xs={24} sm={10}><Text type="secondary" style={{ fontSize: 13 }}>Người ký</Text><Input value={nguoiKy} onChange={(e) => setNguoiKy(e.target.value)} placeholder="Họ và tên người ký" /></Col>
         <Col span={24}>
           <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-            <Text type="secondary" style={{ fontSize: 13 }}>Căn cứ (mỗi dòng một căn cứ)</Text>
+            <Text type="secondary" style={{ fontSize: 13 }}>{coVk ? 'Căn cứ quyết định nâng bậc lương' : 'Căn cứ'} (mỗi dòng một căn cứ)</Text>
             {canCu != null && canCu !== macDinh && <Button size="small" type="link" onClick={() => setCanCu(undefined)}>Dùng căn cứ mặc định</Button>}
           </Space>
           <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} value={canCu ?? macDinh} onChange={(e) => setCanCu(e.target.value)} style={{ fontSize: 13 }} />
         </Col>
+        {coVk && (
+          <Col span={24}>
+            <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+              <Text type="secondary" style={{ fontSize: 13 }}>Căn cứ quyết định phụ cấp thâm niên vượt khung (mỗi dòng một căn cứ)</Text>
+              {canCuVk != null && canCuVk !== macDinhVk && <Button size="small" type="link" onClick={() => setCanCuVk(undefined)}>Dùng căn cứ mặc định</Button>}
+            </Space>
+            <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} value={canCuVk ?? macDinhVk} onChange={(e) => setCanCuVk(e.target.value)} style={{ fontSize: 13 }} />
+          </Col>
+        )}
       </Row>
       <Table<DongThongBao>
         size="small" bordered pagination={false} rowKey="key" dataSource={ds}

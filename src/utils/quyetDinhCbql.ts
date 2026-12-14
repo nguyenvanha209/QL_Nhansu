@@ -5,7 +5,13 @@ import { vietHoaDauTu } from './helpers'
 
 /**
  * Quyết định của Chủ tịch UBND phường nâng lương, phụ cấp thâm niên cho cán bộ quản lý (Hiệu trưởng, Phó Hiệu trưởng)
- * theo mẫu QĐ 1483, 1495/QĐ-UBND ngày 16/7/2026 - dữ liệu trộn từ danh sách của thông báo kết quả cùng loại đã ban hành.
+ * trình bày theo mẫu QĐ 3025/QĐ-UBND ngày 11/12/2026 (nâng PCTN nhà giáo): lề trên 1 cm, dòng đơn, cách đoạn 6 pt,
+ * vừa 01 trang;
+ * dữ liệu trộn từ danh sách của thông báo kết quả cùng loại đã ban hành. Căn cứ theo từng việc:
+ * - Nâng PCTN nhà giáo, PCTN lần đầu: NĐ 77/2021.
+ * - Nâng bậc lương thường xuyên: NĐ 204/2004 (sửa đổi NĐ 07/2026), TT 08/2013 (sửa đổi TT 03/2021).
+ * - Phụ cấp thâm niên vượt khung: NĐ 204/2004 (sửa đổi NĐ 07/2026), TT 04/2005 (sửa đổi TT 03/2021).
+ * - Nâng bậc lương trước thời hạn: như nâng bậc thường xuyên và Quy định của UBND phường (QĐ 1720/QĐ-UBND).
  * Căn cứ cập nhật văn bản còn hiệu lực: phân cấp quản lý viên chức theo QĐ 101/2026/QĐ-UBND của UBND thành phố
  * (thay QĐ 62/2022, QĐ 36/2024 từ 01/12/2026); Luật Tổ chức chính quyền địa phương 2025, Luật Viên chức 2025.
  */
@@ -20,26 +26,36 @@ export interface ThongTinQd {
   nguoiKy: string
   /** Các dòng căn cứ (sửa được trước khi tải) */
   canCu: string[]
+  /** Căn cứ riêng cho người hưởng phụ cấp thâm niên vượt khung trong thông báo nâng lương thường xuyên */
+  canCuVuotKhung?: string[]
   noiNhan: string[]
 }
 
 const ngayVn = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso ?? '')
 const hs = (v?: number) => (v == null ? '' : Number(v).toFixed(2).replace('.', ','))
+const CAN_CU_ND_204 = 'Căn cứ Nghị định số 204/2004/NĐ-CP ngày 14/12/2004 của Chính phủ về chế độ tiền lương đối với cán bộ, công chức, viên chức và lực lượng vũ trang, được sửa đổi, bổ sung bởi Nghị định số 07/2026/NĐ-CP ngày 10/01/2026 của Chính phủ;'
 const CAN_CU_LUONG = [
-  'Căn cứ Nghị định số 204/2004/NĐ-CP ngày 14/12/2004 của Chính phủ về chế độ tiền lương đối với cán bộ, công chức, viên chức và lực lượng vũ trang; Nghị định số 07/2026/NĐ-CP ngày 10/01/2026 của Chính phủ sửa đổi, bổ sung một số điều về chế độ tiền lương đối với cán bộ, công chức, viên chức và lực lượng vũ trang;',
-  'Căn cứ Thông tư số 08/2013/TT-BNV ngày 31/7/2013 của Bộ Nội vụ hướng dẫn thực hiện chế độ nâng bậc lương thường xuyên và nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động; Thông tư số 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ sửa đổi, bổ sung chế độ nâng bậc lương thường xuyên, nâng bậc lương trước thời hạn và chế độ phụ cấp thâm niên vượt khung đối với cán bộ, công chức, viên chức và người lao động;',
+  CAN_CU_ND_204,
+  'Căn cứ Thông tư số 08/2013/TT-BNV ngày 31/7/2013 của Bộ Nội vụ hướng dẫn thực hiện chế độ nâng bậc lương thường xuyên và nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động, được sửa đổi, bổ sung bởi Thông tư số 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ;',
 ]
 // Tuyển dụng, sử dụng, quản lý viên chức (thay NĐ 115/2020, 85/2023), hiệu lực 01/7/2026
 const CAN_CU_ND_259 = 'Căn cứ Nghị định số 259/2026/NĐ-CP ngày 30/6/2026 của Chính phủ quy định về tuyển dụng, sử dụng và quản lý viên chức;'
+const CAN_CU_VUOT_KHUNG = [
+  CAN_CU_ND_204,
+  'Căn cứ Thông tư số 04/2005/TT-BNV ngày 05/01/2005 của Bộ Nội vụ hướng dẫn thực hiện chế độ phụ cấp thâm niên vượt khung đối với cán bộ, công chức, viên chức, được sửa đổi, bổ sung bởi Thông tư số 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ;',
+]
 const CAN_CU_PCTN = 'Căn cứ Nghị định số 77/2021/NĐ-CP ngày 01/8/2021 của Chính phủ quy định chế độ phụ cấp thâm niên nhà giáo;'
 const CAN_CU_TTH = 'Căn cứ Quyết định số 1720/QĐ-UBND ngày 25/11/2025 của UBND phường Gia Viên ban hành Quy định nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động lập thành tích xuất sắc trong thực hiện nhiệm vụ;'
 export const NOI_NHAN_QD = ['- Như Điều 2;', '- CT, các PCT UBND phường;', '- Lưu: VT, VHXH.']
 
-/** Căn cứ mặc định theo loại thông báo; căn cứ phân cấp của thành phố theo ngày ký quyết định */
-export function canCuMacDinh(tb: ThongBaoKetQua, ngayQd?: string): string[] {
+/**
+ * Căn cứ mặc định theo loại việc; căn cứ phân cấp của thành phố theo ngày ký quyết định.
+ * `vuotKhung`: người hưởng phụ cấp thâm niên vượt khung trong thông báo nâng lương thường xuyên.
+ */
+export function canCuMacDinh(tb: ThongBaoKetQua, ngayQd?: string, vuotKhung = false): string[] {
   const tieuDe = noiDungThongBao(tb).tieuDe.replace(/^Về\s+/i, '')
   const veViec = tieuDe.charAt(0).toLowerCase() + tieuDe.slice(1)
-  const theoLoai = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'PCTN_NANG' ? [CAN_CU_PCTN] : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, CAN_CU_TTH] : CAN_CU_LUONG
+  const theoLoai = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'PCTN_NANG' ? [CAN_CU_PCTN] : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, CAN_CU_TTH] : vuotKhung ? CAN_CU_VUOT_KHUNG : CAN_CU_LUONG
   return [
     ...CAN_CU_CHUNG,
     CAN_CU_ND_259,
@@ -49,6 +65,9 @@ export function canCuMacDinh(tb: ThongBaoKetQua, ngayQd?: string): string[] {
     'Theo đề nghị của Trưởng phòng Phòng Văn hóa - Xã hội phường.',
   ]
 }
+
+/** Thông báo nâng lương thường xuyên có cán bộ quản lý hưởng phụ cấp thâm niên vượt khung (cần bộ căn cứ riêng) */
+export const coVuotKhung = (tb: ThongBaoKetQua) => tb.loai === 'NANG_LUONG_TX' && tb.dong.some((d) => d.laCBQL && d.laVuotKhung)
 
 /** Người được ra quyết định của UBND phường: Hiệu trưởng, Phó Hiệu trưởng trong danh sách thông báo */
 export const dongCbql = (tb: ThongBaoKetQua) => tb.dong.filter((d) => d.laCBQL)
@@ -117,14 +136,21 @@ export function vanBanQuyetDinh(tb: ThongBaoKetQua, d: DongThongBao, gioiTinh: '
   const xung = gioiTinh === 'NAM' ? 'ông' : 'bà'
   const ten = vietHoaDauTu(d.hoTen)
   const n = dieu1(tb, d, xung)
+  const laQdLuong = tb.loai === 'NANG_LUONG_TX' || tb.loai === 'NANG_TRUOC_HAN'
+  // Cách đoạn (pt): mẫu 6 pt; quyết định lương 3 pt ở phần căn cứ; trước thời hạn (thêm căn cứ QĐ 1720, dòng thành tích) gọn hơn nữa
+  const tth = tb.loai === 'NANG_TRUOC_HAN'
+  const cachCanCu = tth ? 2 : laQdLuong ? 3 : 6
+  const cachDoan = tth ? 3 : 6
   const ngay = tt.ngay ? `Gia Viên, ngày ${tt.ngay.slice(8, 10)} tháng ${Number(tt.ngay.slice(5, 7))} năm ${tt.ngay.slice(0, 4)}` : `Gia Viên, ngày ..... tháng ..... năm ${tb.nam}`
   const doan: DoanVan[] = [
     { text: 'CHỦ TỊCH ỦY BAN NHÂN DÂN PHƯỜNG GIA VIÊN', giua: true, dam: true },
-    ...tt.canCu.filter((c) => c.trim()).map((c) => ({ text: c.trim(), nghieng: true })),
+    ...(d.laVuotKhung && tb.loai === 'NANG_LUONG_TX' && tt.canCuVuotKhung ? tt.canCuVuotKhung : tt.canCu)
+      // Quyết định lương có căn cứ dài: cách đoạn 3 pt ở phần căn cứ cho vừa 01 trang
+      .filter((c) => c.trim()).map((c) => ({ text: c.trim(), nghieng: true, sau: cachCanCu })),
     { text: 'QUYẾT ĐỊNH:', giua: true, dam: true, truoc: 6 },
-    { text: '', phan: [{ text: 'Điều 1. ', dam: true }, { text: n.mo }, { text: ten, dam: true }] },
-    ...n.dong.map((t) => ({ text: t })),
-    { text: '', phan: [{ text: 'Điều 2. ', dam: true }, { text: `Thủ trưởng các phòng, ban, đơn vị: Văn phòng HĐND và UBND phường, Phòng Văn hóa - Xã hội phường, Phòng Kinh tế phường, ${truong(d)} và ${xung} ${ten} căn cứ Quyết định thi hành./.` }] },
+    { text: '', sau: cachDoan, phan: [{ text: 'Điều 1. ', dam: true }, { text: n.mo }, { text: ten, dam: true }] },
+    ...n.dong.map((t) => ({ text: t, sau: cachDoan })),
+    { text: '', giuVoiSau: true, phan: [{ text: 'Điều 2. ', dam: true }, { text: `Thủ trưởng các phòng, ban, đơn vị: Văn phòng HĐND và UBND phường, Phòng Văn hóa - Xã hội phường, Phòng Kinh tế phường, ${truong(d)} và ${xung} ${ten} căn cứ Quyết định thi hành./.` }] },
   ]
   return {
     coQuan: ['ỦY BAN NHÂN DÂN', 'PHƯỜNG GIA VIÊN'],
@@ -136,6 +162,10 @@ export function vanBanQuyetDinh(tb: ThongBaoKetQua, d: DongThongBao, gioiTinh: '
     noiNhan: tt.noiNhan,
     ky: tt.ky,
     nguoiKy: vietHoaDauTu(tt.nguoiKy) || '',
+    gianDong: 1,
+    leTren: 1,
+    // Quyết định lương nhiều căn cứ hơn quyết định phụ cấp thâm niên: cỡ 13 (NĐ 30 cho phép 13 - 14) cho vừa 01 trang
+    coNoiDung: laQdLuong ? 13 : 14,
   }
 }
 

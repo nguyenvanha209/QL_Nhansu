@@ -56,6 +56,9 @@ export interface NguoiHoiDong {
 
 const ngayVn = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso ?? '')
 const g = (a: number, b: number, c: number, d: number): VungGop => ({ r1: a, c1: b, r2: c, c2: d })
+// In cho Hội đồng: chữ tối thiểu cỡ 12. Tổng độ rộng cột giữ trong khổ A4 ngang (tối đa ~134 đơn vị cột sau lề) để Excel
+// không phải thu nhỏ khi in vừa 1 trang ngang - thu nhỏ thì cỡ 12 trên máy in ra chỉ còn 8 - 9
+const CO_CHU_HD = 12
 const LA_MA = ['I', 'II', 'III']
 const NEN_TONG = 'FFDBEAFE'
 const NEN_NHOM = 'FFF1F5F9'
@@ -128,12 +131,12 @@ function trangTongHop(nam: number, truongs: TruongHoiDong[], truongPhong?: strin
   return {
     ten: 'Pl1. Tổng hợp', dong,
     gop: [...dau.gop, g(bd, 0, bd + 1, 0), g(bd, 1, bd + 1, 1), g(bd, 2, bd + 1, 2), g(bd, 3, bd + 1, 3), g(bd, 4, bd, 6), g(bd, 7, bd, 9), g(bd, 10, bd + 1, 10), ...ky.gop],
-    rongCot: [5, 26, 10, 14, 9, 9, 8, 9, 10, 8, 18],
+    rongCot: [5, 25, 11, 12, 10, 10, 9, 10, 11, 9, 15],
     bang: [{ tu: bd, den: rHet, soDongTieuDe: td.length, soCot: N }],
     tieuDe: [0, 1, 3, 4], dam: [...rCua('phuong'), ...rCua('cap'), ...ky.dam], nghieng: [bd + 2, ...ky.nghieng], giua: ky.giua,
     cotGiua: [0, 2, 3, 4, 5, 6, 7, 8, 9],
     nen: Object.fromEntries([...rCua('phuong').map((r) => [r, NEN_TONG]), ...rCua('cap').map((r) => [r, NEN_NHOM])]),
-    huong: 'ngang', coChu: 11,
+    huong: 'ngang', coChu: CO_CHU_HD,
   }
 }
 
@@ -145,7 +148,7 @@ function trangDanhSach(o: { ten: string; tieuDe: string; phuDe: string; nhoms: N
   const dau = dauVanBan(N, 6, o.tieuDe, o.phuDe)
   const bd = dau.dong.length
   const td: O[][] = [
-    ['STT', 'Họ và tên', 'Ngày sinh', 'Chức vụ, chức danh', 'Đơn vị công tác', 'Lương hiện hưởng', null, null, null, 'Lương được nâng', null, null, 'Cấp độ thành tích', 'Số tháng được nâng bậc lương trước thời hạn', 'Ghi chú', ...(coX ? [o.cotX!] : [])],
+    ['STT', 'Họ và tên', 'Ngày sinh', 'Chức vụ, chức danh', 'Đơn vị công tác', 'Lương hiện hưởng', null, null, null, 'Lương được nâng', null, null, 'Cấp độ thành tích', 'Số tháng nâng trước hạn', 'Ghi chú', ...(coX ? [o.cotX!] : [])],
     [null, null, null, null, null, 'Mã ngạch CDNN', 'Bậc', 'Hệ số lương', 'Thời gian hưởng (mốc xét nâng bậc lương lần sau)', 'Bậc', 'Hệ số lương', 'Thời gian hưởng và thời gian xét nâng bậc lương lần sau', null, null, null, ...(coX ? [null] : [])],
   ]
   const tatCa = o.nhoms.flatMap((n) => n.ds)
@@ -175,12 +178,13 @@ function trangDanhSach(o: { ten: string; tieuDe: string; phuDe: string; nhoms: N
     ten: o.ten, dong,
     gop: [...dau.gop, ...[0, 1, 2, 3, 4, 12, 13, 14, ...(coX ? [15] : [])].map((c) => g(bd, c, bd + 1, c)), g(bd, 5, bd, 8), g(bd, 9, bd, 11),
       g(r0, 1, r0, 14), ...rCua('nhom').map((r) => g(r, 1, r, N - 1)), ...ky.gop],
-    rongCot: [5, 20, 11, 14, 17, 11, 5, 7, 12, 5, 7, 12, 34, 9, 18, ...(coX ? [10] : [])],
+    // Pl3 thêm cột bổ sung: thu hẹp họ tên, chức vụ để tổng độ rộng vẫn trong khổ giấy
+    rongCot: [5, coX ? 13 : 14, 11, coX ? 8 : 9, 10, 11, 5, 6, 11, 5, 6, 11, ...(coX ? [14, 6, 6, 5] : [17, 6, 7])],
     bang: [{ tu: bd, den: rHet, soDongTieuDe: td.length, soCot: N }],
     tieuDe: [0, 1, 3, 4], dam: [...rCua('tong'), ...rCua('nhom'), ...ky.dam], nghieng: ky.nghieng, giua: ky.giua,
     cotGiua: [0, 2, 5, 6, 7, 8, 9, 10, 11, 13, ...(coX ? [15] : [])],
     nen: Object.fromEntries([...rCua('tong').map((r) => [r, NEN_TONG]), ...rCua('nhom').map((r) => [r, NEN_NHOM])]),
-    dinhDangO, huong: 'ngang', coChu: 10,
+    dinhDangO, huong: 'ngang', coChu: CO_CHU_HD,
   }
 }
 
@@ -204,7 +208,7 @@ export async function xuatExcelHoiDong(nam: number, truongs: TruongHoiDong[], ng
   await xuatExcelA4(`Ho-so-Hoi-dong-nang-luong-TTH-${nam}.xlsx`, [
     trangTongHop(nam, truongs, truongPhong),
     trangDanhSach({ ten: 'Pl2. DS theo định mức', tieuDe: 'TỔNG HỢP DANH SÁCH VIÊN CHỨC ĐƠN VỊ SỰ NGHIỆP GIÁO DỤC ĐỀ NGHỊ NÂNG BẬC LƯƠNG TRƯỚC THỜI HẠN', phuDe: `Năm ${nam} - theo định mức (10 người trong danh sách trả lương được 01 người)`, nhoms: theoCap(p.trong), nam, truongPhong, tenTong: 'Tổng số đề nghị theo định mức' }),
-    trangDanhSach({ ten: 'Pl3. DS vượt chỉ tiêu', tieuDe: 'TỔNG HỢP DANH SÁCH VIÊN CHỨC ĐỦ ĐIỀU KIỆN - DỰ PHÒNG CHỈ TIÊU XÉT BỔ SUNG THEO SỐ DƯ', phuDe: `Nâng bậc lương trước thời hạn năm ${nam} (vượt định mức của trường, xếp theo thứ tự ưu tiên)`, nhoms: theoCap(p.vuot), cotX: 'Đề xuất bổ sung (theo số dư)', nam, truongPhong, tenTong: 'Tổng số đủ điều kiện vượt chỉ tiêu' }),
+    trangDanhSach({ ten: 'Pl3. DS vượt chỉ tiêu', tieuDe: 'TỔNG HỢP DANH SÁCH VIÊN CHỨC ĐỦ ĐIỀU KIỆN - DỰ PHÒNG CHỈ TIÊU XÉT BỔ SUNG THEO SỐ DƯ', phuDe: `Nâng bậc lương trước thời hạn năm ${nam} (vượt định mức của trường, xếp theo thứ tự ưu tiên)`, nhoms: theoCap(p.vuot), cotX: 'Bổ sung theo số dư', nam, truongPhong, tenTong: 'Tổng số đủ điều kiện vượt chỉ tiêu' }),
     trangDanhSach({ ten: 'Pl4. DS để lại', tieuDe: 'TỔNG HỢP DANH SÁCH VIÊN CHỨC ĐƠN VỊ SỰ NGHIỆP GIÁO DỤC KHÔNG ĐỦ ĐIỀU KIỆN NÂNG BẬC LƯƠNG TRƯỚC THỜI HẠN', phuDe: `Năm ${nam} (Phòng Văn hóa - Xã hội thẩm định không đồng ý)`, nhoms: theoCap(p.khongDuDk), nam, truongPhong, tenTong: 'Tổng số không đủ điều kiện' }),
   ])
 }

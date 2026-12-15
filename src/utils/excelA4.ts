@@ -285,7 +285,7 @@ function dungTrang(wb: Workbook, t0: TrangA4): Worksheet {
         }
         if (laTieuDeBang) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }
       } else {
-        cell.alignment = { wrapText: !tieuDe.has(r), vertical: 'middle', horizontal: tieuDe.has(r) || giua.has(r) ? 'center' : 'left' }
+        cell.alignment = { wrapText: true, vertical: 'middle', horizontal: tieuDe.has(r) || giua.has(r) ? 'center' : 'left' }
       }
       if (t.nen?.[r]) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: t.nen[r] } }
       else if (b && !laTieuDeBang && t.nenCot?.[c]) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: t.nenCot[c] } }
@@ -308,7 +308,8 @@ function dungTrang(wb: Workbook, t0: TrangA4): Worksheet {
         // Ô gộp: tính theo tổng độ rộng các cột được gộp; ô gộp nhiều dòng thì bỏ qua
         const g = t.gop?.find((x) => r >= x.r1 && r <= x.r2 && c >= x.c1 && c <= x.c2)
         if (g && (g.r2 > g.r1 || c !== g.c1)) continue
-        const vua = Math.max(1, (g ? rong.slice(g.c1, g.c2 + 1).reduce((s, w) => s + w, 0) : (rong[c] ?? 10)) - 1)
+        // Chữ lớn hơn cỡ 11 chiếm nhiều chỗ hơn trên cùng độ rộng cột
+        const vua = Math.max(1, ((g ? rong.slice(g.c1, g.c2 + 1).reduce((s, w) => s + w, 0) : (rong[c] ?? 10)) - 1) * Math.min(1, 11 / coChu))
         soDongChu = Math.max(soDongChu, ...hienThi(v).split('\n').map((s) => Math.ceil((s.length * 1.05) / vua)))
       }
       row.height = soDongChu * (coChu + 4) + 3
@@ -334,6 +335,12 @@ function dungTrang(wb: Workbook, t0: TrangA4): Worksheet {
   // Dòng tiêu đề văn bản chưa gộp: gộp hết chiều ngang để căn giữa đúng trang
   for (const r of [...(t.tieuDe ?? []), ...(t.giua ?? [])]) {
     if (!daGop.has(r) && soCot > 1) ws.mergeCells(r + 1, 1, r + 1, soCot)
+  }
+  // Tiêu đề văn bản dài hơn khổ giấy (chữ in hoa đậm, cỡ lớn hơn 2): xuống dòng và tăng chiều cao, không để bị cắt hai đầu
+  for (const r of t.tieuDe ?? []) {
+    const v = t.dong[r]?.find((x) => x != null && x !== '')
+    const soDongChu = Math.ceil((doDai(v ?? null) * 1.25 * (coChu + 2)) / 11 / tongRong)
+    if (soDongChu > 1) ws.getRow(r + 1).height = soDongChu * (coChu + 6) + 2
   }
   // Đoạn văn dài ngoài bảng (căn cứ, ghi chú, diễn giải): gộp hết chiều ngang và tăng chiều cao dòng
   t.dong.forEach((dong, r) => {

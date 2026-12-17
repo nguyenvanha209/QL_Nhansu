@@ -253,25 +253,58 @@ function cauTrucBang(loai: LoaiThongBaoKQ, cap: CapHocTB): { tieuDe: (string | n
   }
 }
 
-/** Xuất danh sách kèm thông báo theo mẫu: mỗi cấp học một trang tính. `chiCap` để trường chỉ lấy cấp của mình. */
+const CAP_HOC: CapHocTB[] = ['MAM_NON', 'TIEU_HOC', 'THCS']
+const TEN_SHEET: Record<CapHocTB, string> = { MAM_NON: 'Mầm non', TIEU_HOC: 'Tiểu học', THCS: 'THCS' }
+
+/** Một khối danh sách kèm thông báo (một trang tính Excel, một phần của bản PDF) */
+export interface KhoiDanhSach {
+  ten: string
+  /** Dòng "- Các trường ... -" dưới tên danh sách */
+  phamVi: string
+  tieuDeDs: string
+  soNguoi: number
+  bang: ReturnType<typeof cauTrucBang>
+  tieuDe: (string | null)[][]
+  than: (string | number)[][]
+}
+
+/**
+ * Chia danh sách kèm thông báo thành khối: mỗi cấp học một khối; riêng phụ cấp thâm niên nhà giáo lần đầu (ít người)
+ * gộp các cấp vào một khối để đính kèm thông báo cho gọn. `chiCap` để trường chỉ lấy cấp của mình.
+ */
+export function khoiDanhSach(tb: ThongBaoKetQua, chiCap?: CapHocTB): KhoiDanhSach[] {
+  const loaiInfo = LOAI_THONG_BAO_KQ[tb.loai]
+  const tieuDeDs = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'NANG_TRUOC_HAN' ? `${loaiInfo.tieuDeDs} - Năm ${tb.nam}` : `${loaiInfo.tieuDeDs} ${tenKy(tb.ky, tb.nam)}`
+  const capCo = CAP_HOC.filter((c) => (!chiCap || c === chiCap) && tb.dong.some((d) => d.cap === c))
+  const nhom: { ten: string; phamVi: string; cap: CapHocTB; ds: DongThongBao[] }[] = tb.loai === 'PCTN_LAN_DAU' && capCo.length > 1
+    ? [{ ten: 'Danh sách', phamVi: 'Các trường mầm non, tiểu học, THCS', cap: capCo[0], ds: tb.dong.filter((d) => capCo.includes(d.cap)) }]
+    : capCo.map((cap) => ({ ten: TEN_SHEET[cap], phamVi: TEN_CAP_TB[cap].danhSach, cap, ds: tb.dong.filter((d) => d.cap === cap) }))
+  return nhom.map(({ ten, phamVi, cap, ds }) => {
+    const bang = cauTrucBang(tb.loai, cap)
+    const tieuDe = bang.tieuDe.map((r) => r.map((c) => (c === 'Nâng bậc lương năm ' ? `Nâng bậc lương năm ${tb.nam}` : c === 'Nâng phụ cấp thâm niên nhà giáo' ? `Nâng phụ cấp thâm niên nhà giáo ${tenKy(tb.ky, tb.nam).replace('6 tháng ', '')}` : c)))
+    const than = ds.flatMap((d, i) => [bang.dong(d, i), ...(bang.dongPhu?.(d) ?? [])])
+    return { ten, phamVi, tieuDeDs, soNguoi: ds.length, bang, tieuDe, than }
+  })
+}
+
+/** Dòng "(Kèm theo Thông báo số ...)" của danh sách */
+export const dongKemTheoTb = (tb: ThongBaoKetQua) => `(Kèm theo Thông báo số ${soTb(tb)}/TB-UBND ngày ${ngayTbChu(tb)} của UBND phường Gia Viên)`
+export const tenTepDanhSach = (tb: ThongBaoKetQua, chiCap?: CapHocTB) =>
+  `DS-TB-${(tb.soThongBao || 'nhap').replace(/[\\/:*?"<>|]/g, '-')}-${LOAI_THONG_BAO_KQ[tb.loai].tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}${chiCap ? `-${tenCapNgan[chiCap]}` : ''}`
+
+/** Xuất danh sách kèm thông báo theo mẫu: mỗi khối (cấp học, hoặc gộp với PCTN lần đầu) một trang tính */
 export function xuatExcelThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
   const trangs: TrangA4[] = []
-  const loaiInfo = LOAI_THONG_BAO_KQ[tb.loai]
-  const capCo = (['MAM_NON', 'TIEU_HOC', 'THCS'] as CapHocTB[]).filter((c) => (!chiCap || c === chiCap) && tb.dong.some((d) => d.cap === c))
-  for (const cap of capCo) {
-    const ds = tb.dong.filter((d) => d.cap === cap)
-    const bang = cauTrucBang(tb.loai, cap)
-    const tieuDeDs = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'NANG_TRUOC_HAN' ? `${loaiInfo.tieuDeDs} - Năm ${tb.nam}` : `${loaiInfo.tieuDeDs} ${tenKy(tb.ky, tb.nam)}`
+  const khois = khoiDanhSach(tb, chiCap)
+  for (const { ten, phamVi, tieuDeDs, soNguoi, bang, tieuDe, than } of khois) {
     const dau: (string | number | null)[][] = [
       ['ỦY BAN NHÂN DÂN', null, null, null, null, 'DANH SÁCH'],
       ['PHƯỜNG GIA VIÊN', null, null, null, null, tieuDeDs],
-      [null, null, null, null, null, `- ${TEN_CAP_TB[cap].danhSach} -`],
-      [null, null, null, null, null, `(Kèm theo Thông báo số ${soTb(tb)}/TB-UBND ngày ${ngayTbChu(tb)} của UBND phường Gia Viên)`],
+      [null, null, null, null, null, `- ${phamVi} -`],
+      [null, null, null, null, null, dongKemTheoTb(tb)],
       [],
     ]
-    const tieuDe = bang.tieuDe.map((r) => r.map((c) => (c === 'Nâng bậc lương năm ' ? `Nâng bậc lương năm ${tb.nam}` : c === 'Nâng phụ cấp thâm niên nhà giáo' ? `Nâng phụ cấp thâm niên nhà giáo ${tenKy(tb.ky, tb.nam).replace('6 tháng ', '')}` : c)))
-    const than = ds.flatMap((d, i) => [bang.dong(d, i), ...(bang.dongPhu?.(d) ?? [])])
-    const aoa: O[][] = [...dau, ...tieuDe, ...than, [], [`Tổng số: ${String(ds.length).padStart(2, '0')} người`]]
+    const aoa: O[][] = [...dau, ...tieuDe, ...than, [], [`Tổng số: ${String(soNguoi).padStart(2, '0')} người`]]
     const lech = dau.length
     // Nâng lương thường xuyên: tỷ lệ TNVK lưu dạng số (Excel hiển thị 5%), PC TNVK hệ số = hệ số × tỷ lệ,
     // tổng hệ số lương = hệ số + PC TNVK - đều bằng công thức (cũ: cột 7-10, mới: cột 14-17)
@@ -289,7 +322,7 @@ export function xuatExcelThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
     }
     const g = (r1: number, c1: number, r2: number, c2: number) => ({ r1, c1, r2, c2 })
     trangs.push({
-      ten: tenCapNgan[cap] === 'MN' ? 'Mầm non' : tenCapNgan[cap] === 'TH' ? 'Tiểu học' : 'THCS',
+      ten,
       dong: aoa,
       dinhDangO,
       gop: [
@@ -307,9 +340,8 @@ export function xuatExcelThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
       huong: 'ngang',
     })
   }
-  if (!capCo.length) trangs.push({ ten: 'Danh sách', dong: [['Không có viên chức trong danh sách']] })
-  const so = (tb.soThongBao || 'nhap').replace(/[\\/:*?"<>|]/g, '-')
-  return xuatExcelA4(`DS-TB-${so}-${loaiInfo.tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}${chiCap ? `-${tenCapNgan[chiCap]}` : ''}`, trangs)
+  if (!khois.length) trangs.push({ ten: 'Danh sách', dong: [['Không có viên chức trong danh sách']] })
+  return xuatExcelA4(tenTepDanhSach(tb, chiCap), trangs)
 }
 
 // Căn cứ dùng chung cho thông báo kết quả và quyết định CBQL, trích theo quyết định chốt QĐ 3027/QĐ-UBND ngày 11/12/2026:

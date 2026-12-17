@@ -14,52 +14,40 @@ const PHONG = {
   bold: 'Roboto-Bold.ttf',
 } as const
 
-let daNap: Record<string, string> | null = null
-let dangNap: Promise<Record<string, string>> | null = null
+const boNho = new Map<string, Promise<string>>()
 
-async function taiPhongBase64(): Promise<Record<string, string>> {
-  if (daNap) return daNap
-  if (dangNap) return dangNap
-
-  dangNap = (async () => {
-    const goc = `${import.meta.env.BASE_URL}fonts/`
-    const ra: Record<string, string> = {}
-
-    for (const [kieu, tep] of Object.entries(PHONG)) {
-      const res = await fetch(goc + tep)
+/** Tải một tệp phông trong public/fonts thành base64 (lưu lại, bấm xuất lần sau không tải lại) */
+function taiTepBase64(tep: string): Promise<string> {
+  let p = boNho.get(tep)
+  if (!p) {
+    p = (async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}fonts/${tep}`)
       if (!res.ok) throw new Error(`Không tải được phông ${tep} (HTTP ${res.status})`)
-      const buf = await res.arrayBuffer()
-
-      // Chuyển sang base64 theo từng đoạn - chuỗi 500KB đưa thẳng vào
-      // String.fromCharCode sẽ tràn ngăn xếp.
+      const bytes = new Uint8Array(await res.arrayBuffer())
+      // Chuyển sang base64 theo từng đoạn - chuỗi 500KB đưa thẳng vào String.fromCharCode sẽ tràn ngăn xếp.
       let nhiPhan = ''
-      const bytes = new Uint8Array(buf)
       const DOAN = 0x8000
-      for (let i = 0; i < bytes.length; i += DOAN) {
-        nhiPhan += String.fromCharCode(...bytes.subarray(i, i + DOAN))
-      }
-      ra[kieu] = btoa(nhiPhan)
-    }
-
-    daNap = ra
-    return ra
-  })()
-
-  try {
-    return await dangNap
-  } finally {
-    dangNap = null
+      for (let i = 0; i < bytes.length; i += DOAN) nhiPhan += String.fromCharCode(...bytes.subarray(i, i + DOAN))
+      return btoa(nhiPhan)
+    })()
+    boNho.set(tep, p)
+    p.catch(() => boNho.delete(tep))
   }
+  return p
+}
+
+/** Nhúng một bộ phông (các kiểu chữ: normal, bold, italic...) vào tài liệu PDF */
+export async function nhungPhong(doc: jsPDF, ten: string, tepTheoKieu: Record<string, string>): Promise<void> {
+  for (const [kieu, tep] of Object.entries(tepTheoKieu)) {
+    doc.addFileToVFS(tep, await taiTepBase64(tep))
+    doc.addFont(tep, ten, kieu)
+  }
+  doc.setFont(ten, 'normal')
 }
 
 async function chuanBiPhong(doc: jsPDF): Promise<boolean> {
   try {
-    const b64 = await taiPhongBase64()
-    for (const [kieu, tep] of Object.entries(PHONG)) {
-      doc.addFileToVFS(tep, b64[kieu])
-      doc.addFont(tep, TEN_PHONG, kieu)
-    }
-    doc.setFont(TEN_PHONG, 'normal')
+    await nhungPhong(doc, TEN_PHONG, PHONG)
     return true
   } catch (e) {
     // Không tải được phông thì vẫn xuất, chỉ là mất dấu - báo cho người dùng

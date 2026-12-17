@@ -4,7 +4,7 @@ import {
   Statistic, Badge, Tooltip, Descriptions, Dropdown,
 } from 'antd'
 import {
-  SyncOutlined, SaveOutlined, SendOutlined, DownloadOutlined, FileWordOutlined, DeleteOutlined, RollbackOutlined,
+  SyncOutlined, SaveOutlined, SendOutlined, DownloadOutlined, FileWordOutlined, FilePdfOutlined, DeleteOutlined, RollbackOutlined,
   NotificationOutlined, CheckCircleOutlined, ClockCircleOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
@@ -28,6 +28,9 @@ const { Title, Text, Paragraph } = Typography
 
 const CAC_LOAI: LoaiThongBaoKQ[] = ['NANG_LUONG_TX', 'PCTN_LAN_DAU', 'PCTN_NANG', 'NANG_TRUOC_HAN']
 /** Nâng lương trước thời hạn: mỗi năm một đợt - không theo kỳ 6 tháng */
+/** Danh sách kèm thông báo ra PDF - tải jsPDF và phông Times khi bấm, không kèm vào gói trang */
+const xuatPdf = (tb: ThongBaoKetQua, chiCap?: CapHocTB) => import('@/utils/pdfThongBao').then((m) => m.xuatPdfThongBao(tb, chiCap))
+
 const kyCua = (l: LoaiThongBaoKQ, ky: KyXet): KyXet => (l === 'NANG_TRUOC_HAN' ? 'NAM' : ky)
 const CAC_CAP: CapHocTB[] = ['MAM_NON', 'TIEU_HOC', 'THCS']
 const kyHienHanh = (): { nam: number; ky: KyXet } => {
@@ -139,6 +142,7 @@ function QuanLyThongBao() {
 
 function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky: KyXet }) {
   const { message, modal } = App.useApp()
+  const taiPdf = (tb: ThongBaoKetQua) => xuatPdf(tb).catch((e) => message.error(`Không xuất được PDF: ${e instanceof Error ? e.message : e}`))
   const { currentUser, hasPermission } = useAuth()
   const coSoan = hasPermission('thongBao', 'write')
   const coBanHanh = hasPermission('thongBao', 'approve')
@@ -301,6 +305,7 @@ function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky:
           </>
         )}
         <Button icon={<DownloadOutlined />} onClick={() => xuatExcelThongBao(ban)}>Danh sách (Excel)</Button>
+        <Button icon={<FilePdfOutlined />} onClick={() => taiPdf(ban)}>Danh sách (PDF)</Button>
         <Button icon={<FileWordOutlined />} onClick={() => taiWordThongBao(ban)}>Thông báo (Word)</Button>
         {/* Thông báo đã ban hành: Phòng VHXH soạn quyết định của UBND phường cho Hiệu trưởng, Phó Hiệu trưởng */}
         <Tooltip title={!daBanHanh ? 'Ban hành thông báo trước, sau đó soạn quyết định cho Hiệu trưởng, Phó Hiệu trưởng từ danh sách đã ban hành'
@@ -476,6 +481,8 @@ function BangDanhSach({ tb, sua, onDoi, onXoa, chiCap, truongMinh }: {
 // ───────────────────────────── Trường, lãnh đạo: xem thông báo đã ban hành ─────────────────────────────
 
 function XemThongBao() {
+  const { message } = App.useApp()
+  const taiPdf = (tb: ThongBaoKetQua, chiCap?: CapHocTB) => xuatPdf(tb, chiCap).catch((e) => message.error(`Không xuất được PDF: ${e instanceof Error ? e.message : e}`))
   const { currentUser, scopeDonViId } = useAuth()
   const thongBaos = useThongBaoStore((s) => s.thongBaos)
   const donVis = useDanhMucStore((s) => s.donVis)
@@ -559,6 +566,7 @@ function XemThongBao() {
                 </Descriptions>
                 <Space style={{ marginBottom: 12 }} wrap>
                   <Button icon={<DownloadOutlined />} onClick={() => xuatExcelThongBao(tb, capTruong)}>{capTruong ? `Danh sách mềm cấp ${TEN_CAP_TB[capTruong].danhSach.replace('Các trường ', '')} (Excel)` : 'Danh sách (Excel)'}</Button>
+                  <Button icon={<FilePdfOutlined />} onClick={() => taiPdf(tb, capTruong)}>{capTruong ? `Danh sách cấp ${TEN_CAP_TB[capTruong].danhSach.replace('Các trường ', '')} (PDF)` : 'Danh sách (PDF)'}</Button>
                   {/* Tài khoản trường không tải bản Word dự thảo - tra cứu bằng bản đã ký số */}
                   {!scopeDonViId && <Button icon={<FileWordOutlined />} onClick={() => taiWordThongBao(tb)}>Thông báo (Word)</Button>}
                 </Space>

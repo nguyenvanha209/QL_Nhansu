@@ -359,7 +359,7 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
       tieuDe: `Viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky}`,
       canCu: canCuThongBao(tb),
       doan: [
-        `Xét đề nghị của Hiệu trưởng các trường học công lập, sau khi xem xét hồ sơ và đối chiếu với quy định, UBND phường Gia Viên thông báo viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky}, cụ thể như sau:`,
+        `Xét đề nghị của Hiệu trưởng các trường học công lập, sau khi xem xét hồ sơ và đối chiếu với quy định; UBND phường Gia Viên thông báo viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky}, cụ thể như sau:`,
         `Số viên chức đủ điều kiện nâng bậc lương thường xuyên ${ky} là ${d.tong} người (Trong đó: Cán bộ quản lý: ${d.cbql} người, Giáo viên: ${d.gv} người, Nhân viên: ${d.nv} người).`,
         '(Có danh sách kèm theo Thông báo này)',
         'Căn cứ Thông báo này, UBND phường yêu cầu:',
@@ -374,7 +374,7 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
       tieuDe: `Viên chức được nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ năm ${tb.nam}`,
       canCu: canCuThongBao(tb),
       doan: [
-        `Xét Tờ trình, Biên bản họp Hội đồng xét nâng bậc lương trước thời hạn của các trường mầm non, tiểu học, THCS thuộc phường và kết quả thẩm định hồ sơ của Phòng Văn hóa - Xã hội, UBND phường Gia Viên thông báo viên chức được nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ năm ${tb.nam}, cụ thể như sau:`,
+        `Xét Tờ trình, Biên bản họp Hội đồng xét nâng bậc lương trước thời hạn của các trường mầm non, tiểu học, THCS thuộc phường và kết quả thẩm định hồ sơ của Phòng Văn hóa - Xã hội; UBND phường Gia Viên thông báo viên chức được nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ năm ${tb.nam}, cụ thể như sau:`,
         `Số viên chức được nâng bậc lương trước thời hạn năm ${tb.nam} là ${d.tong} người (Trong đó: Cán bộ quản lý: ${d.cbql} người, Giáo viên: ${d.gv} người, Nhân viên: ${d.nv} người).`,
         '(Có danh sách kèm theo Thông báo này)',
         'Căn cứ Thông báo này, UBND phường yêu cầu:',
@@ -389,8 +389,8 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
       tieuDe: `Về việc thực hiện chế độ phụ cấp thâm niên nhà giáo lần đầu năm ${tb.nam}`,
       canCu: canCuThongBao(tb),
       doan: [
-        `Xét đề nghị của Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường về hưởng phụ cấp thâm niên nhà giáo lần đầu đối với viên chức giáo viên và kết quả thẩm định hồ sơ của Phòng Văn hóa - Xã hội, UBND phường Gia Viên thông báo để Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường ban hành quyết định thực hiện chế độ phụ cấp thâm niên nhà giáo lần đầu đối với ${d.tong} viên chức giáo viên (có danh sách cụ thể kèm theo).`,
-        'UBND phường thông báo để Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường có cơ sở thực hiện. (Gửi 01 bản Quyết định về Phòng Văn hóa - Xã hội phường để tổng hợp hồ sơ, báo cáo UBND phường)./.',
+        `Xét đề nghị của Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường về việc thực hiện chế độ phụ cấp thâm niên nhà giáo lần đầu đối với viên chức giáo viên và kết quả thẩm định hồ sơ của Phòng Văn hóa - Xã hội; UBND phường Gia Viên thông báo ${d.tong} viên chức giáo viên đủ điều kiện hưởng phụ cấp thâm niên nhà giáo lần đầu năm ${tb.nam} (có danh sách kèm theo).`,
+        'Căn cứ Thông báo này, Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường ban hành quyết định thực hiện chế độ phụ cấp thâm niên nhà giáo lần đầu đối với viên chức giáo viên theo thẩm quyền và gửi 01 bản quyết định về UBND phường (qua Phòng Văn hóa - Xã hội) để tổng hợp, theo dõi./.',
       ],
     }
   }
@@ -398,7 +398,7 @@ export function noiDungThongBao(tb: ThongBaoKetQua): { tieuDe: string; canCu: st
     tieuDe: `Viên chức đủ điều kiện nâng phụ cấp thâm niên nhà giáo ${ky.replace('6 tháng', '06 tháng')}`,
     canCu: canCuThongBao(tb),
     doan: [
-      `Xét đề nghị của Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường và kết quả thẩm định hồ sơ của Phòng Văn hóa - Xã hội, UBND phường Gia Viên thông báo viên chức đủ điều kiện nâng phụ cấp thâm niên nhà giáo ${ky.replace('6 tháng', '06 tháng')}, cụ thể như sau:`,
+      `Xét đề nghị của Hiệu trưởng các trường mầm non, tiểu học, THCS thuộc phường và kết quả thẩm định hồ sơ của Phòng Văn hóa - Xã hội; UBND phường Gia Viên thông báo viên chức đủ điều kiện nâng phụ cấp thâm niên nhà giáo ${ky.replace('6 tháng', '06 tháng')}, cụ thể như sau:`,
       `Số viên chức đủ điều kiện nâng phụ cấp thâm niên nhà giáo ${ky.replace('6 tháng', '06 tháng')}: ${d.tong} người (Trong đó: Cán bộ quản lý: ${d.cbql} người, giáo viên: ${d.gv} người).`,
       '(có danh sách cụ thể kèm theo).',
       'Căn cứ Thông báo này, UBND phường yêu cầu:',

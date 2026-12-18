@@ -1,0 +1,215 @@
+// Đối chiếu chế độ làm việc của hiệu trưởng, phó hiệu trưởng, giáo viên tiểu học, THCS theo Thông tư 99/2026/TT-BGDĐT.
+// Mọi số là tiết trung bình trong 01 tuần. Định mức năm = định mức tuần × số tuần giảng dạy (35 tuần thực dạy, không tính 02 tuần dự phòng).
+import type { VienChuc } from '@/types/vienChuc'
+import { duocTinhSoLieu } from '@/types/vienChuc'
+import type { PhanCongGv } from '@/types/cheDoTt99'
+import { type CapHoc, type ChucDanhTra, MON_GIANG_DAY, nhomNguoi } from './dinhMuc'
+import { TIET_TT99 } from './dinhMucTt100'
+
+export type CapPhoThong = Exclude<CapHoc, 'MAM_NON'>
+export type VaiTroTt99 = 'HT' | 'PHT' | 'TPT' | 'GV'
+export const TEN_VAI_TRO: Record<VaiTroTt99, string> = { HT: 'Hiệu trưởng', PHT: 'Phó hiệu trưởng', TPT: 'Tổng phụ trách Đội', GV: 'Giáo viên' }
+export const SO_TUAN_THUC_DAY = 35
+
+export interface NhiemVuTt99 {
+  ma: string
+  ten: string
+  /** Số tiết giảm/tuần theo thông tư; undefined = do hiệu trưởng quyết định, trường tự nhập */
+  tiet?: number
+  canCu: string
+}
+
+/** Nhiệm vụ kiêm nhiệm được giảm định mức tiết dạy - tính vào giới hạn không quá 02 nhiệm vụ (Điều 4 khoản 3 điểm b) */
+export const NHIEM_VU_TT99: NhiemVuTt99[] = [
+  { ma: 'CHU_NHIEM', ten: 'Chủ nhiệm lớp', tiet: 4, canCu: 'Điều 10 khoản 1' },
+  { ma: 'TO_TRUONG', ten: 'Tổ trưởng chuyên môn', tiet: 3, canCu: 'Điều 10 khoản 3' },
+  { ma: 'TO_PHO', ten: 'Tổ phó chuyên môn', tiet: 1, canCu: 'Điều 10 khoản 3' },
+  { ma: 'PHONG_BO_MON', ten: 'Phụ trách phòng học bộ môn', tiet: 3, canCu: 'Điều 10 khoản 5: 03 tiết/môn, khi trường chưa có người làm thiết bị, thí nghiệm' },
+  { ma: 'THIET_BI', ten: 'Phụ trách phòng thiết bị', tiet: 3, canCu: 'Điều 10 khoản 5, khi trường chưa có người làm thiết bị, thí nghiệm' },
+  { ma: 'CNTT', ten: 'Phụ trách CNTT, phòng tin học', tiet: 3, canCu: 'Điều 10 khoản 6, khi trường chưa có người làm CNTT và chuyển đổi số' },
+  { ma: 'TU_VAN', ten: 'Tư vấn học sinh', canCu: 'Điều 10 khoản 7: hiệu trưởng quyết định, cả trường không quá 08 tiết (từ 28 lớp) hoặc 04 tiết' },
+  { ma: 'CD_CHU_TICH', ten: 'Chủ tịch, phó chủ tịch công đoàn', tiet: 3, canCu: 'Điều 11 khoản 1, Thông tư 08/2016/TT-BGDĐT' },
+  { ma: 'CD_UY_VIEN', ten: 'Ủy viên BCH, tổ trưởng công đoàn', tiet: 1, canCu: 'Điều 11 khoản 1, Thông tư 08/2016/TT-BGDĐT' },
+  { ma: 'DOAN', ten: 'Bí thư, phó bí thư đoàn trường', canCu: 'Điều 11 khoản 2, Quyết định 13/2013/QĐ-TTg' },
+  { ma: 'HO_TRO', ten: 'Kiêm vị trí hỗ trợ khác', canCu: 'Điều 4 khoản 3, khoản 7: hiệu trưởng quyết định bằng văn bản' },
+]
+const NV = new Map(NHIEM_VU_TT99.map((n) => [n.ma, n]))
+export const tenNhiemVu = (ma: string) => NV.get(ma)?.ten ?? ma
+export const tietNhiemVuMacDinh = (ma: string) => NV.get(ma)?.tiet ?? 0
+
+export type MaCanhBao = 'CHUA_KHAI' | 'QUA_2_NHIEM_VU' | 'VUOT_50' | 'THIEU' | 'CBQL_GIAM' | 'CBQL_QUY_DOI'
+export const TEN_CANH_BAO: Record<MaCanhBao, { ten: string; mau: string; moTa: string }> = {
+  CHUA_KHAI: { ten: 'Chưa khai tiết dạy', mau: 'default', moTa: 'Chưa nhập số tiết dạy trong tuần' },
+  QUA_2_NHIEM_VU: { ten: 'Quá 02 kiêm nhiệm', mau: 'error', moTa: 'Điều 4 khoản 3 điểm b: giáo viên kiêm nhiệm không quá 02 nhiệm vụ' },
+  VUOT_50: { ten: 'Vượt quá 50%', mau: 'error', moTa: 'Điều 4 khoản 3 điểm d: tiết dạy vượt trong tuần không quá 50% định mức' },
+  THIEU: { ten: 'Chưa đủ định mức', mau: 'processing', moTa: 'Tổng tiết dạy và quy đổi thấp hơn định mức tuần' },
+  CBQL_GIAM: { ten: 'CBQL không giảm kiêm nhiệm', mau: 'warning', moTa: 'Điều 9 khoản 4: hiệu trưởng, phó hiệu trưởng không dùng tiết giảm kiêm nhiệm thay định mức tiết dạy' },
+  CBQL_QUY_DOI: { ten: 'Quy đổi quá 50%', mau: 'warning', moTa: 'Điều 9 khoản 5: tiết quy đổi thay định mức tiết dạy của CBQL không quá 50% định mức' },
+}
+
+export interface NguoiTt99 {
+  vc: VienChuc
+  vaiTro: VaiTroTt99
+  /** Mã môn dạy (giáo viên) */
+  mon?: string
+  tenMon: string
+  dinhMuc: number
+  canCuDinhMuc: string
+  tietDay: number | null
+  soNhiemVu: number
+  giamKiem: number
+  giamConNho: number
+  tietKhac: number
+  /** Tiết dạy + tiết giảm + tiết quy đổi */
+  tong: number | null
+  /** tong - định mức: dương = dạy vượt, âm = chưa đủ */
+  chenh: number | null
+  canhBao: MaCanhBao[]
+  pc: PhanCongGv
+}
+
+export interface BoiCanhTruong { cap: CapPhoThong; tongLop: number; soPhanHieu: number }
+
+/** Vai trò của một người theo TT 99; undefined = không thuộc diện (nhân viên, người không tính số liệu) */
+export function vaiTroTt99(vc: VienChuc, chucDanh?: ChucDanhTra): VaiTroTt99 | undefined {
+  if (!duocTinhSoLieu(vc)) return undefined
+  if (vc.chucVu === 'HT') return 'HT'
+  const nhom = nhomNguoi(vc, chucDanh?.nhom)
+  if (nhom === 'CBQL') return 'PHT'
+  if (nhom !== 'GIAO_VIEN') return undefined
+  return vc.monDay === 'TONG_PHU_TRACH' ? 'TPT' : 'GV'
+}
+
+/** Định mức tiết dạy trung bình 01 tuần (Điều 7 khoản 2, Điều 9) */
+export function dinhMucTiet(vaiTro: VaiTroTt99, bc: BoiCanhTruong, pc: PhanCongGv): { tiet: number; canCu: string } {
+  if (vaiTro === 'HT') return { tiet: 2, canCu: 'Điều 9 khoản 2' }
+  if (vaiTro === 'PHT') {
+    if (bc.soPhanHieu > 0) return { tiet: 3, canCu: 'Điều 9 khoản 3 điểm a (trường có phân hiệu)' }
+    if (pc.diemTruong) return { tiet: 3, canCu: 'Điều 9 khoản 3 điểm b (phụ trách điểm trường)' }
+    return { tiet: 4, canCu: 'Điều 9 khoản 3 điểm c' }
+  }
+  if (vaiTro === 'TPT') return bc.tongLop >= 28 ? { tiet: 6, canCu: 'Điều 7 khoản 2 điểm g (từ 28 lớp)' } : { tiet: 8, canCu: 'Điều 7 khoản 2 điểm g (đến 27 lớp)' }
+  return { tiet: TIET_TT99[bc.cap], canCu: `Điều 7 khoản 2 điểm ${bc.cap === 'TIEU_HOC' ? 'a' : 'b'}` }
+}
+
+/** Mặc định khi trường chưa khai: tổ trưởng, tổ phó lấy theo chức vụ trong hồ sơ */
+export function phanCongMacDinh(vc: VienChuc): PhanCongGv {
+  if (vc.chucVu === 'TTCM') return { nhiemVu: [{ ma: 'TO_TRUONG', tiet: 3 }] }
+  if (vc.chucVu === 'TPCM') return { nhiemVu: [{ ma: 'TO_PHO', tiet: 1 }] }
+  return {}
+}
+
+const r1 = (v: number) => Math.round(v * 10) / 10
+
+export function tinhNguoiTt99(vc: VienChuc, vaiTro: VaiTroTt99, bc: BoiCanhTruong, pc: PhanCongGv): NguoiTt99 {
+  const dm = dinhMucTiet(vaiTro, bc, pc)
+  const laCbql = vaiTro === 'HT' || vaiTro === 'PHT'
+  const nv = pc.nhiemVu ?? []
+  const giamKiemKhai = r1(nv.reduce((s, n) => s + (n.tiet || 0), 0))
+  // Hiệu trưởng, phó hiệu trưởng: tiết giảm kiêm nhiệm không thay định mức tiết dạy (Điều 9 khoản 4)
+  const giamKiem = laCbql ? 0 : giamKiemKhai
+  const giamConNho = !laCbql && pc.conNho ? (bc.cap === 'TIEU_HOC' ? 4 : 3) : 0
+  const tietKhac = pc.tietKhac ?? 0
+  const tietDay = pc.tietDay ?? null
+  const tong = tietDay == null ? null : r1(tietDay + giamKiem + giamConNho + tietKhac)
+  const chenh = tong == null ? null : r1(tong - dm.tiet)
+  const canhBao: MaCanhBao[] = []
+  if (tietDay == null) canhBao.push('CHUA_KHAI')
+  if (laCbql) {
+    if (nv.length) canhBao.push('CBQL_GIAM')
+    if (tietKhac > dm.tiet * 0.5 + 1e-9) canhBao.push('CBQL_QUY_DOI')
+  } else if (nv.length > 2) canhBao.push('QUA_2_NHIEM_VU')
+  if (chenh != null) {
+    if (chenh > dm.tiet * 0.5 + 1e-9) canhBao.push('VUOT_50')
+    if (chenh < -1e-9) canhBao.push('THIEU')
+  }
+  const mon = vaiTro === 'GV' ? vc.monDay : undefined
+  const tenMon = vaiTro !== 'GV' ? TEN_VAI_TRO[vaiTro] : (MON_GIANG_DAY[bc.cap].find((m) => m.ma === mon)?.ten ?? 'Chưa phân công môn')
+  return { vc, vaiTro, mon, tenMon, dinhMuc: dm.tiet, canCuDinhMuc: dm.canCu, tietDay, soNhiemVu: nv.length, giamKiem, giamConNho, tietKhac, tong, chenh, canhBao, pc }
+}
+
+export interface DongMonTt99 {
+  ma: string
+  ten: string
+  soNguoi: number
+  /** Tổng số tiết/tuần của môn theo kế hoạch giáo dục (từ quy mô lớp); undefined = không tính riêng */
+  tietMon?: number
+  /** Số tiết các giáo viên của môn phải dạy sau khi trừ tiết giảm = Σ (định mức - giảm), không âm */
+  nangLuc: number
+  /** Số tiết đã phân công dạy */
+  phanCong: number
+  /** nangLuc - phanCong: dương = còn tiết chưa bố trí (có thể dạy liên trường), âm = đang dạy vượt */
+  du: number
+}
+
+export interface KetQuaTruongTt99 {
+  nguoi: NguoiTt99[]
+  mon: DongMonTt99[]
+  soNguoi: number
+  daKhai: number
+  /** Số người và tổng số tiết chưa đủ định mức */
+  soThieu: number
+  tietThieu: number
+  /** Số người và tổng số tiết dạy vượt định mức */
+  soVuot: number
+  tietVuot: number
+  soVuot50: number
+  soQua2: number
+  /** Quỹ tiết tư vấn học sinh của trường và số đã giảm */
+  quyTuVan: number
+  tuVanDaDung: number
+  /** Cảnh báo cấp trường */
+  luuY: string[]
+}
+
+const THU_TU: VaiTroTt99[] = ['HT', 'PHT', 'TPT', 'GV']
+
+/**
+ * Tính cho một trường. `khai`: bản khai theo id viên chức (thiếu thì lấy mặc định theo hồ sơ).
+ * `tietMon`: số tiết/tuần của từng môn theo quy mô lớp (từ rà soát định mức TT 100), `coMat`: số người đang có ở vị trí hỗ trợ.
+ */
+export function tinhTruongTt99(
+  bc: BoiCanhTruong, nhanSu: VienChuc[], layChucDanh: (id?: string) => ChucDanhTra | undefined,
+  khai: Record<string, PhanCongGv> | undefined, tietMon: Record<string, number | undefined> = {}, coMat: { thietBi?: number; cntt?: number } = {},
+): KetQuaTruongTt99 {
+  const nguoi: NguoiTt99[] = []
+  for (const vc of nhanSu) {
+    const vt = vaiTroTt99(vc, layChucDanh(vc.chucDanhId))
+    if (!vt) continue
+    nguoi.push(tinhNguoiTt99(vc, vt, bc, khai?.[vc.id] ?? phanCongMacDinh(vc)))
+  }
+  const thuTuMon = MON_GIANG_DAY[bc.cap].map((m) => m.ma)
+  const viTriMon = (n: NguoiTt99) => { const i = thuTuMon.indexOf(n.mon ?? ''); return i < 0 ? 99 : i }
+  nguoi.sort((a, b) => THU_TU.indexOf(a.vaiTro) - THU_TU.indexOf(b.vaiTro) || viTriMon(a) - viTriMon(b)
+    || a.vc.ten.localeCompare(b.vc.ten, 'vi') || a.vc.ho.localeCompare(b.vc.ho, 'vi'))
+
+  const mon: DongMonTt99[] = []
+  for (const m of [...MON_GIANG_DAY[bc.cap].filter((x) => x.ma !== 'TONG_PHU_TRACH'), { ma: '', ten: 'Chưa phân công môn' }]) {
+    const ds = nguoi.filter((n) => n.vaiTro === 'GV' && (m.ma ? n.mon === m.ma : !thuTuMon.includes(n.mon ?? '')))
+    if (!ds.length && tietMon[m.ma] == null) continue
+    const nangLuc = r1(ds.reduce((s, n) => s + Math.max(0, n.dinhMuc - n.giamKiem - n.giamConNho - n.tietKhac), 0))
+    const phanCong = r1(ds.reduce((s, n) => s + (n.tietDay ?? 0), 0))
+    mon.push({ ma: m.ma || 'CHUA', ten: m.ten, soNguoi: ds.length, tietMon: tietMon[m.ma], nangLuc, phanCong, du: r1(nangLuc - phanCong) })
+  }
+
+  const quyTuVan = bc.tongLop >= 28 ? 8 : 4
+  const tietCua = (ma: string) => r1(nguoi.reduce((s, n) => s + (n.vaiTro === 'HT' || n.vaiTro === 'PHT' ? 0 : (n.pc.nhiemVu ?? []).filter((x) => x.ma === ma).reduce((a, x) => a + (x.tiet || 0), 0)), 0))
+  const co = (ma: string) => nguoi.some((n) => (n.pc.nhiemVu ?? []).some((x) => x.ma === ma))
+  const tuVanDaDung = tietCua('TU_VAN')
+  const luuY: string[] = []
+  if (tuVanDaDung > quyTuVan + 1e-9) luuY.push(`Tiết giảm cho tư vấn học sinh cả trường là ${tuVanDaDung}, vượt mức ${quyTuVan} tiết/tuần (Điều 10 khoản 7).`)
+  if ((coMat.thietBi ?? 0) > 0 && (co('PHONG_BO_MON') || co('THIET_BI'))) luuY.push('Trường đã có người làm thiết bị, thí nghiệm nên giáo viên phụ trách phòng bộ môn, phòng thiết bị không được giảm tiết (Điều 10 khoản 5).')
+  if ((coMat.cntt ?? 0) > 0 && co('CNTT')) luuY.push('Trường đã có người làm công nghệ thông tin và chuyển đổi số nên giáo viên phụ trách CNTT, phòng tin học không được giảm tiết (Điều 10 khoản 6).')
+  const soChuNhiem = nguoi.filter((n) => (n.pc.nhiemVu ?? []).some((x) => x.ma === 'CHU_NHIEM')).length
+  if (soChuNhiem && bc.tongLop && soChuNhiem !== bc.tongLop) luuY.push(`Số giáo viên chủ nhiệm đã khai là ${soChuNhiem}, trường có ${bc.tongLop} lớp.`)
+
+  const thieu = nguoi.filter((n) => n.chenh != null && n.chenh < 0)
+  const vuot = nguoi.filter((n) => n.chenh != null && n.chenh > 0)
+  return {
+    nguoi, mon, soNguoi: nguoi.length, daKhai: nguoi.filter((n) => n.tietDay != null).length,
+    soThieu: thieu.length, tietThieu: r1(thieu.reduce((s, n) => s - (n.chenh ?? 0), 0)),
+    soVuot: vuot.length, tietVuot: r1(vuot.reduce((s, n) => s + (n.chenh ?? 0), 0)),
+    soVuot50: nguoi.filter((n) => n.canhBao.includes('VUOT_50')).length, soQua2: nguoi.filter((n) => n.canhBao.includes('QUA_2_NHIEM_VU')).length,
+    quyTuVan, tuVanDaDung, luuY,
+  }
+}

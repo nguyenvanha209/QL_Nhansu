@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Switch, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Steps, Switch, Table, Tabs, Tag, Typography } from 'antd'
 import { FileExcelOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '@/hooks/useAuth'
@@ -19,7 +19,8 @@ import { type CanCuTruong, type DotRaSoat, type XacNhanRaSoat, idXacNhan } from 
 import type { DonVi } from '@/types/donVi'
 import type { QuyMoTruong } from '@/types/quyMo'
 import { exportToExcel } from '@/utils/exportExcel'
-import { type TongHopCap, tongHopTheoCap, xuatExcelTongHopCapTt100 } from '@/utils/bieuTt100Excel'
+import { type TongHopCap, tongHopTheoCap, xuatExcelDieuTietTt100, xuatExcelTongHopCapTt100 } from '@/utils/bieuTt100Excel'
+import { type DieuTietCap, type TruongLech, type ViTriDieuTiet, TEN_HINH_THUC, phuongAnDieuTiet } from '@/utils/dieuTietTt100'
 import { formatDate } from '@/utils/helpers'
 
 const { Text } = Typography
@@ -165,6 +166,91 @@ function BieuTongHopCap({ ds }: { ds: TongHopCap[] }) {
       items={[
         { key: 'tong', label: 'Toàn phường', children: <Table size="small" bordered pagination={false} rowKey={(c) => ('soTruong' in c ? c.cap : 'TONG')} dataSource={[{ cap: 'TONG' as const }, ...ds]} columns={bangCap} scroll={{ x: 950 }} /> },
         ...ds.map((c) => ({ key: c.cap, label: TEN_CAP[c.cap], children: bangViTri(c) })),
+      ]}
+    />
+  )
+}
+
+const lietKeTruong = (ds: TruongLech[], mau: string) => (ds.length
+  ? ds.map((x, i) => <span key={x.ten}>{i > 0 && '; '}{x.ten} <b style={{ color: mau }}>({fmt(x.so)})</b></span>)
+  : <Text type="secondary">-</Text>)
+
+/**
+ * Cân đối thừa, thiếu từng vị trí, từng môn giữa các trường cùng cấp và gợi ý điều tiết, biệt phái, dạy liên trường
+ * (nhiệm vụ của UBND phường tại Công văn 8740/SGDĐT-TCCB, mục 3c)
+ */
+function BangDieuTiet({ ds }: { ds: DieuTietCap[] }) {
+  const cotViTri: ColumnsType<ViTriDieuTiet | { key: 'tong' }> = [
+    { title: 'Vị trí, môn', key: 'ten', width: 210, render: (_, v) => ('ten' in v ? v.ten : <b>CỘNG</b>) },
+    { title: 'Định mức TT 100', key: 'dm', width: 90, align: 'center', render: (_, v) => ('ten' in v ? fmt(v.dm) : '') },
+    { title: 'Có mặt', key: 'cm', width: 75, align: 'center', render: (_, v) => ('ten' in v ? fmt(v.cm) : '') },
+  ]
+  return (
+    <Tabs
+      items={ds.map((c) => ({
+        key: c.cap,
+        label: `${TEN_CAP[c.cap]}${c.viTri.length ? ` (${c.viTri.length})` : ''}`,
+        children: !c.viTri.length ? <Alert type="success" showIcon title="Không có vị trí nào thừa hoặc thiếu từ 0,5 người trở lên." /> : (
+          <>
+            <Table<ViTriDieuTiet | { key: 'tong' }>
+              size="small" bordered pagination={false} rowKey="key" scroll={{ x: 1150 }} style={{ marginBottom: 12 }}
+              rowClassName={(v) => ('ten' in v ? '' : 'rs-tong')}
+              dataSource={[{ key: 'tong' as const }, ...c.viTri]}
+              columns={[
+                ...cotViTri,
+                { title: 'Thừa', key: 'thua', width: 65, align: 'center', render: (_, v) => { const x = 'ten' in v ? v.tongThua : c.tongThua; return x ? <b style={{ color: MAU_THUA }}>+{fmt(x)}</b> : '' } },
+                { title: 'Trường thừa', key: 'dsThua', width: 230, render: (_, v) => ('ten' in v ? lietKeTruong(v.thua, MAU_THUA) : '') },
+                { title: 'Thiếu', key: 'thieu', width: 65, align: 'center', render: (_, v) => { const x = 'ten' in v ? v.tongThieu : c.tongThieu; return x ? <b style={{ color: MAU_THIEU }}>-{fmt(x)}</b> : '' } },
+                { title: 'Trường thiếu', key: 'dsThieu', width: 230, render: (_, v) => ('ten' in v ? lietKeTruong(v.thieu, MAU_THIEU) : '') },
+                {
+                  title: 'Sau điều tiết còn thiếu (cần hợp đồng, tuyển)', key: 'hd', width: 230,
+                  render: (_, v) => ('ten' in v
+                    ? (v.canHopDong ? <span><b>{v.canHopDong}</b> người: {lietKeTruong(v.conThieu, MAU_THIEU)}</span> : <Text type="secondary">-</Text>)
+                    : <b>{c.canHopDong} người</b>),
+                },
+              ]}
+            />
+            <Typography.Title level={5} style={{ marginTop: 0 }}>Gợi ý phương án điều tiết</Typography.Title>
+            {c.buoc.length ? (
+              <Table
+                size="small" bordered pagination={false} rowKey={(b) => `${b.viTri}|${b.tu}|${b.den}|${b.hinhThuc}`} scroll={{ x: 900 }} dataSource={c.buoc}
+                columns={[
+                  { title: 'Vị trí, môn', dataIndex: 'viTri', width: 210 },
+                  { title: 'Từ trường (đang thừa)', dataIndex: 'tu', width: 220 },
+                  { title: 'Đến trường (đang thiếu)', dataIndex: 'den', width: 220 },
+                  { title: 'Hình thức', dataIndex: 'hinhThuc', width: 160, render: (h: keyof typeof TEN_HINH_THUC) => <Tag color={h === 'DIEU_DONG' ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>{TEN_HINH_THUC[h]}</Tag> },
+                  { title: 'Số người', dataIndex: 'so', width: 85, align: 'center', render: (v: number) => fmt(v) },
+                  { title: 'Tiết/tuần', dataIndex: 'tiet', width: 85, align: 'center', render: (v?: number) => v ?? '' },
+                ]}
+              />
+            ) : <Text type="secondary">Không có vị trí nào vừa có trường thừa vừa có trường thiếu để điều tiết.</Text>}
+          </>
+        ),
+      }))}
+    />
+  )
+}
+
+/** Bảng quy mô lớp, học sinh của trường trong năm học rà soát (lấy từ Quy mô, định mức) */
+function BangQuyMo({ cap, quyMo }: { cap: CapHoc; quyMo?: QuyMoTruong }) {
+  const khois = KHOI[cap].map((kh) => {
+    const o = quyMo?.khoi[kh.ma]
+    const lop = o?.soLop ?? 0
+    const hs = o?.soHocSinh ?? 0
+    return { ma: kh.ma, ten: kh.ten, lop, hs, lop2: Math.min(o?.soLop2Buoi ?? 0, lop), bq: lop ? hs / lop : 0 }
+  })
+  const tongLop = khois.reduce((s, x) => s + x.lop, 0)
+  const tongHs = khois.reduce((s, x) => s + x.hs, 0)
+  return (
+    <Table size="small" bordered pagination={false} rowKey="ma" scroll={{ x: 520 }}
+      dataSource={[{ ma: 'tong', ten: 'Cộng', lop: tongLop, hs: tongHs, lop2: khois.reduce((s, x) => s + x.lop2, 0), bq: tongLop ? tongHs / tongLop : 0 }, ...khois]}
+      rowClassName={(r) => (r.ma === 'tong' ? 'rs-tong' : '')}
+      columns={[
+        { title: cap === 'MAM_NON' ? 'Nhóm, lớp' : 'Khối', dataIndex: 'ten' },
+        { title: 'Số lớp', dataIndex: 'lop', align: 'center', width: 80 },
+        { title: cap === 'MAM_NON' ? 'Số trẻ' : 'Số học sinh', dataIndex: 'hs', align: 'center', width: 100 },
+        ...(CO_HAI_BUOI[cap] ? [{ title: 'Lớp 2 buổi/ngày', dataIndex: 'lop2', align: 'center' as const, width: 120 }] : []),
+        { title: 'Bình quân/lớp', dataIndex: 'bq', align: 'center', width: 110, render: (v: number) => fmt(v) },
       ]}
     />
   )
@@ -410,6 +496,18 @@ export default function RaSoatTt100Tab() {
     }
   }
 
+  /** Cân đối thừa, thiếu từng vị trí giữa các trường cùng cấp */
+  const dieuTiet = useMemo(() => tongHopTheoCap(ketQua).map((c) => phuongAnDieuTiet(c.cap, c.truongs)), [ketQua])
+  const xuatExcelDieuTiet = async () => {
+    if (!dot) return
+    setDangXuat(true)
+    try {
+      await xuatExcelDieuTietTt100(dieuTiet.map((c) => ({ ...c, tenCap: TEN_CAP[c.cap] })), dot.namHoc, truongPhongVhxh)
+    } finally {
+      setDangXuat(false)
+    }
+  }
+
   const khungDot = (
     <Space wrap style={{ marginBottom: 12 }}>
       <Select
@@ -475,8 +573,13 @@ export default function RaSoatTt100Tab() {
         {!k.daKhaiQuyMo && (
           <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={`Đơn vị chưa khai báo quy mô năm học ${dot.namHoc}`} description='Vào mục "Quy mô, định mức" khai báo số lớp, số học sinh trước khi gửi rà soát để định mức giáo viên được tính đúng.' />
         )}
-        <Card size="small" title={`Căn cứ bổ sung của ${k.dv.ten} (${TEN_CAP[cap]})`} style={{ marginBottom: 12 }}
-          extra={k.xacNhan ? <Tag color="success">Đã gửi {formatDate(k.xacNhan.guiLuc)}</Tag> : <Tag color="warning">Chưa gửi</Tag>}>
+        <Steps
+          size="small" style={{ marginBottom: 12 }} current={k.xacNhan ? 3 : k.daKhaiQuyMo ? 1 : 0}
+          items={[{ title: 'Quy mô và căn cứ' }, { title: 'Đối chiếu định mức' }, { title: k.xacNhan ? `Đã gửi ${formatDate(k.xacNhan.guiLuc)}` : 'Xác nhận gửi' }]}
+        />
+        <Card size="small" title={`Bước 1. Quy mô và căn cứ của ${k.dv.ten} (${TEN_CAP[cap]})`} style={{ marginBottom: 12 }}>
+          <BangQuyMo cap={cap} quyMo={k.quyMo} />
+          <Text type="secondary" style={{ display: 'block', fontSize: 12, margin: '4px 0 12px' }}>Số lớp, số học sinh năm học {dot.namHoc} lấy từ thẻ "Định mức, chỉ tiêu & cơ cấu VTVL" - sai thì sửa ở đó, không nhập lại ở đây.</Text>
           <Space wrap size={[24, 12]} align="start">
             <span>Số phân hiệu (theo Thông tin trường):<br /><b>{cc.soPhanHieu}</b> <Text type="secondary" style={{ fontSize: 12 }}>(điểm trường {cc.soPhanHieu + 1}) - sửa ở mục Thông tin trường</Text></span>
             <span>Số {cap === 'MAM_NON' ? 'trẻ' : 'học sinh'} khuyết tật học hòa nhập:<br /><InputNumber min={0} value={cc.soKhuyetTat} onChange={(v) => dat({ soKhuyetTat: v ?? 0 })} disabled={!dot.dangMo} /></span>
@@ -485,10 +588,14 @@ export default function RaSoatTt100Tab() {
             )}
             <span>Số {cap === 'MAM_NON' ? 'trẻ ăn bán trú buổi trưa' : 'học sinh bán trú'}:<br /><InputNumber min={0} value={cc.soBanTru} onChange={(v) => dat({ soBanTru: v ?? 0 })} disabled={!dot.dangMo || (cap !== 'MAM_NON' && !cc.coBanTru)} /></span>
           </Space>
-          <div style={{ marginTop: 12 }}>
-            <Text type="secondary">Ý kiến, đề xuất của đơn vị (nếu có):</Text>
-            <Input.TextArea rows={2} value={ghiChu} onChange={(e) => dat({}, e.target.value)} disabled={!dot.dangMo} style={{ marginTop: 4 }} />
-          </div>
+        </Card>
+        <Card size="small" title="Bước 2. Đối chiếu định mức mới (TT 100) - định mức cũ (TT 19, TT 20) - có mặt" style={{ marginBottom: 12 }}>
+          <BangChiTiet kq={k.kq} />
+        </Card>
+        <Card size="small" title="Bước 3. Ý kiến của đơn vị và xác nhận gửi"
+          extra={k.xacNhan ? <Tag color="success">Đã gửi {formatDate(k.xacNhan.guiLuc)}</Tag> : <Tag color="warning">Chưa gửi</Tag>}>
+          <Text type="secondary">Ý kiến, đề xuất của đơn vị (vị trí thừa, thiếu; đề nghị điều động, hợp đồng...):</Text>
+          <Input.TextArea rows={2} value={ghiChu} onChange={(e) => dat({}, e.target.value)} disabled={!dot.dangMo} style={{ marginTop: 4 }} />
           <Space style={{ marginTop: 12 }}>
             <Popconfirm title={k.xacNhan ? 'Gửi lại xác nhận rà soát?' : 'Xác nhận số liệu rà soát và gửi về Phòng VHXH?'} okText="Gửi" cancelText="Hủy" onConfirm={gui} disabled={!dot.dangMo}>
               <Button type="primary" icon={<SendOutlined />} disabled={!dot.dangMo}>{k.xacNhan ? 'Gửi lại xác nhận' : 'Xác nhận và gửi'}</Button>
@@ -496,7 +603,6 @@ export default function RaSoatTt100Tab() {
             {!dot.dangMo && <Text type="secondary">Đợt đã đóng - không gửi thêm.</Text>}
           </Space>
         </Card>
-        <BangChiTiet kq={k.kq} />
       </>
     )
   }
@@ -551,8 +657,20 @@ export default function RaSoatTt100Tab() {
           <BieuTongHopCap ds={tongHopTheoCap(ketQua)} />
         </Card>
       )}
+      {coQuyenQuanLy && (
+        <Card
+          size="small" style={{ marginTop: 16 }}
+          title="Cân đối thừa, thiếu và gợi ý điều tiết giữa các trường (Công văn 8740/SGDĐT-TCCB, mục 3c)"
+          extra={<Button icon={<FileExcelOutlined />} loading={dangXuat} onClick={xuatExcelDieuTiet}>Xuất Excel (in A4)</Button>}
+        >
+          <BangDieuTiet ds={dieuTiet} />
+          <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
+            Thừa, thiếu từ 0,5 người trở lên mới đưa vào cân đối. Điều động, biệt phái tính nguyên người; phần lẻ của giáo viên gợi ý dạy liên trường, quy ra tiết/tuần theo định mức tiết của Thông tư 99 (tiểu học 24, THCS 20). Phần còn thiếu sau điều tiết là nhu cầu hợp đồng theo Nghị định 235/2026, Nghị định 406/2026 hoặc tuyển dụng. Đây là gợi ý số học, người cụ thể do Phòng VHXH và các trường xem xét.
+          </Text>
+        </Card>
+      )}
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
-        Định mức tính theo Thông tư 100/2026/TT-BGDĐT từ quy mô trường lớp và căn cứ do trường xác nhận; số có mặt lấy từ hồ sơ (biên chế và hợp đồng). Trường chưa gửi được tính theo số liệu mặc định (chưa xác nhận). Vị trí bảo vệ, phục vụ do Hiệu trưởng tự xác định nên không tính định mức.
+        Định mức tính theo Thông tư 100/2026/TT-BGDĐT từ quy mô trường lớp và căn cứ do trường xác nhận; giáo viên từng môn theo định mức tiết dạy của Thông tư 99/2026/TT-BGDĐT (tiểu học 24, THCS 20 tiết/tuần); số có mặt lấy từ hồ sơ (biên chế và hợp đồng). Trường chưa gửi được tính theo số liệu mặc định (chưa xác nhận). Vị trí bảo vệ, phục vụ do Hiệu trưởng tự xác định nên không tính định mức.
       </Text>
       {moModal && <ModalDot mo dot={moModal === 'sua' ? dot : undefined} dong={() => setMoModal(null)} />}
       <Drawer

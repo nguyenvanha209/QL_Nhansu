@@ -1,10 +1,17 @@
 import type { QuyMoTruong } from '@/types/quyMo'
 import type { CanCuTruong } from '@/types/raSoatTt100'
-import { type CapHoc, type KetQuaDinhMuc, KHOI, chiaTheoTyLe, lamTron1 } from './dinhMuc'
+import { type CapHoc, type KetQuaDinhMuc, KHOI, THAM_SO, chiaTheoTyLe, lamTron1 } from './dinhMuc'
 
 // Định mức số lượng người làm việc theo Thông tư 100/2026/TT-BGDĐT ngày 30/11/2026 (thay TT 19, 20/2023).
 // Mầm non: Chương II (Điều 5-8); Tiểu học: Chương III (Điều 9-12); THCS: Chương IV (Điều 13-16).
 // Hợp đồng bảo vệ, phục vụ do Hiệu trưởng tự xác định (Điều 8, 12, 16) nên không tính định mức.
+
+/**
+ * Định mức tiết dạy trung bình trong 01 tuần theo Thông tư 99/2026/TT-BGDĐT (Điều 7 khoản 2), thay TT 05/2025 (23 và 19 tiết).
+ * TT 100 (Điều 10 khoản 3, Điều 14 khoản 3): giáo viên tối thiểu của một môn = tổng số tiết dạy của môn trong năm học
+ * ÷ định mức tiết dạy của 01 giáo viên trong năm học - cùng số tuần nên bằng tiết/tuần của môn ÷ định mức tiết/tuần.
+ */
+export const TIET_TT99: Record<Exclude<CapHoc, 'MAM_NON'>, number> = { TIEU_HOC: 24, THCS: 20 }
 
 export type NhomTt100 = 'QUAN_LY' | 'GIAO_VIEN' | 'HO_TRO' | 'NGOAI'
 export const TEN_NHOM_TT100: Record<NhomTt100, string> = {
@@ -40,6 +47,9 @@ export interface DongTt100 {
   cha?: string
   /** Dòng chi tiết dùng chung định mức của mục (không có định mức riêng): hiện "-", không tính thừa / thiếu */
   dmChung?: boolean
+  /** Dòng môn: số tiết/tuần của môn toàn trường và số giáo viên tối thiểu = tiết/tuần ÷ định mức tiết TT 99 */
+  tietTuan?: number
+  toiThieu?: number
   /** Dòng theo dõi (không cộng vào tổng như dòng chi tiết) nhưng vẫn đánh số theo danh mục - VD tổ trưởng, tổ phó */
   danhSo?: boolean
 }
@@ -134,7 +144,7 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
     them({
       key: 'GV', nhom: 'GIAO_VIEN', ten: 'Giáo viên tiểu học (kể cả giáo viên dạy các môn)', dm: tongLop2B * 1.5 + lop1B * 1.2, cm: gvCm, ma: kq.dong.filter((x) => x.laGiaoVien && x.ma !== 'TONG_PHU_TRACH').map((x) => x.ma), dmCu: gvDmCu,
       canCu: `${tongLop2B} lớp 2 buổi/ngày × 1,5 + ${lop1B} lớp 1 buổi/ngày × 1,2 (Điều 10.1)`,
-      luuY: 'Phải bảo đảm đủ giáo viên từng môn (Thể chất, Nghệ thuật, Ngoại ngữ, Tin học và Công nghệ...) theo số tiết',
+      luuY: 'Phải bảo đảm đủ giáo viên từng môn (Thể chất, Nghệ thuật, Ngoại ngữ, Tin học và Công nghệ...): tổng số tiết của môn ÷ 24 tiết (TT 99)',
     })
     them({
       key: 'DOI', nhom: 'GIAO_VIEN', ten: 'Giáo viên Tổng phụ trách Đội', dm: coSo, cm: cmCua('TONG_PHU_TRACH'), ma: ['TONG_PHU_TRACH'], dmCu: dmCuCua('TONG_PHU_TRACH'),
@@ -144,7 +154,7 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
     them({
       key: 'GV', nhom: 'GIAO_VIEN', ten: 'Giáo viên trung học cơ sở', dm: tongLop * 1.8, cm: gvCm, ma: kq.dong.filter((x) => x.laGiaoVien && x.ma !== 'TONG_PHU_TRACH').map((x) => x.ma), dmCu: gvDmCu,
       canCu: `${tongLop} lớp × 1,8 giáo viên/lớp (Điều 14.1)`,
-      luuY: 'Phải bảo đảm đủ giáo viên từng môn theo tổng số tiết dạy / định mức tiết',
+      luuY: 'Phải bảo đảm đủ giáo viên từng môn: tổng số tiết của môn ÷ 20 tiết (TT 99)',
     })
     them({
       key: 'DOI', nhom: 'GIAO_VIEN', ten: 'Giáo viên Tổng phụ trách Đội', dm: coSo, cm: cmCua('TONG_PHU_TRACH'), ma: ['TONG_PHU_TRACH'], dmCu: dmCuCua('TONG_PHU_TRACH'),
@@ -307,24 +317,35 @@ export function tinhDinhMucTt100(cap: CapHoc, quyMo: QuyMoTruong | undefined, cc
       // Trọng số chia định mức TT 100 cho từng môn - cùng cách tính của biểu Cơ cấu VTVL và định mức VC
       let w: number[]
       let moTa: (i: number) => string
+      // Số tiết/tuần của môn và giáo viên tối thiểu = tiết ÷ định mức tiết TT 99 (24 tiểu học, 20 THCS)
+      const chuan = TIET_TT99[cap]
+      const so = (v: number) => lamTron1(v).toLocaleString('vi-VN')
+      let tiet: (number | undefined)[]
       if (cap === 'TIEU_HOC') {
-        const chuyen = mons.map((x) => (x.ma === 'VAN_HOA' ? 0 : x.dinhMucTinh ?? x.dinhMuc ?? 0))
+        // Định mức cũ của môn có giáo viên dạy riêng = tiết/tuần ÷ 23 (TT 05/2025) → quy lại số tiết
+        tiet = mons.map((x) => (x.ma === 'VAN_HOA' || x.dinhMucTinh == null ? undefined : Math.round(x.dinhMucTinh * THAM_SO.TIEU_HOC.tietChuan)))
+        const chuyen = tiet.map((t) => (t == null ? 0 : t / chuan))
         const conLai = Math.max(0, d.dm - chuyen.reduce((a, b) => a + b, 0))
         w = mons.map((x, i) => (x.ma === 'VAN_HOA' ? conLai : chuyen[i]))
-        moTa = (i) => (mons[i].ma === 'VAN_HOA' ? 'Định mức giáo viên TT 100 trừ giáo viên các môn' : `${mons[i].canCu} (theo số tiết)`)
+        moTa = (i) => (tiet[i] == null ? 'Định mức giáo viên TT 100 trừ giáo viên các môn có giáo viên dạy riêng'
+          : `${tiet[i]} tiết/tuần ÷ ${chuan} tiết (TT 99) = tối thiểu ${so(chuyen[i])} giáo viên (Điều 10.3)`)
       } else {
         const pb = kq.phanBoKiem?.dong ?? []
-        const dungLop = mons.map((x) => pb.find((p) => p.ma === x.ma)?.dungLop ?? 0)
+        tiet = mons.map((x) => pb.find((p) => p.ma === x.ma)?.tietTuan)
+        const dungLop = tiet.map((t) => (t ?? 0) / chuan)
         const tyLe = mons.map((x, i) => pb.find((p) => p.ma === x.ma)?.apDung ?? dungLop[i])
         const kiem = chiaTheoTyLe(Math.max(0, lamTron1(d.dm - dungLop.reduce((a, b) => a + b, 0))), tyLe.some((v) => v > 0) ? tyLe : dungLop)
         w = mons.map((_, i) => dungLop[i] + kiem[i])
-        moTa = (i) => `Đứng lớp ${lamTron1(dungLop[i]).toLocaleString('vi-VN')} + kiêm nhiệm ${kiem[i].toLocaleString('vi-VN')} (chia theo phân bổ ở biểu Cơ cấu VTVL)`
+        moTa = (i) => `${tiet[i] ?? 0} tiết/tuần ÷ ${chuan} tiết (TT 99) = tối thiểu ${so(dungLop[i])} (Điều 14.3) + kiêm nhiệm ${kiem[i].toLocaleString('vi-VN')} (chia theo phân bổ ở biểu Cơ cấu VTVL)`
       }
       const dm = chiaTheoTyLe(d.dm, w)
       mons.forEach((x, i) => chiTiet.push({
         key: `GV__${x.ma}`, cha: 'GV', nhom: 'GIAO_VIEN', ten: x.ten, dm: dm[i], cm: x.coMat, cmVC: x.coMatVC, cmHD: x.coMatHD,
         cl: lamTron1(x.coMat - dm[i]), ma: [x.ma], dmCu: x.dinhMuc, canCu: moTa(i),
+        tietTuan: tiet[i], toiThieu: tiet[i] == null ? undefined : tiet[i]! / chuan,
       }))
+      const tongToiThieu = tiet.reduce<number>((a, t) => a + (t ?? 0) / chuan, 0)
+      ghiChu.push(`Giáo viên từng môn tính theo định mức tiết dạy của Thông tư 99/2026/TT-BGDĐT (${chuan} tiết/tuần, thay ${THAM_SO[cap].tietChuan} tiết của TT 05/2025): tối thiểu = tổng số tiết của môn ÷ ${chuan}${cap === 'THCS' ? `; cộng các môn ${so(tongToiThieu)} giáo viên đứng lớp, phần còn lại của định mức ${so(d.dm)} dành cho dạy kiêm, chủ nhiệm, kiêm nhiệm` : ''}.`)
       const cpm = kq.dong.find((x) => x.laGiaoVien && x.dongPhu && x.coMat > 0)
       if (cpm) chiTiet.push({ key: 'GV__' + cpm.ma, cha: 'GV', dmChung: true, nhom: 'GIAO_VIEN', ten: cpm.ten, dm: 0, cl: null, cm: cpm.coMat, cmVC: cpm.coMatVC, cmHD: cpm.coMatHD, ma: [cpm.ma], dmCu: null, canCu: cpm.canCu })
     }

@@ -4,6 +4,7 @@ import { nanoid } from 'nanoid'
 import { persistStorage } from '@/lib/supabase'
 import type { DotRaSoat, XacNhanRaSoat } from '@/types/raSoatTt100'
 import { idXacNhan } from '@/types/raSoatTt100'
+import type { PhanCongTt99 } from '@/types/cheDoTt99'
 import { logAction } from '@/utils/auditLogger'
 import { useAuthStore } from './authStore'
 
@@ -13,6 +14,8 @@ import { useAuthStore } from './authStore'
 interface RaSoatState {
   dots: DotRaSoat[]
   xacNhans: XacNhanRaSoat[]
+  /** Bản khai chế độ làm việc TT 99 của từng trường theo đợt (cùng đợt với rà soát định mức TT 100) */
+  phanCongTt99s: PhanCongTt99[]
   setDots: (v: DotRaSoat[]) => void
   setXacNhans: (v: XacNhanRaSoat[]) => void
   taoDot: (d: Pick<DotRaSoat, 'ten' | 'namHoc' | 'hanHoanThanh' | 'ghiChu'>) => DotRaSoat
@@ -21,6 +24,10 @@ interface RaSoatState {
   guiXacNhan: (x: Omit<XacNhanRaSoat, 'id' | 'guiLuc' | 'nguoiGui'>) => void
   /** Quản trị mở lại để trường rà soát, gửi lại */
   huyXacNhan: (dotId: string, donViId: string) => void
+  /** Trường lưu (gui = false) hoặc xác nhận gửi (gui = true) bản khai chế độ làm việc TT 99 */
+  luuPhanCongTt99: (b: Pick<PhanCongTt99, 'dotId' | 'donViId' | 'gv' | 'soVanBan' | 'ngayVanBan' | 'ghiChu'>, gui: boolean) => void
+  /** Mở lại để trường sửa, gửi lại bản khai TT 99 */
+  huyGuiTt99: (dotId: string, donViId: string) => void
 }
 
 const now = () => new Date().toISOString()
@@ -34,6 +41,7 @@ export const useRaSoatTt100Store = create<RaSoatState>()(
     (set, get) => ({
       dots: [],
       xacNhans: [],
+      phanCongTt99s: [],
       setDots: (v) => set({ dots: v }),
       setXacNhans: (v) => set({ xacNhans: v }),
 
@@ -57,7 +65,7 @@ export const useRaSoatTt100Store = create<RaSoatState>()(
 
       xoaDot: (id) => {
         const { id: uid, ten } = nguoi()
-        set((s) => ({ dots: s.dots.filter((x) => x.id !== id), xacNhans: s.xacNhans.filter((x) => x.dotId !== id) }))
+        set((s) => ({ dots: s.dots.filter((x) => x.id !== id), xacNhans: s.xacNhans.filter((x) => x.dotId !== id), phanCongTt99s: s.phanCongTt99s.filter((x) => x.dotId !== id) }))
         logAction(uid, ten, 'DELETE', 'RaSoatTt100', { entityId: id, moTa: 'Xoá đợt rà soát định mức TT 100 và các xác nhận của đợt' })
       },
 
@@ -78,6 +86,27 @@ export const useRaSoatTt100Store = create<RaSoatState>()(
         const id = idXacNhan(dotId, donViId)
         set((s) => ({ xacNhans: s.xacNhans.filter((v) => v.id !== id) }))
         logAction(uid, ten, 'UPDATE', 'RaSoatTt100', { entityId: id, donViId, moTa: 'Mở lại để trường rà soát, gửi lại' })
+      },
+
+      luuPhanCongTt99: (b, gui) => {
+        const { id: uid, ten } = nguoi()
+        const id = idXacNhan(b.dotId, b.donViId)
+        const cu = get().phanCongTt99s.find((v) => v.id === id)
+        const t = now()
+        // Lưu tiếp sau khi đã gửi thì giữ nguyên mốc gửi; bấm gửi thì ghi mốc mới
+        const ban: PhanCongTt99 = { ...b, id, nguoiLuu: ten, updatedAt: t, guiLuc: gui ? t : cu?.guiLuc, nguoiGui: gui ? ten : cu?.nguoiGui }
+        set((s) => ({ phanCongTt99s: cu ? s.phanCongTt99s.map((v) => (v.id === id ? ban : v)) : [...s.phanCongTt99s, ban] }))
+        logAction(uid, ten, cu ? 'UPDATE' : 'CREATE', 'RaSoatTt99', {
+          entityId: id, donViId: b.donViId,
+          moTa: `${gui ? 'Xác nhận gửi' : 'Lưu'} bản khai chế độ làm việc theo TT 99 (${Object.keys(b.gv).length} người)`,
+        })
+      },
+
+      huyGuiTt99: (dotId, donViId) => {
+        const { id: uid, ten } = nguoi()
+        const id = idXacNhan(dotId, donViId)
+        set((s) => ({ phanCongTt99s: s.phanCongTt99s.map((v) => (v.id === id ? { ...v, guiLuc: undefined, nguoiGui: undefined, updatedAt: now() } : v)) }))
+        logAction(uid, ten, 'UPDATE', 'RaSoatTt99', { entityId: id, donViId, moTa: 'Mở lại để trường sửa, gửi lại bản khai chế độ làm việc TT 99' })
       },
     }),
     { name: 'ql-ra-soat-tt100', storage: persistStorage() },

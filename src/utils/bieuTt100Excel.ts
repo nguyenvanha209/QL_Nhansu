@@ -3,6 +3,7 @@
 import { type O, type TrangA4, type VungGop, ganDongTong, xuatExcelA4 } from './excelA4'
 import { type DongTt100, type KetQuaTt100, type NhomTt100, TEN_NHOM_TT100 } from './dinhMucTt100'
 import { vietHoaDauTu } from './helpers'
+import { type DieuTietCap, TEN_HINH_THUC } from './dieuTietTt100'
 import type { CapHoc } from './dinhMuc'
 
 /** Một trường đưa vào tổng hợp (kết quả rà soát đã tính) */
@@ -56,7 +57,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10
 const g = (a: number, b: number, c: number, d: number): VungGop => ({ r1: a, c1: b, r2: c, c2: d })
 
 /** Phần đầu văn bản (cơ quan ban hành, quốc hiệu, tên biểu) - `cPhai`: cột bắt đầu khối quốc hiệu */
-function dauVanBan(N: number, cPhai: number, tieuDe: string, phuDe: string): { dong: O[][]; gop: VungGop[] } {
+export function dauVanBan(N: number, cPhai: number, tieuDe: string, phuDe: string): { dong: O[][]; gop: VungGop[] } {
   const h = (trai: O, phai: O) => { const r: O[] = Array(N).fill(null); r[0] = trai; r[cPhai] = phai; return r }
   return {
     dong: [
@@ -72,7 +73,7 @@ function dauVanBan(N: number, cPhai: number, tieuDe: string, phuDe: string): { d
 }
 
 /** Khối ký: Người lập biểu (trái), Trưởng phòng (phải) */
-function khoiKy(N: number, rDau: number, cPhai: number, truongPhong: string | undefined, nam: number) {
+export function khoiKy(N: number, rDau: number, cPhai: number, truongPhong: string | undefined, nam: number) {
   const h = (trai: O, phai: O) => { const r: O[] = Array(N).fill(null); r[0] = trai; r[cPhai] = phai; return r }
   const dong: O[][] = [
     [],
@@ -254,4 +255,67 @@ function trangToanPhuong(ds: CapIn[], namHoc: string, truongPhong: string | unde
 export function xuatExcelTongHopCapTt100(ds: CapIn[], namHoc: string, truongPhong?: string) {
   const nam = new Date().getFullYear()
   return xuatExcelA4(`Tong-hop-theo-cap-TT100-${namHoc}`, [trangToanPhuong(ds, namHoc, truongPhong, nam), ...ds.map((c) => trangCap(c, namHoc, truongPhong, nam))])
+}
+
+// ── Biểu cân đối thừa, thiếu và phương án điều tiết giữa các trường (Công văn 8740/SGDĐT-TCCB, mục 3c) ──
+
+const lietKe = (ds: { ten: string; so: number }[]) => ds.map((x) => `${x.ten} (${String(x.so).replace('.', ',')})`).join('; ')
+
+function trangDieuTiet(c: DieuTietCap & { tenCap: string }, namHoc: string, truongPhong: string | undefined, nam: number): TrangA4 {
+  const N = 10
+  const dau = dauVanBan(N, 5, 'CÂN ĐỐI THỪA, THIẾU VÀ PHƯƠNG ÁN ĐIỀU TIẾT GIÁO VIÊN, NHÂN SỰ HỖ TRỢ GIỮA CÁC TRƯỜNG',
+    `Cấp ${tenCapThuong(c.tenCap)} - năm học ${namHoc} (định mức theo Thông tư 100/2026/TT-BGDĐT, định mức tiết dạy theo Thông tư 99/2026/TT-BGDĐT)`)
+  const td1: O[] = ['STT', 'Vị trí, môn', 'Định mức TT 100', 'Có mặt', 'Thừa', 'Trường thừa (số người)', 'Thiếu', 'Trường thiếu (số người)', 'Cần hợp đồng, tuyển sau điều tiết', 'Trường còn thiếu sau điều tiết']
+  const than1 = c.viTri.map((v, i): O[] => [i + 1, v.ten, v.dm, v.cm, v.tongThua || null, lietKe(v.thua), v.tongThieu || null, lietKe(v.thieu), v.canHopDong || null, lietKe(v.conThieu)])
+  // Dòng tổng đứng đầu bảng (nguyên tắc chung)
+  const tong1: O[] = [null, 'CỘNG', null, null, c.tongThua, null, c.tongThieu, null, c.canHopDong, null]
+  const dong: O[][] = [...dau.dong, ['I. Cân đối thừa, thiếu theo từng vị trí, từng môn'], td1, tong1, ...than1]
+  const rMuc1 = dau.dong.length
+  const b1 = rMuc1 + 1
+  const rTong1 = b1 + 1
+  if (than1.length) ganDongTong(dong, rTong1, than1.map((_, i) => rTong1 + 1 + i), [4, 6, 8])
+  const e1 = dong.length - 1
+  dong.push([])
+  const rMuc2 = dong.length
+  dong.push(['II. Gợi ý phương án điều tiết'])
+  const b2 = dong.length
+  // Cột bảng II gộp trên lưới cột của bảng I: 0 STT, 1 vị trí, 2-5 từ trường, 6-7 đến trường, 8 hình thức, 9 số người (tiết/tuần)
+  const h2 = (v: O[]): O[] => { const r: O[] = Array(N).fill(null); [0, 1, 2, 6, 8, 9].forEach((cot, i) => { r[cot] = v[i] }); return r }
+  const soVn = (v: number) => String(v).replace('.', ',')
+  dong.push(h2(['STT', 'Vị trí, môn', 'Từ trường (đang thừa)', 'Đến trường (đang thiếu)', 'Hình thức', 'Số người (tiết/tuần)']))
+  c.buoc.forEach((b, i) => dong.push(h2([i + 1, b.viTri, b.tu, b.den, TEN_HINH_THUC[b.hinhThuc], b.tiet ? `${soVn(b.so)} định mức (khoảng ${b.tiet} tiết/tuần)` : `${soVn(b.so)} người`])))
+  if (!c.buoc.length) dong.push(h2([null, 'Không có', 'Không có vị trí nào vừa có trường thừa vừa có trường thiếu', null, null, null]))
+  const e2 = dong.length - 1
+  const gop2: VungGop[] = []
+  for (let r = b2; r <= e2; r++) gop2.push(g(r, 2, r, 5), g(r, 6, r, 7))
+  const ghiChuR = dong.length
+  dong.push(
+    ['Ghi chú: - Thừa, thiếu từ 0,5 người trở lên mới đưa vào cân đối; "Kế toán, văn thư, thủ quỹ" là mức tối đa được bố trí.'],
+    ['- Điều động, biệt phái tính nguyên người; phần lẻ của giáo viên gợi ý dạy liên trường (mỗi tiết dạy ở trường khác tính 01 tiết định mức - TT 99 Điều 4 khoản 6).'],
+    ['- Phần còn thiếu sau điều tiết: hợp đồng theo Nghị định 235/2026/NĐ-CP, Nghị định 406/2026/NĐ-CP hoặc đề xuất tuyển dụng. Phương án là gợi ý số học, người cụ thể do Phòng VHXH và các trường xem xét.'],
+  )
+  const ky = khoiKy(N, dong.length, 5, truongPhong, nam)
+  dong.push(...ky.dong)
+  return {
+    ten: c.tenCap.slice(0, 31),
+    dong,
+    gop: [...dau.gop, g(rMuc1, 0, rMuc1, N - 1), g(rMuc2, 0, rMuc2, N - 1), ...gop2, ...ky.gop, ...[0, 1, 2].map((k) => g(ghiChuR + k, 0, ghiChuR + k, N - 1))],
+    rongCot: [5, 26, 9, 8, 7, 27, 7, 27, 11, 24],
+    bang: [{ tu: b1, den: e1, soDongTieuDe: 1, soCot: N }, { tu: b2, den: e2, soDongTieuDe: 1, soCot: N }],
+    tieuDe: [0, 1, 3, 4],
+    dam: [rMuc1, rMuc2, rTong1, ...ky.dam],
+    nghieng: [...ky.nghieng, ghiChuR, ghiChuR + 1, ghiChuR + 2],
+    giua: ky.giua,
+    cotGiua: [0, 2, 3, 4, 6, 8],
+    nen: { [rTong1]: NEN_TONG },
+    soLe: 1,
+    huong: 'ngang',
+    coChu: 11,
+  }
+}
+
+/** Xuất Excel cân đối thừa, thiếu và phương án điều tiết: mỗi cấp học một trang */
+export function xuatExcelDieuTietTt100(ds: (DieuTietCap & { tenCap: string })[], namHoc: string, truongPhong?: string) {
+  const nam = new Date().getFullYear()
+  return xuatExcelA4(`Dieu-tiet-thua-thieu-TT100-${namHoc}`, ds.map((c) => trangDieuTiet(c, namHoc, truongPhong, nam)))
 }

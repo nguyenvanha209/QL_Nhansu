@@ -1,0 +1,103 @@
+// Biểu in A4 (ngang) rà soát chế độ làm việc theo Thông tư 99/2026/TT-BGDĐT: trang tổng hợp toàn phường, mỗi trường một trang.
+import { type O, type TrangA4, type VungGop, ganDongTong, xuatExcelA4 } from './excelA4'
+import { dauVanBan, khoiKy } from './bieuTt100Excel'
+import { type KetQuaTruongTt99, TEN_CANH_BAO, tenNhiemVu } from './cheDoTt99'
+
+export interface TruongTt99In { ten: string; tenCap: string; tinhTrang: string; vanBan: string; kq: KetQuaTruongTt99 }
+
+const NEN_TONG = 'FFEEF4FD'
+const DO = 'FFC00000'
+const XANH = 'FF1D4ED8'
+/** Cộng một cột số của thân bảng (để dòng tổng khớp, ganDongTong mới đổi thành công thức SUM) */
+const congCot = (than: O[][], c: number) => Math.round(than.reduce((s, d) => s + (typeof d[c] === 'number' ? (d[c] as number) : 0), 0) * 1000) / 1000
+const g = (a: number, b: number, c: number, d: number): VungGop => ({ r1: a, c1: b, r2: c, c2: d })
+const TIEU_DE = 'RÀ SOÁT CHẾ ĐỘ LÀM VIỆC CỦA CÁN BỘ QUẢN LÝ, GIÁO VIÊN THEO THÔNG TƯ 99/2026/TT-BGDĐT'
+
+function trangTongHop(ds: TruongTt99In[], namHoc: string, truongPhong: string | undefined, nam: number): TrangA4 {
+  const td: O[] = ['STT', 'Trường', 'Tình trạng', 'Số CBQL, giáo viên', 'Đã khai tiết dạy', 'Chưa đủ định mức (người)', 'Số tiết chưa đủ', 'Dạy vượt (người)', 'Số tiết vượt', 'Vượt quá 50%', 'Quá 02 kiêm nhiệm', 'Văn bản của hiệu trưởng']
+  const N = td.length
+  const dau = dauVanBan(N, 6, TIEU_DE, `Tổng hợp các trường tiểu học, THCS - năm học ${namHoc} (số tiết trung bình trong 01 tuần)`)
+  const than = ds.map((t, i): O[] => [i + 1, t.ten, t.tinhTrang, t.kq.soNguoi, t.kq.daKhai, t.kq.soThieu, t.kq.tietThieu, t.kq.soVuot, t.kq.tietVuot, t.kq.soVuot50, t.kq.soQua2, t.vanBan])
+  const dong: O[][] = [...dau.dong, td, [null, 'CỘNG', null, ...[3, 4, 5, 6, 7, 8, 9, 10].map((c) => congCot(than, c)), null], ...than]
+  const bd = dau.dong.length
+  const rTong = bd + 1
+  ganDongTong(dong, rTong, than.map((_, i) => rTong + 1 + i), [3, 4, 5, 6, 7, 8, 9, 10])
+  const rHet = dong.length - 1
+  const ghiChuR = dong.length
+  dong.push(['Ghi chú: Định mức tiết dạy/tuần: giáo viên tiểu học 24, THCS 20; hiệu trưởng 02; phó hiệu trưởng 04 (03 nếu trường có phân hiệu hoặc phụ trách điểm trường); Tổng phụ trách Đội 08 (06 nếu từ 28 lớp). Kiêm nhiệm không quá 02 nhiệm vụ; dạy vượt không quá 50% định mức tuần.'])
+  const ky = khoiKy(N, dong.length, 6, truongPhong, nam)
+  dong.push(...ky.dong)
+  return {
+    ten: 'Tổng hợp', dong,
+    gop: [...dau.gop, ...ky.gop, g(ghiChuR, 0, ghiChuR, N - 1)],
+    rongCot: [5, 30, 16, 9, 9, 10, 9, 9, 9, 9, 10, 24],
+    bang: [{ tu: bd, den: rHet, soDongTieuDe: 1, soCot: N }],
+    tieuDe: [0, 1, 3, 4], dam: [rTong, ...ky.dam], nghieng: [...ky.nghieng, ghiChuR], giua: ky.giua,
+    cotGiua: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10], nen: { [rTong]: NEN_TONG }, soLe: 1, huong: 'ngang', coChu: 11,
+  }
+}
+
+function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | undefined, nam: number, tenTrang: string): TrangA4 {
+  const td: O[] = ['STT', 'Họ và tên', 'Vị trí, môn dạy', 'Định mức', 'Tiết dạy', 'Kiêm nhiệm (tiết giảm)', 'Giảm kiêm nhiệm', 'Giảm nuôi con nhỏ', 'Quy đổi khác', 'Tổng', 'Vượt (+) / chưa đủ (-)', 'Lưu ý']
+  const N = td.length
+  const dau = dauVanBan(N, 6, TIEU_DE, `${t.ten} - năm học ${namHoc} (số tiết trung bình trong 01 tuần)`)
+  const than = t.kq.nguoi.map((n, i): O[] => [
+    i + 1, `${n.vc.ho} ${n.vc.ten}`.trim(), n.tenMon, n.dinhMuc, n.tietDay,
+    (n.pc.nhiemVu ?? []).map((x) => `${tenNhiemVu(x.ma)} (${String(x.tiet).replace('.', ',')})`).join('; '),
+    n.giamKiem || null, n.giamConNho || null, n.tietKhac || null, n.tong, n.chenh,
+    [...n.canhBao.map((c) => TEN_CANH_BAO[c].ten), n.pc.ghiChu].filter(Boolean).join('; '),
+  ])
+  const dong: O[][] = [...dau.dong, td, [null, 'CỘNG', `${t.kq.soNguoi} người`, congCot(than, 3), congCot(than, 4), null, ...[6, 7, 8, 9, 10].map((c) => congCot(than, c)), null], ...than]
+  const bd = dau.dong.length
+  const rTong = bd + 1
+  if (than.length) ganDongTong(dong, rTong, than.map((_, i) => rTong + 1 + i), [3, 4, 6, 7, 8, 9, 10])
+  const rHet = dong.length - 1
+  const mauChu: Record<string, string> = {}
+  for (let r = rTong + 1; r <= rHet; r++) { const v = dong[r][10]; if (typeof v === 'number' && Math.abs(v) >= 0.05) mauChu[`${r}:10`] = v > 0 ? DO : XANH }
+  dong.push([])
+  const rMuc = dong.length
+  dong.push(['Cân đối số tiết theo môn'])
+  const b2 = dong.length
+  const h2 = (v: O[]): O[] => { const r: O[] = Array(N).fill(null); [0, 1, 3, 4, 6, 8, 10].forEach((cot, i) => { r[cot] = v[i] }); return r }
+  dong.push(h2(['STT', 'Môn', 'Số giáo viên', 'Tiết của môn theo quy mô lớp', 'Tiết phải dạy sau khi trừ giảm', 'Tiết đã phân công', 'Còn dư (+) / dạy vượt (-)']))
+  const rTong2 = dong.length
+  const s = (f: (m: KetQuaTruongTt99['mon'][number]) => number) => Math.round(t.kq.mon.reduce((a, m) => a + f(m), 0) * 10) / 10
+  dong.push(h2([null, 'CỘNG', s((m) => m.soNguoi), s((m) => m.tietMon ?? 0) || null, s((m) => m.nangLuc), s((m) => m.phanCong), s((m) => m.du)]))
+  t.kq.mon.forEach((m, i) => dong.push(h2([i + 1, m.ten, m.soNguoi, m.tietMon ?? null, m.nangLuc, m.phanCong, m.du])))
+  const e2 = dong.length - 1
+  const gop2: VungGop[] = []
+  for (let r = b2; r <= e2; r++) gop2.push(g(r, 1, r, 2), g(r, 4, r, 5), g(r, 6, r, 7), g(r, 8, r, 9), g(r, 10, r, 11))
+  const luuYR = dong.length
+  const luuY = [t.vanBan ? `Văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi: ${t.vanBan}.` : 'Chưa khai văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi (Điều 4 khoản 7).', ...t.kq.luuY]
+  luuY.forEach((x) => dong.push([x]))
+  const ky = khoiKy(N, dong.length, 6, truongPhong, nam)
+  dong.push(...ky.dong)
+  return {
+    ten: tenTrang, dong,
+    gop: [...dau.gop, g(rMuc, 0, rMuc, N - 1), ...gop2, ...luuY.map((_, k) => g(luuYR + k, 0, luuYR + k, N - 1)), ...ky.gop],
+    rongCot: [5, 24, 20, 8, 8, 28, 8, 8, 8, 8, 11, 22],
+    bang: [{ tu: bd, den: rHet, soDongTieuDe: 1, soCot: N }, { tu: b2, den: e2, soDongTieuDe: 1, soCot: N }],
+    tieuDe: [0, 1, 3, 4], dam: [rTong, rMuc, rTong2, ...ky.dam], nghieng: [...ky.nghieng, ...luuY.map((_, k) => luuYR + k)], giua: ky.giua,
+    cotGiua: [0, 3, 4, 6, 7, 8, 9, 10], nen: { [rTong]: NEN_TONG, [rTong2]: NEN_TONG }, mauChu, soLe: 1, huong: 'ngang', coChu: 11,
+  }
+}
+
+/** Tên trang tính không trùng, tối đa 31 ký tự, bỏ ký tự Excel cấm */
+function tenTrangTinh(ds: string[]): string[] {
+  const da = new Set<string>()
+  return ds.map((t) => {
+    let ten = t.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31)
+    for (let i = 2; da.has(ten); i++) ten = `${ten.slice(0, 28)} ${i}`
+    da.add(ten)
+    return ten
+  })
+}
+
+export function xuatExcelTt99(ds: TruongTt99In[], namHoc: string, truongPhong?: string, coTongHop = true) {
+  const nam = new Date().getFullYear()
+  const ten = tenTrangTinh(ds.map((t) => t.ten))
+  return xuatExcelA4(`Ra-soat-che-do-lam-viec-TT99-${namHoc}`, [
+    ...(coTongHop ? [trangTongHop(ds, namHoc, truongPhong, nam)] : []),
+    ...ds.map((t, i) => trangTruong(t, namHoc, truongPhong, nam, ten[i])),
+  ])
+}

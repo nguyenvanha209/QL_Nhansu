@@ -6,17 +6,16 @@ import { dongKemTheoTb, khoiDanhSach, tenTepDanhSach, type KhoiDanhSach } from '
 
 // Danh sách kèm thông báo kết quả ra PDF: cùng khối, cùng tiêu đề cột với bản Excel, A4 ngang.
 // Tải riêng (import động) khi bấm xuất nên jsPDF và phông không nằm trong gói của trang thông báo.
-// Phông Roboto (Apache 2.0, có sẵn trong public/fonts); Times New Roman của Windows không được phép đưa lên web.
-// Roboto chưa có tệp nghiêng nên kiểu 'italic' dùng tạm tệp thường.
+// Phông Tinos (SIL OFL 1.1, trong public/fonts): có chân, cùng độ rộng chữ với Times New Roman, đủ chữ Việt.
+// Times New Roman của Windows không được phép đưa lên web.
 
-const PHONG = 'Roboto'
-const TEP_PHONG = { normal: 'Roboto-Regular.ttf', bold: 'Roboto-Bold.ttf', italic: 'Roboto-Regular.ttf' }
+const PHONG = 'Tinos'
+const TEP_PHONG = { normal: 'Tinos-Regular.ttf', bold: 'Tinos-Bold.ttf', italic: 'Tinos-Italic.ttf' }
 
-/** Độ rộng cột (mm, cộng lại bằng khổ ngang trừ lề 272 mm) - đủ cho ngày dd/mm/yyyy và mã V.07.02.26 trên một dòng */
 const TY_LE_COT: Record<LoaiThongBaoKQ, number[]> = {
   NANG_LUONG_TX: [8, 36, 17, 16, 18, 17, 7, 10, 7, 10, 10, 17, 9, 7, 10, 7, 10, 10, 9, 17, 20],
   NANG_TRUOC_HAN: [9, 38, 20, 18, 20, 18, 8, 12, 20, 40, 13, 8, 12, 20, 16],
-  PCTN_LAN_DAU: [8, 30, 20, 30, 20, 16, 20, 15, 24, 17, 11, 20, 20, 21],
+  PCTN_LAN_DAU: [8, 30, 18, 30, 18, 16, 18, 15, 26, 19, 13, 18, 18, 25],
   PCTN_NANG: [9, 40, 20, 22, 28, 30, 18, 15, 20, 15, 20, 35],
 }
 /** Cột chữ căn trái (họ tên, đơn vị, thành tích, ghi chú); còn lại căn giữa */
@@ -61,7 +60,7 @@ function veKhoi(doc: jsPDF, tb: ThongBaoKetQua, k: KhoiDanhSach) {
 
   doc.setFontSize(13).text('DANH SÁCH', xPhai, y, { align: 'center' })
   y += 5.5
-  for (const dong of doc.splitTextToSize(k.tieuDeDs, vung - 90) as string[]) { doc.text(dong, xPhai, y, { align: 'center' }); y += 5.5 }
+  for (const dong of doc.splitTextToSize(k.tieuDeDs, vung - 80) as string[]) { doc.text(dong, xPhai, y, { align: 'center' }); y += 5.5 }
   doc.setFontSize(12).text(`- ${k.phamVi} -`, xPhai, y, { align: 'center' })
   y += 5.5
   doc.setFont(PHONG, 'italic').text(dongKemTheoTb(tb), xPhai, y, { align: 'center' })
@@ -70,7 +69,7 @@ function veKhoi(doc: jsPDF, tb: ThongBaoKetQua, k: KhoiDanhSach) {
   const tyLe = TY_LE_COT[tb.loai]
   const tong = tyLe.reduce((a, b) => a + b, 0)
   const trai = COT_TRAI[tb.loai]
-  const coChu = k.bang.soCot > 15 ? 8 : 9
+  const coChu = k.bang.soCot > 15 ? 8.5 : 10
   autoTable(doc, {
     head: dauBang(k),
     body: k.than.map((r) => r.map(chu)),
@@ -79,7 +78,7 @@ function veKhoi(doc: jsPDF, tb: ThongBaoKetQua, k: KhoiDanhSach) {
     tableWidth: vung,
     theme: 'grid',
     rowPageBreak: 'avoid',
-    styles: { font: PHONG, fontSize: coChu, cellPadding: { horizontal: 0.8, vertical: 1 }, overflow: 'linebreak', valign: 'middle', halign: 'center', textColor: 0, lineColor: 0, lineWidth: 0.2 },
+    styles: { font: PHONG, fontSize: coChu, cellPadding: { horizontal: 0.8, vertical: 0.7 }, overflow: 'linebreak', valign: 'middle', halign: 'center', textColor: 0, lineColor: 0, lineWidth: 0.2 },
     headStyles: { font: PHONG, fontStyle: 'bold', fillColor: false, textColor: 0 },
     columnStyles: Object.fromEntries(tyLe.map((t, c) => [c, { cellWidth: (t / tong) * vung, halign: trai.includes(c) ? 'left' : 'center' }])),
     // Dòng đánh số cột (A, B, 1, 2...) của nâng lương in nghiêng, không đậm như mẫu

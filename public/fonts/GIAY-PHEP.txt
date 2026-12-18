@@ -4,3 +4,11 @@ https://www.apache.org/licenses/LICENSE-2.0
 
 Dùng để nhúng vào tệp PDF khi kết xuất báo cáo. Các phông chuẩn có sẵn của
 jsPDF chỉ hỗ trợ bảng mã Latin-1 nên không hiển thị được dấu tiếng Việt.
+
+Tinos (Tinos-Regular.ttf, Tinos-Bold.ttf, Tinos-Italic.ttf)
+Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos)
+Giấy phép: SIL Open Font License 1.1
+https://openfontlicense.org
+
+Phông có chân, cùng độ rộng chữ với Times New Roman. Dùng cho danh sách kèm
+thông báo kết quả xuất PDF, để bản in giống văn bản hành chính.

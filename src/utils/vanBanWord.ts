@@ -216,7 +216,8 @@ function crc32(b: Uint8Array): number {
   for (let i = 0; i < b.length; i++) c = BANG_CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8)
   return (c ^ 0xffffffff) >>> 0
 }
-function nenZip(tep: Record<string, string | Uint8Array>): Uint8Array {
+/** Gói các tệp vào một .zip (không nén, tên tệp UTF-8) */
+export function nenZip(tep: Record<string, string | Uint8Array>): Uint8Array {
   const enc = new TextEncoder()
   const phan: Uint8Array[] = []
   const mucLuc: Uint8Array[] = []
@@ -256,7 +257,7 @@ export function taoDocx(vb: VanBanWord): Uint8Array {
   return nenZip(cacTep(vb))
 }
 
-const taiBlob = (blob: Blob, tenFile: string) => {
+export const taiBlob = (blob: Blob, tenFile: string) => {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = tenFile

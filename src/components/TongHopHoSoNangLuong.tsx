@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Button, Card, Segmented, Select, Space, Table, Tag, Typography } from 'antd'
+import { App, Button, Card, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { FileExcelOutlined } from '@ant-design/icons'
+import { FileExcelOutlined, FileZipOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useDeXuatStore } from '@/store/deXuatStore'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
 import { usePhamVi } from '@/hooks/usePhamVi'
+import { useAuth } from '@/hooks/useAuth'
+import { useThongBaoStore } from '@/store/thongBaoStore'
+import { dinhDangDungLuong } from '@/lib/minhChung'
 import { useUserStore } from '@/store/userStore'
 import NguoiDuyetPhieu from '@/components/NguoiDuyetPhieu'
 import type { ChiTietDeXuat, DeXuatLuong, LoaiDeXuat, TrangThaiDeXuat } from '@/types/deXuat'
@@ -66,6 +69,10 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
   const nam = namNgoai ?? namTrong
   const [buoc, setBuoc] = useState<Buoc | 'DA_TRINH'>('CHO_VHXH')
   const [truong, setTruong] = useState<string | undefined>()
+  const { message, modal } = App.useApp()
+  const { isVHXH, laQuanTri } = useAuth()
+  const thongBaos = useThongBaoStore((s) => s.thongBaos)
+  const [dangGoi, setDangGoi] = useState<string | undefined>()
 
   // Chỉ đơn vị thuộc khối đang xem / khối phụ trách
   const { donVisPhamVi, trongPhamVi } = usePhamVi()
@@ -113,6 +120,43 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
     'Tổng hợp',
     { tieuDe: [`TỔNG HỢP ${LOAI_DE_XUAT_LABELS[loai].toUpperCase()} NĂM ${nam}`, `(${tenBuoc}${truong ? ` - ${tenTruong(truong)}` : ' - các đơn vị'}; ${nguoi.length} người)`] },
   )])
+
+  // Gói hồ sơ đã phê duyệt (Phòng VHXH, quản trị): thư mục theo trường và thư mục thông báo, quyết định của phường
+  const phieuDaDuyet = useMemo(() => phieu.filter((d) => d.trangThai === 'DA_PHE_DUYET')
+    .sort((a, b) => (thuTuTruong.get(a.donViId) ?? 999) - (thuTuTruong.get(b.donViId) ?? 999) || a.ma.localeCompare(b.ma)), [phieu, thuTuTruong])
+  const taiGoi = async () => {
+    setDangGoi('Đang chuẩn bị...')
+    try {
+      const { taiGoiHoSoDaDuyet } = await import('@/utils/goiHoSoDaDuyet')
+      let stt = 0
+      const kq = await taiGoiHoSoDaDuyet({
+        loai, nam, phieu: phieuDaDuyet, thongBaos, tenTruong, vienChucs: vcTheoId,
+        dongTongHop: phieuDaDuyet.flatMap((dx) => dx.chiTiet.map((ct) => {
+          const vc = vcTheoId.get(ct.vienChucId)
+          const r: DongNguoi = { key: '', dx, ct, ten: vc ? `${vc.ho} ${vc.ten}` : ct.vienChucId, truong: tenTruong(dx.donViId) }
+          return {
+            STT: ++stt, 'Đơn vị': r.truong, 'Họ và tên': r.ten, 'Nội dung đề nghị': noiDung(loai, ct), 'Mốc hưởng': formatDate(ct.ngayHieuLuc),
+            'Phiếu': dx.ma, 'VHXH thẩm định': tenThamDinh(r), 'Ý kiến': ct.yKienThamDinh ?? '',
+            'Người thẩm định (VHXH)': tenUser(dx.nguoiXetDuyetId), 'Lãnh đạo phê duyệt': tenUser(dx.nguoiPheDuyetId), 'Ngày phê duyệt': formatDate(dx.ngayPheDuyet ?? ''),
+            'Số tệp minh chứng': (ct.minhChung?.length ?? 0) + (ct.tapThe?.minhChung?.length ?? 0),
+          }
+        })),
+        onTienDo: (xong, tong) => setDangGoi(tong ? `Đang tải minh chứng ${xong}/${tong}` : 'Đang dựng văn bản...'),
+      })
+      const tomTat = `${kq.soTep} tệp (${kq.soMinhChung} tệp minh chứng), ${dinhDangDungLuong(kq.dungLuong)}`
+      if (kq.loi.length) {
+        modal.warning({
+          title: `Đã tải gói hồ sơ, còn ${kq.loi.length} tệp không lấy được`, width: 640,
+          content: <div><div style={{ marginBottom: 6 }}>{tomTat}. Danh sách tệp lỗi cũng ghi trong "Mục lục.txt" của gói:</div>
+            <ul style={{ paddingLeft: 18, maxHeight: 260, overflow: 'auto', fontSize: 13 }}>{kq.loi.map((l) => <li key={l}>{l}</li>)}</ul></div>,
+        })
+      } else message.success(`Đã tải gói hồ sơ: ${tomTat}`)
+    } catch (e) {
+      message.error(`Không lập được gói hồ sơ: ${(e as Error).message}`)
+    } finally {
+      setDangGoi(undefined)
+    }
+  }
 
   const o = (b: Buoc, r: (typeof dongTruong)[number]) => {
     const v = r.o[b]
@@ -189,6 +233,13 @@ export default function TongHopHoSoNangLuong({ loai, nam: namNgoai, anBangTruong
         <Select size="small" allowClear placeholder="Tất cả các đơn vị" style={{ width: 220 }} value={truong} onChange={setTruong}
           showSearch optionFilterProp="label" options={truongs.map((t) => ({ value: t.id, label: t.ten }))} />
         <Button size="small" icon={<FileExcelOutlined />} disabled={!nguoi.length} onClick={xuat}>Xuất Excel</Button>
+        {(isVHXH || laQuanTri) && (
+          <Tooltip title={`Một tệp .zip: thư mục từng trường (mỗi phiếu có hồ sơ chung và minh chứng từng người) và thư mục UBND phường (thông báo, danh sách, bản ký số, quyết định cán bộ quản lý, bảng tổng hợp) - ${phieuDaDuyet.length} phiếu đã phê duyệt năm ${nam}`}>
+            <Button size="small" type="primary" ghost icon={<FileZipOutlined />} disabled={!phieuDaDuyet.length} loading={!!dangGoi} onClick={taiGoi}>
+              {dangGoi ?? `Tải toàn bộ hồ sơ đã phê duyệt (${phieuDaDuyet.length} phiếu)`}
+            </Button>
+          </Tooltip>
+        )}
       </Space>
       <Table<DongNguoi> {...BANG_CHUAN} rowKey="key" dataSource={nguoi} columns={colsNguoi} pagination={phanTrang('người')}
         summary={() => nguoi.length ? (

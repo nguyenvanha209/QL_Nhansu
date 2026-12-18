@@ -5,15 +5,10 @@ import dayjs from 'dayjs'
 import type { DongThongBao, ThongBaoKetQua } from '@/types/thongBao'
 import { LOAI_THONG_BAO_KQ, tenKy } from '@/types/thongBao'
 import { useVienChucStore } from '@/store/vienChucStore'
-import { canCuMacDinh, coVuotKhung, dongCbql, NOI_NHAN_QD, taiQuyetDinh, taiTatCaQuyetDinh, type ThongTinQd } from '@/utils/quyetDinhCbql'
+import { canCuMacDinh, coVuotKhung, dongCbql, docNhoQd, khoaNhoQd as khoaNho, KY_QD as KY, NOI_NHAN_QD, taiQuyetDinh, taiTatCaQuyetDinh, type DaNhoQd as DaNho, type ThongTinQd } from '@/utils/quyetDinhCbql'
 import { formatDate, vietHoaDauTu } from '@/utils/helpers'
 
 const { Text } = Typography
-const KY = { CT: ['CHỦ TỊCH'], PCT: ['KT. CHỦ TỊCH', 'PHÓ CHỦ TỊCH'] }
-
-// Số quyết định, ngày, người ký nhớ theo từng thông báo trên máy này để lần sau mở lại không phải gõ
-const khoaNho = (tb: ThongBaoKetQua) => `qd-cbql::${tb.id}@${tb.banHanhLuc ?? ''}`
-interface DaNho { so: Record<string, string>; ngay?: string; kieuKy: keyof typeof KY; nguoiKy: string; canCu?: string; canCuVk?: string }
 
 /**
  * Soạn quyết định của Chủ tịch UBND phường cho cán bộ quản lý (Hiệu trưởng, Phó Hiệu trưởng) trong thông báo đã ban hành:
@@ -22,7 +17,7 @@ interface DaNho { so: Record<string, string>; ngay?: string; kieuKy: keyof typeo
 export default function QuyetDinhCbqlModal({ tb, onClose }: { tb: ThongBaoKetQua; onClose: () => void }) {
   const vienChucs = useVienChucStore((s) => s.vienChucs)
   const ds = useMemo(() => dongCbql(tb), [tb])
-  const nho = useMemo<DaNho | undefined>(() => { try { return JSON.parse(localStorage.getItem(khoaNho(tb)) ?? 'null') ?? undefined } catch { return undefined } }, [tb])
+  const nho = useMemo<DaNho | undefined>(() => docNhoQd(tb), [tb])
   const [so, setSo] = useState<Record<string, string>>(nho?.so ?? {})
   const [ngay, setNgay] = useState<string | undefined>(nho?.ngay)
   const [kieuKy, setKieuKy] = useState<keyof typeof KY>(nho?.kieuKy ?? 'CT')

@@ -93,3 +93,11 @@ export async function linkMinhChung(mc: MinhChung, taiVe = false): Promise<strin
   if (error || !data) throw new Error(`Không mở được "${mc.ten}": ${error?.message ?? 'lỗi không rõ'}`)
   return data.signedUrl
 }
+
+/** Tải nội dung tệp minh chứng về bộ nhớ (để gói nhiều tệp vào một .zip) */
+export async function taiNoiDungMinhChung(mc: MinhChung): Promise<Uint8Array> {
+  if (!supabase) throw new Error('Chưa kết nối máy chủ lưu trữ')
+  const { data, error } = await supabase.storage.from(BUCKET_MINH_CHUNG).download(mc.path)
+  if (error || !data) throw new Error(error?.message ?? 'lỗi không rõ')
+  return new Uint8Array(await data.arrayBuffer())
+}

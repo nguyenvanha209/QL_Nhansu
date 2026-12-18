@@ -35,6 +35,14 @@ export interface ThongTinQd {
 const ngayVn = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso ?? '')
 const hs = (v?: number) => (v == null ? '' : Number(v).toFixed(2).replace('.', ','))
 export const NOI_NHAN_QD = ['- Như Điều 2;', '- CT, các PCT UBND phường;', '- Lưu: VT, VHXH.']
+export const KY_QD = { CT: ['CHỦ TỊCH'], PCT: ['KT. CHỦ TỊCH', 'PHÓ CHỦ TỊCH'] }
+
+// Số quyết định, ngày, người ký nhớ theo từng thông báo trên máy này để lần sau mở lại không phải gõ
+export const khoaNhoQd = (tb: ThongBaoKetQua) => `qd-cbql::${tb.id}@${tb.banHanhLuc ?? ''}`
+export interface DaNhoQd { so: Record<string, string>; ngay?: string; kieuKy: keyof typeof KY_QD; nguoiKy: string; canCu?: string; canCuVk?: string }
+export function docNhoQd(tb: ThongBaoKetQua): DaNhoQd | undefined {
+  try { return JSON.parse(localStorage.getItem(khoaNhoQd(tb)) ?? 'null') ?? undefined } catch { return undefined }
+}
 
 /**
  * Căn cứ mặc định theo loại việc; căn cứ phân cấp của thành phố theo ngày ký quyết định.
@@ -160,7 +168,7 @@ export function vanBanQuyetDinh(tb: ThongBaoKetQua, d: DongThongBao, gioiTinh: '
   }
 }
 
-const tenFileQd = (tb: ThongBaoKetQua, d: DongThongBao, tt: ThongTinQd) => {
+export const tenFileQd = (tb: ThongBaoKetQua, d: DongThongBao, tt: ThongTinQd) => {
   const loai = { NANG_LUONG_TX: d.laVuotKhung ? 'PCTN-vuot-khung' : 'Nang-bac-luong', NANG_TRUOC_HAN: 'Nang-luong-truoc-han', PCTN_LAN_DAU: 'PCTN-lan-dau', PCTN_NANG: 'Nang-PCTN' }[tb.loai]
   return `QD${tt.so[d.key]?.trim() ? `-${tt.so[d.key].trim()}` : ''}-${loai}-${tb.nam}-${vietHoaDauTu(d.hoTen)}-${d.donViNgan}.docx`
 }

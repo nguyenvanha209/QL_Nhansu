@@ -17,7 +17,7 @@ import {
 } from '@/types/thongBao'
 import { CONG_VIEC_LABELS, nhomCoBan } from './nhomViTri'
 import { formatDate } from './helpers'
-import { taiDocx } from './vanBanWord'
+import { taiDocx, type VanBanWord } from './vanBanWord'
 
 const LA_CAP = (l?: string): l is CapHocTB => l === 'MAM_NON' || l === 'TIEU_HOC' || l === 'THCS'
 
@@ -293,7 +293,8 @@ export const tenTepDanhSach = (tb: ThongBaoKetQua, chiCap?: CapHocTB) =>
   `DS-TB-${(tb.soThongBao || 'nhap').replace(/[\\/:*?"<>|]/g, '-')}-${LOAI_THONG_BAO_KQ[tb.loai].tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}${chiCap ? `-${tenCapNgan[chiCap]}` : ''}`
 
 /** Xuất danh sách kèm thông báo theo mẫu: mỗi khối (cấp học, hoặc gộp với PCTN lần đầu) một trang tính */
-export function xuatExcelThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
+/** Các trang tính của danh sách kèm thông báo (chưa dựng file) */
+export function trangDanhSachThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB): TrangA4[] {
   const trangs: TrangA4[] = []
   const khois = khoiDanhSach(tb, chiCap)
   for (const { ten, phamVi, tieuDeDs, soNguoi, bang, tieuDe, than } of khois) {
@@ -341,7 +342,11 @@ export function xuatExcelThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
     })
   }
   if (!khois.length) trangs.push({ ten: 'Danh sách', dong: [['Không có viên chức trong danh sách']] })
-  return xuatExcelA4(tenTepDanhSach(tb, chiCap), trangs)
+  return trangs
+}
+
+export function xuatExcelThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
+  return xuatExcelA4(tenTepDanhSach(tb, chiCap), trangDanhSachThongBao(tb, chiCap))
 }
 
 // Căn cứ dùng chung cho thông báo kết quả và quyết định CBQL, trích theo quyết định chốt QĐ 3027/QĐ-UBND ngày 11/12/2026:
@@ -446,9 +451,15 @@ const laDongKemTheo = (t: string) => /^\(.*\)\.?$/.test(t.trim())
 
 /** Tải thông báo dạng Word (.docx) đúng thể thức NĐ 30/2020/NĐ-CP theo mẫu của Phòng VHXH - mở bằng Word để chỉnh, ký số */
 export function taiWordThongBao(tb: ThongBaoKetQua) {
+  const { vb, tenFile } = vanBanThongBao(tb)
+  taiDocx(vb, tenFile)
+}
+
+/** Văn bản thông báo và tên tệp .docx (chưa tải) - dùng lại khi gói hồ sơ */
+export function vanBanThongBao(tb: ThongBaoKetQua): { vb: VanBanWord; tenFile: string } {
   const nd = noiDungThongBao(tb)
   const ngayTb = tb.ngayThongBao ? dayjs(tb.ngayThongBao) : undefined
-  taiDocx({
+  const vb: VanBanWord = {
     coQuan: ['ỦY BAN NHÂN DÂN', 'PHƯỜNG GIA VIÊN'],
     so: `Số: ${soTb(tb)}/TB-UBND`,
     ngay: ngayTb ? `Gia Viên, ngày ${ngayTb.format('DD')} tháng ${ngayTb.format('MM')} năm ${ngayTb.year()}` : 'Gia Viên, ngày ..... tháng ..... năm .........',
@@ -466,5 +477,6 @@ export function taiWordThongBao(tb: ThongBaoKetQua) {
     gianDong: 1,
     leTren: 1.25,
     coNgayKy: 14,
-  }, `TB-${(tb.soThongBao || 'nhap').replace(/[\\/:*?"<>|]/g, '-')}-${LOAI_THONG_BAO_KQ[tb.loai].tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}.docx`)
+  }
+  return { vb, tenFile: `TB-${(tb.soThongBao || 'nhap').replace(/[\\/:*?"<>|]/g, '-')}-${LOAI_THONG_BAO_KQ[tb.loai].tenNgan.replace(/\s+/g, '-')}-${tb.ky}-${tb.nam}.docx` }
 }

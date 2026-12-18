@@ -94,7 +94,7 @@ function veKhoi(doc: jsPDF, tb: ThongBaoKetQua, k: KhoiDanhSach) {
 }
 
 /** Xuất danh sách kèm thông báo ra PDF (mỗi khối bắt đầu trang mới). `chiCap` để trường chỉ lấy cấp của mình. */
-export async function xuatPdfThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
+export async function taoPdfThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB): Promise<jsPDF> {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   await nhungPhong(doc, PHONG, TEP_PHONG)
   const khois = khoiDanhSach(tb, chiCap)
@@ -103,5 +103,9 @@ export async function xuatPdfThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
     veKhoi(doc, tb, k)
   })
   if (!khois.length) doc.setFontSize(12).text('Không có viên chức trong danh sách', LE.trai, LE.tren + 10)
-  doc.save(`${tenTepDanhSach(tb, chiCap)}.pdf`)
+  return doc
+}
+
+export async function xuatPdfThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
+  (await taoPdfThongBao(tb, chiCap)).save(`${tenTepDanhSach(tb, chiCap)}.pdf`)
 }

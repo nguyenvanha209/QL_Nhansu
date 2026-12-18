@@ -179,6 +179,7 @@ export default function RaSoatTt99Tab() {
   const phanCongs = useRaSoatTt100Store((s) => s.phanCongTt99s)
   const luuPhanCong = useRaSoatTt100Store((s) => s.luuPhanCongTt99)
   const huyGui = useRaSoatTt100Store((s) => s.huyGuiTt99)
+  const suaDot = useRaSoatTt100Store((s) => s.suaDot)
 
   const dsDot = useMemo(() => [...dots].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [dots])
   const [dotId, setDotId] = useState<string | undefined>()
@@ -237,6 +238,15 @@ export default function RaSoatTt99Tab() {
       <Text strong>Đợt rà soát:</Text>
       <Select style={{ minWidth: 420 }} value={dot.id} onChange={setDotId} options={dsDot.map((d) => ({ value: d.id, label: `${d.ten} - năm học ${d.namHoc}${d.dangMo ? '' : ' (đã đóng)'}` }))} />
       <Tag color={dot.dangMo ? (soNgayDenHan(dot.hanHoanThanh) < 0 ? 'error' : 'processing') : 'default'}>{dot.dangMo ? `Hạn ${dayjs(dot.hanHoanThanh).format('DD/MM/YYYY')}` : 'Đã đóng'}</Tag>
+      {laQuanTri && (
+        <Popconfirm
+          title={dot.dangMo ? 'Đóng đợt rà soát?' : 'Mở lại đợt rà soát?'}
+          description={dot.dangMo ? 'Đóng cả phần TT 100 và TT 99 - các trường chỉ còn xem được.' : 'Mở lại cả phần TT 100 và TT 99 để các trường nhập, gửi.'}
+          okText={dot.dangMo ? 'Đóng đợt' : 'Mở lại'} cancelText="Hủy" onConfirm={() => suaDot(dot.id, { dangMo: !dot.dangMo })}
+        >
+          <Button type={dot.dangMo ? 'default' : 'primary'}>{dot.dangMo ? 'Đóng đợt' : 'Mở lại đợt'}</Button>
+        </Popconfirm>
+      )}
     </Space>
   )
   const gioiThieu = (

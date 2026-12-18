@@ -30,6 +30,7 @@ import { logAction } from '@/utils/auditLogger'
 import { exportToExcel } from '@/utils/exportExcel'
 import RaSoatTt100Tab from '@/pages/baoCao/RaSoatTt100Tab'
 import RaSoatTt99Tab from '@/pages/baoCao/RaSoatTt99Tab'
+import TongHopRaSoatTab from '@/pages/baoCao/TongHopRaSoatTab'
 import { formatDatetime, tenDonViIn } from '@/utils/helpers'
 import {
   type CapHoc, type ChucDanhTra, type DongDinhMuc, type KetQuaDinhMuc, type DongPhanBoKiem, type TongNhom,
@@ -89,7 +90,7 @@ export default function QuyMoDinhMucPage() {
   const xemCapHoc = laQuanTri || isVHXH || isLanhDao
   const theUrl = params.get('tab')
   // Rà soát định mức TT 100 (trước ở trang Báo cáo): cấp phường thấy ở thẻ của trang; tài khoản trường ở thẻ trong trang trường
-  const the = (xemCapHoc && (theUrl === 'cap-hoc' || theUrl === 'chuc-danh')) || (!scopeDonViId && (theUrl === 'tt100' || theUrl === 'tt99')) ? theUrl! : 'tong-hop'
+  const the = (xemCapHoc && (theUrl === 'cap-hoc' || theUrl === 'chuc-danh')) || (!scopeDonViId && (theUrl === 'tt100' || theUrl === 'tt99' || theUrl === 'ra-soat')) ? theUrl! : 'tong-hop'
   const chonThe = (k: string) => setParams(k === 'tong-hop' ? {} : { tab: k }, { replace: true })
   const [namHoc, setNamHoc] = useState(namHocHienHanh)
   const [chon, setChon] = useState<string | undefined>()
@@ -138,7 +139,7 @@ export default function QuyMoDinhMucPage() {
       {donVi ? (
         <ChiTietTruong
           key={`${donVi.id}-${namHoc}`}
-          theDau={scopeDonViId && (theUrl === 'tt100' || theUrl === 'tt99') ? theUrl : undefined}
+          theDau={scopeDonViId && (theUrl === 'tt100' || theUrl === 'tt99' || theUrl === 'ra-soat') ? theUrl : undefined}
           donVi={donVi}
           namHoc={namHoc}
           onBack={scopeDonViId ? undefined : () => setChon(undefined)}
@@ -157,6 +158,7 @@ export default function QuyMoDinhMucPage() {
             ] : []),
             { key: 'tt100', label: 'Rà soát định mức TT 100', children: <RaSoatTt100Tab /> },
             { key: 'tt99', label: 'Rà soát chế độ làm việc TT 99', children: <RaSoatTt99Tab /> },
+            { key: 'ra-soat', label: 'Tổng hợp rà soát TT 99 - TT 100', children: <TongHopRaSoatTab /> },
           ]}
         />
       )}
@@ -528,7 +530,7 @@ function ChiTietTruong({ donVi, namHoc, onBack, theDau }: { donVi: DonVi; namHoc
     // Tài khoản trường: rà soát, xác nhận định mức TT 100 theo đợt của thành phố
     ...(laTaiKhoanTruong ? [{ key: 'tt100', label: 'Rà soát định mức TT 100', children: <RaSoatTt100Tab /> }] : []),
     // Thông tư 99 chỉ áp dụng cho trường phổ thông
-    ...(laTaiKhoanTruong && cap !== 'MAM_NON' ? [{ key: 'tt99', label: 'Rà soát chế độ làm việc TT 99', children: <RaSoatTt99Tab /> }] : []),
+    ...(laTaiKhoanTruong && cap !== 'MAM_NON' ? [{ key: 'tt99', label: 'Rà soát chế độ làm việc TT 99', children: <RaSoatTt99Tab /> }, { key: 'ra-soat', label: 'Tổng hợp rà soát TT 99 - TT 100', children: <TongHopRaSoatTab /> }] : []),
   ]
 
   return (

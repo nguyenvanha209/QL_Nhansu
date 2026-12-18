@@ -334,10 +334,10 @@ function ModalDot({ mo, dot, dong }: { mo: boolean; dot?: DotRaSoat; dong: () =>
       <Form
         form={form} layout="vertical"
         initialValues={dot
-          ? { ten: dot.ten, namHoc: dot.namHoc, han: dayjs(dot.hanHoanThanh), ghiChu: dot.ghiChu }
+          ? { ten: dot.ten, namHoc: dot.namHoc, han: dayjs(dot.hanHoanThanh), hanTt99: dot.hanTt99 ? dayjs(dot.hanTt99) : undefined, ghiChu: dot.ghiChu }
           : { ten: TEN_DOT_MAC_DINH, namHoc: namHocHienHanh(), han: dayjs().add(7, 'day') }}
         onFinish={(v) => {
-          const gt = { ten: String(v.ten).trim(), namHoc: v.namHoc as string, hanHoanThanh: (v.han as dayjs.Dayjs).format('YYYY-MM-DD'), ghiChu: v.ghiChu?.trim() || undefined }
+          const gt = { ten: String(v.ten).trim(), namHoc: v.namHoc as string, hanHoanThanh: (v.han as dayjs.Dayjs).format('YYYY-MM-DD'), hanTt99: v.hanTt99 ? (v.hanTt99 as dayjs.Dayjs).format('YYYY-MM-DD') : undefined, ghiChu: v.ghiChu?.trim() || undefined }
           if (dot) suaDot(dot.id, gt); else taoDot(gt)
           dong()
         }}
@@ -346,7 +346,10 @@ function ModalDot({ mo, dot, dong }: { mo: boolean; dot?: DotRaSoat; dong: () =>
         <Form.Item name="namHoc" label="Năm học lấy quy mô trường lớp" rules={[{ required: true }]}>
           <Select options={dsNamHoc().map((n) => ({ value: n, label: n }))} />
         </Form.Item>
-        <Form.Item name="han" label="Hạn hoàn thành của các trường" rules={[{ required: true, message: 'Chọn hạn hoàn thành' }]}>
+        <Form.Item name="han" label="Hạn hoàn thành của các trường (rà soát định mức TT 100)" rules={[{ required: true, message: 'Chọn hạn hoàn thành' }]}>
+          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+        </Form.Item>
+        <Form.Item name="hanTt99" label="Hạn rà soát chế độ làm việc TT 99 (bỏ trống = cùng hạn trên)">
           <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item name="ghiChu" label="Ghi chú / yêu cầu của thành phố (nếu có)"><Input.TextArea rows={3} /></Form.Item>

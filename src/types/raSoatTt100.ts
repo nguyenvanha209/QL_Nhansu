@@ -9,6 +9,8 @@ export interface DotRaSoat {
   namHoc: string
   /** yyyy-mm-dd - hạn các trường hoàn thành */
   hanHoanThanh: string
+  /** yyyy-mm-dd - hạn riêng cho rà soát chế độ làm việc TT 99 (cùng đợt); bỏ trống = theo hạn hoàn thành */
+  hanTt99?: string
   ghiChu?: string
   /** false = đã đóng đợt: không nhắc việc, trường không gửi thêm */
   dangMo: boolean
@@ -16,6 +18,9 @@ export interface DotRaSoat {
   createdAt: string
   updatedAt: string
 }
+
+/** Hạn của phần rà soát chế độ làm việc TT 99 trong đợt */
+export const hanTt99Cua = (d: Pick<DotRaSoat, 'hanHoanThanh' | 'hanTt99'>) => d.hanTt99 || d.hanHoanThanh
 
 /** Căn cứ trường bổ sung - phần mềm chưa có sẵn */
 export interface CanCuTruong {

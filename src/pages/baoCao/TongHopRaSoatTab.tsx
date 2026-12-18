@@ -13,7 +13,7 @@ import { type KetQuaTt100, CAN_CU_MAC_DINH, phanHieuMacDinh, tinhDinhMucTt100 } 
 import { type CapPhoThong, type KetQuaTruongTt99, phanCongMacDinh, tinhTruongTt99 } from '@/utils/cheDoTt99'
 import { type CapDoiChieu, type DongDoiChieu, type SoDoiChieu, type TruongDoiChieu, TEN_MUC_DOI_CHIEU, doiChieuCap } from '@/utils/doiChieuHaiThongTu'
 import { type TruongTongHopIn, xuatExcelTongHopRaSoat } from '@/utils/bieuTongHopRaSoatExcel'
-import { type CanCuTruong, idXacNhan } from '@/types/raSoatTt100'
+import { type CanCuTruong, hanTt99Cua, idXacNhan } from '@/types/raSoatTt100'
 import type { PhanCongGv } from '@/types/cheDoTt99'
 import type { DonVi } from '@/types/donVi'
 import type { QuyMoTruong } from '@/types/quyMo'
@@ -174,7 +174,7 @@ export default function TongHopRaSoatTab() {
     <Space wrap style={{ marginBottom: 12 }}>
       <Text strong>Đợt rà soát:</Text>
       <Select style={{ minWidth: 420 }} value={dot.id} onChange={setDotId} options={dsDot.map((d) => ({ value: d.id, label: `${d.ten} - năm học ${d.namHoc}${d.dangMo ? '' : ' (đã đóng)'}` }))} />
-      <Tag color={dot.dangMo ? 'processing' : 'default'}>{dot.dangMo ? `Hạn ${dayjs(dot.hanHoanThanh).format('DD/MM/YYYY')}` : 'Đã đóng'}</Tag>
+      <Tag color={dot.dangMo ? 'processing' : 'default'}>{dot.dangMo ? `Hạn TT 100: ${dayjs(dot.hanHoanThanh).format('DD/MM/YYYY')} - TT 99: ${dayjs(hanTt99Cua(dot)).format('DD/MM/YYYY')}` : 'Đã đóng'}</Tag>
       <Button type="primary" icon={<FileExcelOutlined />} loading={dangXuat} onClick={xuat} disabled={!caps.length}>Xuất Excel (in A4)</Button>
     </Space>
   )

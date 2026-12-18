@@ -18,8 +18,8 @@ interface RaSoatState {
   phanCongTt99s: PhanCongTt99[]
   setDots: (v: DotRaSoat[]) => void
   setXacNhans: (v: XacNhanRaSoat[]) => void
-  taoDot: (d: Pick<DotRaSoat, 'ten' | 'namHoc' | 'hanHoanThanh' | 'ghiChu'>) => DotRaSoat
-  suaDot: (id: string, patch: Partial<Pick<DotRaSoat, 'ten' | 'namHoc' | 'hanHoanThanh' | 'ghiChu' | 'dangMo'>>) => void
+  taoDot: (d: Pick<DotRaSoat, 'ten' | 'namHoc' | 'hanHoanThanh' | 'hanTt99' | 'ghiChu'>) => DotRaSoat
+  suaDot: (id: string, patch: Partial<Pick<DotRaSoat, 'ten' | 'namHoc' | 'hanHoanThanh' | 'hanTt99' | 'ghiChu' | 'dangMo'>>) => void
   xoaDot: (id: string) => void
   guiXacNhan: (x: Omit<XacNhanRaSoat, 'id' | 'guiLuc' | 'nguoiGui'>) => void
   /** Quản trị mở lại để trường rà soát, gửi lại */
@@ -59,7 +59,7 @@ export const useRaSoatTt100Store = create<RaSoatState>()(
         set((s) => ({ dots: s.dots.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: now() } : x)) }))
         logAction(uid, ten, 'UPDATE', 'RaSoatTt100', {
           entityId: id,
-          moTa: `Sửa đợt rà soát định mức TT 100${patch.hanHoanThanh ? `: hạn ${patch.hanHoanThanh}` : ''}${patch.dangMo === false ? ': đóng đợt' : patch.dangMo ? ': mở lại đợt' : ''}`,
+          moTa: `Sửa đợt rà soát định mức TT 100${patch.hanHoanThanh ? `: hạn ${patch.hanHoanThanh}` : ''}${patch.hanTt99 ? `: hạn TT 99 ${patch.hanTt99}` : ''}${patch.dangMo === false ? ': đóng đợt' : patch.dangMo ? ': mở lại đợt' : ''}`,
         })
       },
 

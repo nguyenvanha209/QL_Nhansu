@@ -16,7 +16,7 @@ import {
   NHIEM_VU_TT99, SO_TUAN_THUC_DAY, TEN_CANH_BAO, phanCongMacDinh, tenNhiemVu, tietNhiemVuMacDinh, tinhTruongTt99,
 } from '@/utils/cheDoTt99'
 import { xuatExcelTt99 } from '@/utils/bieuTt99Excel'
-import { idXacNhan } from '@/types/raSoatTt100'
+import { hanTt99Cua, idXacNhan } from '@/types/raSoatTt100'
 import type { PhanCongGv, PhanCongTt99 } from '@/types/cheDoTt99'
 import type { DonVi } from '@/types/donVi'
 import type { QuyMoTruong } from '@/types/quyMo'
@@ -237,7 +237,13 @@ export default function RaSoatTt99Tab() {
     <Space wrap style={{ marginBottom: 12 }}>
       <Text strong>Đợt rà soát:</Text>
       <Select style={{ minWidth: 420 }} value={dot.id} onChange={setDotId} options={dsDot.map((d) => ({ value: d.id, label: `${d.ten} - năm học ${d.namHoc}${d.dangMo ? '' : ' (đã đóng)'}` }))} />
-      <Tag color={dot.dangMo ? (soNgayDenHan(dot.hanHoanThanh) < 0 ? 'error' : 'processing') : 'default'}>{dot.dangMo ? `Hạn ${dayjs(dot.hanHoanThanh).format('DD/MM/YYYY')}` : 'Đã đóng'}</Tag>
+      <Tag color={dot.dangMo ? (soNgayDenHan(hanTt99Cua(dot)) < 0 ? 'error' : 'processing') : 'default'}>{dot.dangMo ? `Hạn ${dayjs(hanTt99Cua(dot)).format('DD/MM/YYYY')}` : 'Đã đóng'}</Tag>
+      {laQuanTri && (
+        <DatePicker
+          format="DD/MM/YYYY" allowClear={false} placeholder="Sửa hạn TT 99" value={dayjs(hanTt99Cua(dot))}
+          onChange={(d) => { if (d) { suaDot(dot.id, { hanTt99: d.format('YYYY-MM-DD') }); message.success(`Đã đặt hạn rà soát TT 99: ${d.format('DD/MM/YYYY')}`) } }}
+        />
+      )}
       {laQuanTri && (
         <Popconfirm
           title={dot.dangMo ? 'Đóng đợt rà soát?' : 'Mở lại đợt rà soát?'}
@@ -352,7 +358,7 @@ export default function RaSoatTt99Tab() {
   const soDaGui = ketQua.filter((t) => t.ban?.guiLuc).length
   const nhanTinhTrang = (t: TruongTt99) => (t.ban?.guiLuc ? <Tag color="success">Đã gửi {formatDate(t.ban.guiLuc)}</Tag>
     : t.ban ? <Tag color="processing">Đang khai</Tag>
-      : dot.dangMo && soNgayDenHan(dot.hanHoanThanh) < 0 ? <Tag color="error">Quá hạn, chưa khai</Tag> : <Tag color="warning">Chưa khai</Tag>)
+      : dot.dangMo && soNgayDenHan(hanTt99Cua(dot)) < 0 ? <Tag color="error">Quá hạn, chưa khai</Tag> : <Tag color="warning">Chưa khai</Tag>)
   /** Cộng theo môn các trường cùng cấp đã khai tiết dạy */
   const monTheoCap = (cap: CapPhoThong): DongMon[] => {
     const m = new Map<string, DongMon & { du_: string[]; vuot_: string[] }>()

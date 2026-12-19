@@ -29,6 +29,8 @@ import { formatDate } from '@/utils/helpers'
 const { Text } = Typography
 const MAU_VUOT = '#cf1322'
 const MAU_THIEU = '#1d4ed8'
+/** Môn dạy thêm (từ môn thứ 2) của giáo viên THCS: nền cam nhạt để phân biệt với môn chính */
+const MAU_MON_THEM = { background: '#fff3e0', color: '#9a3412', borderRadius: 4, padding: '2px 6px' } as const
 
 const oChenh = (v: number | null) => {
   if (v == null) return <Text type="secondary">-</Text>
@@ -70,7 +72,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
         const khac = ds.filter((x) => x.ma !== chinh)
         if (!onDoi) {
           const ke = [...(chinh && tietChinh != null ? [{ ma: chinh, tiet: tietChinh }] : []), ...khac]
-          return ke.length > 1 || khac.length ? ke.map((x) => `${tenMonKhai(x.ma)} (${fmt(x.tiet)})`).join('; ') : ''
+          return ke.length > 1 || khac.length ? ke.map((x) => <div key={x.ma} style={x.ma === chinh ? undefined : { ...MAU_MON_THEM, marginTop: 2 }}>{tenMonKhai(x.ma)} ({fmt(x.tiet)})</div>) : ''
         }
         const cong = (moi: { ma: string; tiet: number }[]) => Math.round(moi.reduce((a, x) => a + (x.tiet || 0), 0) * 10) / 10
         const ghi = (tChinh: number | undefined, moiKhac: { ma: string; tiet: number }[]) => {
@@ -79,9 +81,9 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
           onDoi(n.vc.id, moi.length ? { tietTheoMon: moi, tietDay: cong(moi) } : { tietTheoMon: undefined })
         }
         const dongMon = (ma: string, tiet: number | undefined, doi: (v: number | null) => void, laChinh = false) => (
-          <div key={ma} style={{ marginTop: laChinh ? 0 : 4, fontSize: laChinh ? undefined : 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div key={ma} style={{ marginTop: laChinh ? 0 : 4, fontSize: laChinh ? undefined : 12, display: 'flex', alignItems: 'center', gap: 6, ...(laChinh ? {} : MAU_MON_THEM) }}>
             <span style={{ flex: 1 }}>{tenMonKhai(ma)}{laChinh && <Text type="secondary" style={{ fontSize: 12 }}> (môn chính)</Text>}</span>
-            <InputNumber size="small" min={0} max={40} step={0.5} style={{ width: 62 }} value={tiet} onChange={doi} status={laChinh && tiet == null ? 'warning' : undefined} />
+            <InputNumber size="small" min={0} max={40} step={1} precision={0} style={{ width: 62 }} value={tiet} onChange={doi} status={laChinh && tiet == null ? 'warning' : tiet != null && !Number.isInteger(tiet) ? 'error' : undefined} title={tiet != null && !Number.isInteger(tiet) ? `Đang lưu ${fmt(tiet)} tiết - nhập lại số nguyên` : undefined} />
           </div>
         )
         return (
@@ -114,7 +116,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
         if (n.laTong) return fmt(tong((x) => x.tietDay ?? 0))
         if (!onDoi) return n.tietDay == null ? <Text type="secondary">chưa khai</Text> : fmt(n.tietDay)
         if (n.pc.tietTheoMon?.length || (n.vaiTro === 'GV' && dsMon.some((m) => m.ma === n.mon))) return n.tietDay == null ? <Text type="warning">chưa khai</Text> : <Tooltip title="Tự cộng từ môn chính và các môn dạy thêm ở cột Môn dạy"><b>{fmt(n.tietDay)}</b></Tooltip>
-        return <InputNumber size="small" min={0} max={60} step={1} style={{ width: 70 }} value={n.pc.tietDay} onChange={(v) => onDoi(n.vc.id, { tietDay: v ?? undefined })} status={n.tietDay == null ? 'warning' : undefined} />
+        return <InputNumber size="small" min={0} max={60} step={1} precision={0} style={{ width: 70 }} value={n.pc.tietDay} onChange={(v) => onDoi(n.vc.id, { tietDay: v ?? undefined })} status={n.tietDay == null ? 'warning' : !Number.isInteger(n.tietDay) ? 'error' : undefined} title={n.tietDay != null && !Number.isInteger(n.tietDay) ? `Đang lưu ${fmt(n.tietDay)} tiết - nhập lại số nguyên` : undefined} />
       },
     },
     {
@@ -201,12 +203,21 @@ function BangMon({ mon, cap, toanCap }: { mon: DongMon[]; cap: CapPhoThong; toan
   const dm = TIET_TT99[cap]
   const theoMon = mon.some((m) => m.dayMon != null)
   const t = (f: (m: DongMon) => number) => Math.round(mon.reduce((s, m) => s + f(m), 0) * 10) / 10
-  const dongTong: DongMon = { ma: 'tong', ten: 'CỘNG', tong: true, soNguoi: t((m) => m.soNguoi), tietMon: t((m) => m.tietMon ?? 0) || undefined, nangLuc: t((m) => m.nangLuc), phanCong: t((m) => m.phanCong), dayThem: t((m) => m.dayThem), ...(theoMon ? { dayMon: t((m) => m.dayMon ?? 0), monKhac: t((m) => m.monKhac ?? 0) } : {}), du: t((m) => m.du), nghiTs: t((m) => m.nghiTs), canThay: t((m) => m.canThay), chuaThay: t((m) => m.chuaThay) }
+  const dongTong: DongMon = { ma: 'tong', ten: 'CỘNG', tong: true, soNguoi: t((m) => m.soNguoi), tietMon: t((m) => m.tietMon ?? 0) || undefined, nangLuc: t((m) => m.nangLuc), phanCong: t((m) => m.phanCong), dayThem: t((m) => m.dayThem), ...(theoMon ? { dayMon: t((m) => (m.tietMon != null ? m.dayMon ?? 0 : 0)), monKhac: t((m) => (m.tietMon != null ? m.monKhac ?? 0 : 0)) } : {}), du: t((m) => m.du), nghiTs: t((m) => m.nghiTs), canThay: t((m) => m.canThay), chuaThay: t((m) => m.chuaThay) }
   const laChung = (m: DongMon) => m.ma === MON_NGOAI_CT || TIET_CHUNG.some((x) => x.ma === m.ma)
   const lechMon = (m: DongMon) => (m.tietMon == null || m.dayMon == null ? null : Math.round((m.dayMon - m.tietMon) * 10) / 10)
   return (
     <Table<DongMon>
-      size="small" bordered pagination={false} rowKey="ma" scroll={{ x: (toanCap ? 1440 : 1040) + (theoMon ? 110 : 0) }}
+      size="small" bordered pagination={false} rowKey="ma" scroll={{ x: (toanCap ? 1440 : 1040) + (theoMon ? 300 : 0) }}
+      expandable={theoMon && !toanCap ? {
+        rowExpandable: (m) => !m.tong && !!m.nguoiDay?.length,
+        expandedRowRender: (m) => (
+          <div style={{ fontSize: 13 }}>
+            <b>{m.ten.split(' - ')[0]}</b>: {m.nguoiDay!.length} người khai dạy, cộng {fmt(m.dayMon ?? 0)} tiết{m.tietMon != null ? ` (theo số lớp ${fmt(m.tietMon)} tiết)` : ''}.{' '}
+            {m.nguoiDay!.map((x, i) => <span key={x.ten + i} style={{ ...(x.ngoai ? MAU_MON_THEM : {}), marginRight: 8, whiteSpace: 'nowrap' }}>{x.ten} {fmt(x.tiet)}{x.ngoai ? ` (${x.monChinh})` : ''}</span>)}
+          </div>
+        ),
+      } : undefined}
       rowClassName={(m) => (m.tong ? 'rs-tong' : '')}
       dataSource={[dongTong, ...mon]}
       columns={[
@@ -222,6 +233,16 @@ function BangMon({ mon, cap, toanCap }: { mon: DongMon[]; cap: CapPhoThong; toan
               { title: 'Do người ngoài môn dạy', dataIndex: 'monKhac', width: 96, align: 'center' as const, render: (v?: number) => (v ? fmt(v) : '') },
               { title: <Tooltip title="Số tiết đã có người dạy - số tiết theo quy mô lớp">Thiếu (-) / nhiều hơn (+)</Tooltip>, key: 'lechMon', width: 96, align: 'center' as const, render: (_: unknown, m: DongMon) => { const v = lechMon(m); return v == null ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v < 0 ? MAU_VUOT : MAU_THIEU }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b> } },
             ],
+          },
+          {
+            title: <Tooltip title="Cộng tiết của môn này ở bản khai của mọi người rồi so với tiết của môn theo số lớp. Không khớp là có chỗ nhập sai, khai trùng hoặc còn tiết chưa phân công - bấm dấu + đầu dòng để xem ai dạy môn này">Kiểm tra nhập liệu</Tooltip>,
+            key: 'kiemTra', width: 150, align: 'center' as const,
+            render: (_: unknown, m: DongMon) => {
+              const v = lechMon(m)
+              if (v == null) return m.dayMon ? <Tag style={{ marginInlineEnd: 0 }}>Ngoài chương trình</Tag> : ''
+              if (Math.abs(v) < 0.05) return <Tag color="success" style={{ marginInlineEnd: 0 }}>Khớp</Tag>
+              return v > 0 ? <Tag color="error" style={{ marginInlineEnd: 0 }}>Nhập thừa {fmt(v)} tiết</Tag> : <Tag color="warning" style={{ marginInlineEnd: 0 }}>Còn thiếu {fmt(-v)} tiết</Tag>
+            },
           },
           {
             title: <Tooltip title="Tổng tiết giao cho các giáo viên thuộc môn này, gồm cả tiết họ dạy môn khác">Giáo viên của môn được giao</Tooltip>,

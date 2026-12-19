@@ -79,7 +79,7 @@ export function ModalNghiThaiSan({ nguoi, banDau, cap, namHoc, onLuu, onClose }:
             <InputNumber min={0} max={35} precision={0} style={{ width: 130 }} value={soTuan ?? (tu && den ? uocTinh : undefined)} onChange={(v) => setSoTuan(v ?? undefined)} addonAfter="tuần" />
           </span>
           <span>Số tiết cần dạy thay:<br />
-            <InputNumber min={0} max={40} style={{ width: 150 }} value={can || undefined} onChange={(v) => setCanThay(v ?? 0)} addonAfter="tiết/tuần" />
+            <InputNumber min={0} max={40} step={1} precision={0} style={{ width: 150 }} value={can || undefined} onChange={(v) => setCanThay(v ?? 0)} addonAfter="tiết/tuần" />
           </span>
         </Space>
         <Text type="secondary" style={{ fontSize: 12 }}>
@@ -100,7 +100,7 @@ export function ModalNghiThaiSan({ nguoi, banDau, cap, namHoc, onLuu, onClose }:
                 ? <Select showSearch optionFilterProp="label" style={{ flex: 1, minWidth: 0 }} placeholder="Chọn giáo viên trong trường" value={x.vcId || undefined} options={chonThay}
                   onChange={(v) => { const p = nguoi.find((y) => y.vc.id === v); doi(i, { vcId: v, ten: p ? hoTen(p) : '' }) }} />
                 : <Input style={{ flex: 1, minWidth: 0 }} placeholder="Họ tên, ghi rõ trường khác cử sang hoặc hợp đồng" value={x.ten} onChange={(e) => doi(i, { ten: e.target.value })} />}
-              <InputNumber min={0} max={40} step={1} style={{ width: 140 }} value={x.tiet || undefined} onChange={(v) => doi(i, { tiet: v ?? 0 })} addonAfter="tiết/tuần" />
+              <InputNumber min={0} max={40} step={1} precision={0} style={{ width: 140 }} value={x.tiet || undefined} onChange={(v) => doi(i, { tiet: v ?? 0 })} addonAfter="tiết/tuần" />
               <Button icon={<DeleteOutlined />} aria-label="Bỏ người dạy thay" onClick={() => setDs(ds.filter((_, k) => k !== i))} />
             </div>
           ))}

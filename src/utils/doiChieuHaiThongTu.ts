@@ -103,7 +103,7 @@ function dongCuaTruong(t: TruongVao, tiet: number): DongDoiChieu[] {
       s.du = 0; s.duNguoi = 0
     } else {
       // Trường khai tiết theo từng môn (THCS): so số tiết của môn đã có người dạy với số tiết theo quy mô lớp
-      const theoMon = m?.dayMon != null
+      const theoMon = m?.dayMon != null && t.kq99.khaiTheoMon !== 'KHONG' && t.kq99.khaiTheoMon != null
       const lechPc = r1((theoMon ? m!.dayMon! : s.phanCong) - tietMon)
       const traiDau = (s.cl >= NGUONG_NGUOI && s.duNguoi <= -NGUONG_NGUOI) || (s.cl <= -NGUONG_NGUOI && s.duNguoi >= NGUONG_NGUOI)
       // Môn không có số tiết (trường chưa khai quy mô lớp) thì chỉ so chiều thừa, thiếu

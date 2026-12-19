@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, App, Button, Card, Checkbox, Collapse, DatePicker, Drawer, Empty, Input, InputNumber, Popconfirm, Select, Space, Steps, Table, Tabs, Tag, Tooltip, Typography } from 'antd'
+import { Alert, App, Button, Card, Checkbox, Collapse, DatePicker, Drawer, Empty, Input, InputNumber, Popconfirm, Popover, Select, Space, Steps, Table, Tabs, Tag, Tooltip, Typography } from 'antd'
 import { FileExcelOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '@/hooks/useAuth'
@@ -87,12 +87,22 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
         return (
           <>
             {chinh && dongMon(chinh, tietChinh, (v) => ghi(v ?? undefined, khac), true)}
-            <Select
-              mode="multiple" size="small" style={{ width: '100%', marginTop: chinh ? 4 : 0 }} placeholder={chinh ? 'Thêm môn dạy khác' : 'Chọn các môn dạy'} optionFilterProp="label" value={khac.map((x) => x.ma)}
-              options={dsMon.filter((o) => o.ma !== chinh).map((o) => ({ value: o.ma, label: o.ten }))}
-              // Người không có môn chính: môn đầu tiên nhận số tiết đã khai ở cột Tiết dạy
-              onChange={(chon: string[]) => ghi(tietChinh, chon.map((ma) => khac.find((x) => x.ma === ma) ?? { ma, tiet: !chinh && !khac.length ? (n.pc.tietDay ?? 0) : 0 }))}
-            />
+            <Popover
+              trigger="click" placement="rightTop" title={chinh ? 'Tích các môn dạy thêm' : 'Tích các môn dạy'}
+              content={(
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 16px', width: 420 }}>
+                  {dsMon.filter((o) => o.ma !== chinh).map((o) => (
+                    <Checkbox
+                      key={o.ma} checked={khac.some((x) => x.ma === o.ma)}
+                      // Người không có môn chính: môn tích đầu tiên nhận số tiết đã khai ở cột Tiết dạy
+                      onChange={(e) => ghi(tietChinh, e.target.checked ? [...khac, { ma: o.ma, tiet: !chinh && !khac.length ? (n.pc.tietDay ?? 0) : 0 }] : khac.filter((x) => x.ma !== o.ma))}
+                    >{o.ten}</Checkbox>
+                  ))}
+                </div>
+              )}
+            >
+              <Button size="small" type="dashed" block style={{ marginTop: chinh ? 4 : 0 }}>{khac.length ? `Môn dạy thêm: ${khac.length} - chọn lại` : chinh ? 'Tích chọn môn dạy thêm' : 'Tích chọn môn dạy'}</Button>
+            </Popover>
             {khac.map((x) => dongMon(x.ma, x.tiet, (v) => ghi(tietChinh, khac.map((y) => (y.ma === x.ma ? { ...y, tiet: v ?? 0 } : y)))))}
           </>
         )

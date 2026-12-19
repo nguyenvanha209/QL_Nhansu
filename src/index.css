@@ -237,3 +237,17 @@ thead.tieu-de-ghim > tr:last-child > th { box-shadow: 0 2px 4px rgba(15, 23, 42,
 .rs-con { padding-left: 16px; color: #475569; font-size: 12.5px; }
 .rs-nhom td { background: #f1f5f9 !important; font-weight: 600; }
 .rs-tong td { background: #eef4fd !important; font-weight: 600; }
+
+/* Bảng cân đối theo môn (TT 99): mỗi nhóm cột một màu tiêu đề và một vạch kẻ đầu nhóm */
+.bang-mon .ant-table-thead > tr > th.cm-nhucau { background: #dbeafe !important; }
+.bang-mon .ant-table-thead > tr > th.cm-doisoat { background: #f3e8ff !important; }
+.bang-mon .ant-table-thead > tr > th.cm-gv { background: #dcfce7 !important; }
+.bang-mon .ant-table-thead > tr > th.cm-giao { background: #ffedd5 !important; }
+.bang-mon .ant-table-thead > tr > th.cm-kq { background: #fee2e2 !important; }
+.bang-mon .ant-table-thead > tr > th { color: #1f2937; }
+.bang-mon th.cm-nhucau.cm-dau, .bang-mon td.cm-nhucau.cm-dau { border-inline-start: 2px solid #3b82f6 !important; }
+.bang-mon th.cm-doisoat.cm-dau, .bang-mon td.cm-doisoat.cm-dau { border-inline-start: 2px solid #a855f7 !important; }
+.bang-mon th.cm-gv.cm-dau, .bang-mon td.cm-gv.cm-dau { border-inline-start: 2px solid #22c55e !important; }
+.bang-mon th.cm-giao.cm-dau, .bang-mon td.cm-giao.cm-dau { border-inline-start: 2px solid #f97316 !important; }
+.bang-mon th.cm-kq.cm-dau, .bang-mon td.cm-kq.cm-dau { border-inline-start: 2px solid #ef4444 !important; }
+.bang-mon .ant-table-tbody > tr:not(.rs-tong) > td.cm-kq { background: #fffafa; }

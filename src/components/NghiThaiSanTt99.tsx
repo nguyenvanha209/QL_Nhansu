@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, Button, DatePicker, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
+import { Button, DatePicker, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import type { NghiThaiSan, NguoiDayThay } from '@/types/cheDoTt99'
 import { type CapPhoThong, type NguoiTt99, monKhaiTt99 } from '@/utils/cheDoTt99'
-import { denMacDinh, dinhMucConLai, khoangThang, soTuanNghi, uocTinhTuanDay } from '@/utils/nghiThaiSanTt99'
+import { denMacDinh } from '@/utils/nghiThaiSanTt99'
 import { fmt } from '@/utils/dinhMuc'
 import { vietHoaDauTu } from '@/utils/helpers'
 
@@ -40,7 +40,6 @@ export function ModalNghiThaiSan({ nguoi, banDau, cap, namHoc, onLuu, onClose }:
     .sort((a, b) => Number(b.mon === n?.mon) - Number(a.mon === n?.mon))
     .map((x) => ({ value: x.vc.id, label: `${hoTen(x)} - ${x.tenMon}${x.tietDay == null ? '' : ` (đang dạy ${fmt(x.tietDay)} tiết)`}` })), [nguoi, id, tu, den, n?.mon])
 
-  const uocTinh = tu && den ? uocTinhTuanDay(namHoc, tu, den) : 0
   // Số tiết cần chuyển cho người dạy thay = số tiết người nghỉ được phân công (theo từng môn nếu đã khai); chưa khai thì nhập ở đây
   const monNghi = (n?.pc.tietTheoMon ?? []).filter((x) => x.ma)
   const tietGiao = monNghi.length ? Math.round(monNghi.reduce((s, x) => s + (x.tiet || 0), 0) * 10) / 10 : n?.pc.tietDay
@@ -51,8 +50,6 @@ export function ModalNghiThaiSan({ nguoi, banDau, cap, namHoc, onLuu, onClose }:
   const tongThay = Math.round(ds.reduce((s, x) => s + (x.tiet || 0), 0) * 10) / 10
   const con = Math.round((can - tongThay) * 10) / 10
   const khai: NghiThaiSan | undefined = tu && den ? { tu, den, soTuan, tietCanThay: can, dayThay: ds, ghiChu: ghiChu.trim() || undefined } : undefined
-  const laCbql = n?.vaiTro === 'HT' || n?.vaiTro === 'PHT'
-  const cl = khai && n ? dinhMucConLai(khai, namHoc, n.dinhMuc - n.giamKiem, laCbql ? 0 : cap === 'TIEU_HOC' ? 4 : 3) : undefined
   const loi = !n ? 'Chọn người nghỉ thai sản'
     : !tu || !den ? 'Nhập thời gian nghỉ'
       : den < tu ? 'Ngày kết thúc phải sau ngày bắt đầu'
@@ -87,28 +84,12 @@ export function ModalNghiThaiSan({ nguoi, banDau, cap, namHoc, onLuu, onClose }:
             <DatePicker format="DD/MM/YYYY" value={tu ? dayjs(tu) : null} onChange={(d) => { const v = d?.format('YYYY-MM-DD'); setTu(v); setSoTuan(undefined); if (v && (!den || (tu && den === denMacDinh(tu)))) setDen(denMacDinh(v)) }} />
           </span>
           <span>Đến ngày:<br /><DatePicker format="DD/MM/YYYY" value={den ? dayjs(den) : null} onChange={(d) => { setDen(d?.format('YYYY-MM-DD')); setSoTuan(undefined) }} /></span>
-          <span>Số tuần dạy trong thời gian nghỉ:<br />
-            <InputNumber min={0} max={35} precision={0} style={{ width: 130 }} value={soTuan ?? (tu && den ? uocTinh : undefined)} onChange={(v) => setSoTuan(v ?? undefined)} addonAfter="tuần" />
-          </span>
-          <span>Số tiết được phân công, cần dạy thay:<br />
+          <span>Số tiết của người nghỉ:<br />
             <InputNumber min={0} max={40} step={1} precision={0} style={{ width: 150 }} value={can || undefined} onChange={(v) => setCanThay(v ?? 0)} addonAfter="tiết/tuần" disabled={!!tietGiao} title={tietGiao ? 'Lấy từ ô Tiết dạy / Môn dạy của người nghỉ ở bảng phân công' : undefined} />
           </span>
         </Space>
-        <Text type="secondary" style={{ fontSize: 12 }}>
-          Ngày kết thúc điền sẵn theo 06 tháng, sửa được. Số tuần dạy do phần mềm ước tính (không tính nghỉ hè, nghỉ Tết) - trường sửa theo kế hoạch thời gian năm học.
-        </Text>
-        {khai && den! >= tu! && (
-          <Alert
-            type="info" showIcon title={`Ghi chú: nghỉ thai sản ${khoangThang(khai)}`}
-            description={cl && (cl.nghi ? `Nghỉ ${cl.nghi} tuần dạy, làm việc ${cl.lam} tuần${cl.conNho ? ` (trong đó ${cl.conNho} tuần được giảm do nuôi con dưới 12 tháng)` : ''}; cả năm còn phải dạy ${fmt(cl.tiet)} tiết.`
-              : `Thời gian nghỉ không trùng tuần dạy nào của năm học ${namHoc}: không cần dạy thay, không ảnh hưởng định mức.`)}
-          />
-        )}
         <div>
           <Text strong style={{ display: 'block' }}>Người dạy thay</Text>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Chuyển đủ số tiết được phân công của người nghỉ cho người dạy thay; chuyển đủ thì tổng tiết của người nghỉ về 0, không cộng hai lần. Lớp chủ nhiệm của người nghỉ giao cho người khác bằng cách tích "Chủ nhiệm lớp" ở người đó.
-          </Text>
           {nhieuMon && (
             <div style={{ marginTop: 6 }}>
               {monNghi.map((m) => { const t = thayMon(m.ma); return <Tag key={m.ma} color={t === m.tiet ? 'success' : t > m.tiet ? 'warning' : 'error'}>{tenMon(m.ma)}: {fmt(t)}/{fmt(m.tiet)} tiết</Tag> })}
@@ -149,20 +130,19 @@ export function BangNghiThaiSan({ ds, namHoc, onSua, onXoa }: { ds: DongNghi[]; 
     { title: 'Người nghỉ', key: 'ten', width: 190, render: (_, d) => (d.tong ? <b>CỘNG ({ds.length} người)</b> : <>{hoTen(d.n)}<div><Text type="secondary" style={{ fontSize: 12 }}>{d.n.tenMon}</Text></div></>) },
     ...(coTruong ? [{ title: 'Trường', key: 'tr', width: 170, render: (_: unknown, d: Dong) => (d.tong ? '' : d.truong) }] : []),
     {
-      title: 'Thời gian nghỉ', key: 'tg', width: 210, render: (_, d) => {
+      title: 'Thời gian nghỉ', key: 'tg', width: 170, render: (_, d) => {
         if (d.tong) return ''
         const t = d.n.pc.nghiThaiSan!
-        return <>Nghỉ {khoangThang(t)}<div><Text type="secondary" style={{ fontSize: 12 }}>{dayjs(t.tu).format('DD/MM/YYYY')} - {dayjs(t.den).format('DD/MM/YYYY')}</Text></div></>
+        return <>{dayjs(t.tu).format('DD/MM/YYYY')} - {dayjs(t.den).format('DD/MM/YYYY')}</>
       },
     },
-    { title: 'Số tuần dạy', key: 'tuan', width: 80, align: 'center', render: (_, d) => (d.tong ? '' : soTuanNghi(d.n.pc.nghiThaiSan!, namHoc)) },
-    { title: 'Được phân công, cần dạy thay (tiết/tuần)', key: 'can', width: 110, align: 'center', render: (_, d) => fmt(d.tong ? cong((n) => n.nghi?.canThay ?? 0) : d.n.nghi?.canThay ?? 0) },
+    { title: 'Số tiết của người nghỉ', key: 'can', width: 90, align: 'center', render: (_, d) => fmt(d.tong ? cong((n) => n.nghi?.canThay ?? 0) : d.n.nghi?.canThay ?? 0) },
     {
-      title: 'Người dạy thay (tiết/tuần)', key: 'thay', width: 280, render: (_, d) => (d.tong ? `${fmt(cong((n) => n.nghi?.daThay ?? 0))} tiết` : (
+      title: 'Người dạy thay', key: 'thay', width: 280, render: (_, d) => (d.tong ? '' : (
         d.n.pc.nghiThaiSan!.dayThay.length ? d.n.pc.nghiThaiSan!.dayThay.map((x, i) => <div key={i}>{x.ten}{x.vcId ? '' : ' (ngoài trường)'}: {fmt(x.tiet)} tiết{x.mon ? ` ${tenMonChung(x.mon)}` : ''}</div>) : <Text type="secondary">chưa bố trí</Text>)),
     },
-    { title: 'Chưa có người dạy', key: 'con', width: 90, align: 'center', render: (_, d) => { const v = d.tong ? cong((n) => n.nghi?.chuaThay ?? 0) : d.n.nghi?.chuaThay ?? 0; return v ? <b style={{ color: '#cf1322' }}>{fmt(v)}</b> : '0' } },
-    { title: 'Cả năm còn phải dạy (tiết)', key: 'nam', width: 110, align: 'center', render: (_, d) => (d.tong ? '' : d.n.nghi ? fmt(d.n.nghi.tietNam) : '') },
+    { title: 'Tổng tiết dạy thay', key: 'da', width: 90, align: 'center', render: (_, d) => <b>{fmt(d.tong ? cong((n) => n.nghi?.daThay ?? 0) : d.n.nghi?.daThay ?? 0)}</b> },
+    { title: 'Chưa có người dạy', key: 'con', width: 84, align: 'center', render: (_, d) => { const v = d.tong ? cong((n) => n.nghi?.chuaThay ?? 0) : d.n.nghi?.chuaThay ?? 0; return v ? <b style={{ color: '#cf1322' }}>{fmt(v)}</b> : '0' } },
     { title: 'Ghi chú', key: 'gc', width: 200, render: (_, d) => (d.tong ? '' : d.n.nghi ? <>{d.n.nghi.doiSoat.length > 0 && <div style={{ color: '#cf1322' }}>Chưa khớp: {d.n.nghi.doiSoat.join('; ')}</div>}{d.n.pc.nghiThaiSan!.ghiChu}</> : ['Không trùng tuần dạy', d.n.pc.nghiThaiSan!.ghiChu].filter(Boolean).join('; ')) },
     ...(onSua ? [{
       title: '', key: 'tac', width: 110, render: (_: unknown, d: Dong) => (d.tong ? '' : (
@@ -175,7 +155,7 @@ export function BangNghiThaiSan({ ds, namHoc, onSua, onXoa }: { ds: DongNghi[]; 
   ]
   return (
     <Table<Dong>
-      size="small" bordered pagination={false} rowKey="k" scroll={{ x: 1150 }} rowClassName={(d) => (d.tong ? 'rs-tong' : '')}
+      size="small" bordered pagination={false} rowKey="k" scroll={{ x: 1020 }} rowClassName={(d) => (d.tong ? 'rs-tong' : '')}
       dataSource={[{ k: 'tong', tong: true as const }, ...ds]} columns={cot}
     />
   )

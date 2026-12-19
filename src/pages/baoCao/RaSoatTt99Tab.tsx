@@ -208,7 +208,7 @@ function BangMon({ mon, cap, toanCap }: { mon: DongMon[]; cap: CapPhoThong; toan
   const lechMon = (m: DongMon) => (m.tietMon == null || m.dayMon == null ? null : Math.round((m.dayMon - m.tietMon) * 10) / 10)
   return (
     <Table<DongMon>
-      size="small" bordered pagination={false} rowKey="ma" scroll={{ x: (toanCap ? 1440 : 1040) + (theoMon ? 300 : 0) }}
+      className="bang-mon" size="small" bordered pagination={false} rowKey="ma" scroll={{ x: (theoMon ? 1560 : 1230) + (toanCap ? 400 : 0) }}
       expandable={theoMon && !toanCap ? {
         rowExpandable: (m) => !m.tong && !!m.nguoiDay?.length,
         expandedRowRender: (m) => (
@@ -221,59 +221,80 @@ function BangMon({ mon, cap, toanCap }: { mon: DongMon[]; cap: CapPhoThong; toan
       rowClassName={(m) => (m.tong ? 'rs-tong' : '')}
       dataSource={[dongTong, ...mon]}
       columns={[
-        { title: 'Môn', dataIndex: 'ten', width: 200 },
-        { title: 'Số giáo viên', dataIndex: 'soNguoi', width: 70, align: 'center', render: (v: number, m: DongMon) => (laChung(m) ? '' : v) },
-        { title: <Tooltip title="Tổng số tiết/tuần của môn tính từ số lớp từng khối theo chương trình (rà soát định mức TT 100)">Tiết của môn theo quy mô lớp</Tooltip>, dataIndex: 'tietMon', width: 100, align: 'center', render: (v?: number) => (v == null ? '' : fmt(v)) },
-        { title: <Tooltip title="Cộng (định mức - tiết giảm - tiết quy đổi khác) của các giáo viên dạy môn này">Tiết phải dạy sau khi trừ giảm</Tooltip>, dataIndex: 'nangLuc', width: 100, align: 'center', render: (v: number, m: DongMon) => (laChung(m) ? '' : fmt(v)) },
+        { title: 'Môn', dataIndex: 'ten', width: 190 },
+        {
+          title: '① NHU CẦU', className: 'cm-nhucau cm-dau',
+          children: [
+            { title: <Tooltip title="Tổng số tiết/tuần của môn tính từ số lớp từng khối theo chương trình (rà soát định mức TT 100)">Tiết cần dạy theo số lớp (1)</Tooltip>, dataIndex: 'tietMon', className: 'cm-nhucau cm-dau', width: 100, align: 'center', render: (v?: number) => (v == null ? '' : <b>{fmt(v)}</b>) },
+          ],
+        },
         ...((theoMon ? [
           {
-            title: <Tooltip title="Theo bản khai môn dạy của từng người: số tiết của môn này đã có người dạy, bất kể là giáo viên môn nào">Môn này đã có người dạy</Tooltip>,
+            title: <Tooltip title="Cộng tiết của môn này ở bản khai của mọi người (bất kể là giáo viên môn nào) rồi so với tiết cần dạy theo số lớp. Không khớp là có chỗ nhập sai, khai trùng hoặc còn tiết chưa phân công - bấm dấu + đầu dòng để xem ai dạy môn này">ĐỐI SOÁT NHẬP LIỆU: tiết của môn đã có người dạy</Tooltip>, className: 'cm-doisoat cm-dau',
             children: [
-              { title: 'Số tiết', dataIndex: 'dayMon', width: 80, align: 'center' as const, render: (v?: number) => (v == null ? '' : fmt(v)) },
-              { title: 'Do người ngoài môn dạy', dataIndex: 'monKhac', width: 96, align: 'center' as const, render: (v?: number) => (v ? fmt(v) : '') },
-              { title: <Tooltip title="Số tiết đã có người dạy - số tiết theo quy mô lớp">Thiếu (-) / nhiều hơn (+)</Tooltip>, key: 'lechMon', width: 96, align: 'center' as const, render: (_: unknown, m: DongMon) => { const v = lechMon(m); return v == null ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v < 0 ? MAU_VUOT : MAU_THIEU }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b> } },
+              { title: 'Số tiết đã có người dạy', dataIndex: 'dayMon', className: 'cm-doisoat cm-dau', width: 84, align: 'center' as const, render: (v?: number) => (v == null ? '' : fmt(v)) },
+              { title: 'Trong đó giáo viên môn khác dạy', dataIndex: 'monKhac', className: 'cm-doisoat', width: 96, align: 'center' as const, render: (v?: number) => (v ? fmt(v) : '') },
+              { title: 'Còn thiếu (-) / nhập thừa (+)', key: 'lechMon', className: 'cm-doisoat', width: 96, align: 'center' as const, render: (_: unknown, m: DongMon) => { const v = lechMon(m); return v == null ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v < 0 ? MAU_VUOT : MAU_THIEU }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b> } },
+              {
+                title: 'Kết quả đối soát', key: 'kiemTra', className: 'cm-doisoat', width: 150, align: 'center' as const,
+                render: (_: unknown, m: DongMon) => {
+                  const v = lechMon(m)
+                  if (v == null) return m.dayMon ? <Tag style={{ marginInlineEnd: 0 }}>Ngoài chương trình</Tag> : ''
+                  if (Math.abs(v) < 0.05) return <Tag color="success" style={{ marginInlineEnd: 0 }}>Khớp</Tag>
+                  return v > 0 ? <Tag color="error" style={{ marginInlineEnd: 0 }}>Nhập thừa {fmt(v)} tiết</Tag> : <Tag color="warning" style={{ marginInlineEnd: 0 }}>Còn thiếu {fmt(-v)} tiết</Tag>
+                },
+              },
             ],
           },
-          {
-            title: <Tooltip title="Cộng tiết của môn này ở bản khai của mọi người rồi so với tiết của môn theo số lớp. Không khớp là có chỗ nhập sai, khai trùng hoặc còn tiết chưa phân công - bấm dấu + đầu dòng để xem ai dạy môn này">Kiểm tra nhập liệu</Tooltip>,
-            key: 'kiemTra', width: 150, align: 'center' as const,
-            render: (_: unknown, m: DongMon) => {
-              const v = lechMon(m)
-              if (v == null) return m.dayMon ? <Tag style={{ marginInlineEnd: 0 }}>Ngoài chương trình</Tag> : ''
-              if (Math.abs(v) < 0.05) return <Tag color="success" style={{ marginInlineEnd: 0 }}>Khớp</Tag>
-              return v > 0 ? <Tag color="error" style={{ marginInlineEnd: 0 }}>Nhập thừa {fmt(v)} tiết</Tag> : <Tag color="warning" style={{ marginInlineEnd: 0 }}>Còn thiếu {fmt(-v)} tiết</Tag>
-            },
-          },
-          {
-            title: <Tooltip title="Tổng tiết giao cho các giáo viên thuộc môn này, gồm cả tiết họ dạy môn khác">Giáo viên của môn được giao</Tooltip>,
-            children: [
-              { title: 'Tổng', dataIndex: 'phanCong', width: 80, align: 'center' as const, render: (v: number, m: DongMon) => (laChung(m) ? '' : fmt(v)) },
-              { title: 'Trong đó dạy ngoài môn', dataIndex: 'dayThem', width: 96, align: 'center' as const, render: (v: number, m: DongMon) => (laChung(m) || !v ? '' : fmt(v)) },
-            ],
-          },
-        ] : [
-          {
-            title: 'Tiết đã phân công',
-          children: [
-            { title: 'Tổng', dataIndex: 'phanCong', width: 80, align: 'center', onCell: (m: DongMon) => (laChung(m) ? { colSpan: 3 } : {}), render: (v: number, m: DongMon) => (laChung(m) ? <Text type="secondary">Đã tính ở cột "Buổi 2, dạy thêm" của các môn</Text> : fmt(v)) },
-            { title: 'Trong chương trình của môn', key: 'trongCt', width: 100, align: 'center', onCell: (m: DongMon) => (laChung(m) ? { colSpan: 0 } : {}), render: (_: unknown, m: DongMon) => fmt(m.phanCong - m.dayThem) },
-            { title: <Tooltip title="Phần dạy nhiều hơn số tiết chương trình của môn: tiết buổi 2 (tiểu học), Giáo dục địa phương, Hoạt động trải nghiệm (THCS), môn chưa có giáo viên riêng">Buổi 2, dạy thêm</Tooltip>, dataIndex: 'dayThem', width: 90, align: 'center', onCell: (m: DongMon) => (laChung(m) ? { colSpan: 0 } : {}), render: (v: number) => (v ? fmt(v) : '') },
-          ],
-        },
-        ]) as ColumnsType<DongMon>),
+        ] : []) as ColumnsType<DongMon>),
         {
-          title: <Tooltip title={`Tiết phải dạy sau khi trừ giảm - tiết đã phân công. Quy ra người = số tiết ÷ ${dm} tiết`}>Thừa (+) / thiếu (-) theo phân công</Tooltip>,
+          title: '② GIÁO VIÊN CỦA MÔN', className: 'cm-gv cm-dau',
           children: [
-            { title: 'Tiết', dataIndex: 'du', width: 76, align: 'center', render: (v: number, m: DongMon) => (laChung(m) ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v > 0 ? MAU_THIEU : MAU_VUOT }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>) },
-            { title: 'Người', key: 'duNguoi', width: 76, align: 'center', render: (_: unknown, m: DongMon) => (laChung(m) || Math.abs(m.du) < dm / 2 ? '' : <b style={{ color: m.du > 0 ? MAU_THIEU : MAU_VUOT }}>{m.du > 0 ? '+' : '-'}{fmt(quyNguoi(Math.abs(m.du), dm))}</b>) },
+            { title: 'Tổng số', dataIndex: 'soNguoi', className: 'cm-gv cm-dau', width: 64, align: 'center', render: (v: number, m: DongMon) => (laChung(m) ? '' : v) },
+            { title: <Tooltip title="Đang nghỉ thai sản tại thời điểm rà soát: không tính tiết phải dạy, tiết của họ chuyển cho người dạy thay">Đang nghỉ thai sản</Tooltip>, dataIndex: 'nghiTs', className: 'cm-gv', width: 72, align: 'center', render: (v: number, m: DongMon) => (laChung(m) || !v ? '' : v) },
+            { title: <Tooltip title="Cộng (định mức - tiết giảm chủ nhiệm, kiêm nhiệm - giảm nuôi con nhỏ - tiết quy đổi khác) của các giáo viên đang làm việc">Người đang làm việc phải dạy, đã trừ tiết giảm (2)</Tooltip>, dataIndex: 'nangLuc', className: 'cm-gv', width: 116, align: 'center', render: (v: number, m: DongMon) => (laChung(m) ? '' : <b>{fmt(v)}</b>) },
           ],
         },
-        { title: <Tooltip title="Tiết/tuần chưa có người dạy thay giáo viên nghỉ thai sản - chỉ thiếu trong thời gian nghỉ, không tính vào dư, vượt lâu dài">Thiếu tạm thời do nghỉ thai sản</Tooltip>, dataIndex: 'chuaThay', width: 110, align: 'center', render: (v: number, m: DongMon) => (!m.nghiTs ? '' : v ? <b style={{ color: MAU_VUOT }}>{fmt(v)}</b> : 'đã đủ người') },
+        {
+          title: '③ ĐÃ GIAO TIẾT CHO GIÁO VIÊN ĐANG LÀM VIỆC', className: 'cm-giao cm-dau',
+          children: (theoMon ? [
+            { title: <Tooltip title="Tổng tiết giao cho các giáo viên thuộc môn này, gồm tiết dạy thay người nghỉ thai sản và tiết họ dạy môn khác">Tổng đã giao, gồm dạy thay (3)</Tooltip>, dataIndex: 'phanCong', className: 'cm-giao cm-dau', width: 96, align: 'center', render: (v: number, m: DongMon) => (laChung(m) ? '' : <b>{fmt(v)}</b>) },
+            { title: 'Trong đó dạy ngoài môn', dataIndex: 'dayThem', className: 'cm-giao', width: 96, align: 'center', render: (v: number, m: DongMon) => (laChung(m) || !v ? '' : fmt(v)) },
+          ] : [
+            { title: <Tooltip title="Cộng ô Tiết dạy và tiết dạy thay người nghỉ thai sản của các giáo viên đang làm việc">Tổng đã giao, gồm dạy thay (3)</Tooltip>, dataIndex: 'phanCong', className: 'cm-giao cm-dau', width: 96, align: 'center', onCell: (m: DongMon) => (laChung(m) ? { colSpan: 3 } : {}), render: (v: number, m: DongMon) => (laChung(m) ? <Text type="secondary">Đã tính ở cột "Buổi 2, dạy thêm" của các môn</Text> : <b>{fmt(v)}</b>) },
+            { title: 'Tiết chương trình của môn', key: 'trongCt', className: 'cm-giao', width: 100, align: 'center', onCell: (m: DongMon) => (laChung(m) ? { colSpan: 0 } : {}), render: (_: unknown, m: DongMon) => fmt(m.phanCong - m.dayThem) },
+            { title: <Tooltip title="Phần dạy nhiều hơn số tiết chương trình của môn: tiết buổi 2 (tiểu học), Giáo dục địa phương, Hoạt động trải nghiệm (THCS), môn chưa có giáo viên riêng">Buổi 2, dạy thêm</Tooltip>, dataIndex: 'dayThem', className: 'cm-giao', width: 90, align: 'center', onCell: (m: DongMon) => (laChung(m) ? { colSpan: 0 } : {}), render: (v: number) => (v ? fmt(v) : '') },
+          ]) as ColumnsType<DongMon>,
+        },
+        {
+          title: '④ KẾT LUẬN: GIÁO VIÊN ĐÃ ĐƯỢC GIAO ĐỦ TIẾT CHƯA', className: 'cm-kq cm-dau',
+          children: [
+            { title: <Tooltip title="(2) - (3). Dương: giáo viên chưa được giao đủ định mức (thừa). Âm: giáo viên được giao vượt định mức (thiếu)">Chênh (2) - (3), tiết</Tooltip>, dataIndex: 'du', className: 'cm-kq cm-dau', width: 84, align: 'center', render: (v: number, m: DongMon) => (laChung(m) ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v > 0 ? MAU_THIEU : MAU_VUOT }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>) },
+            { title: <Tooltip title={`Số tiết chênh ÷ ${dm} tiết định mức`}>Quy ra người</Tooltip>, key: 'duNguoi', className: 'cm-kq', width: 72, align: 'center', render: (_: unknown, m: DongMon) => (laChung(m) || Math.abs(m.du) < 0.05 ? '' : <span style={{ color: m.du > 0 ? MAU_THIEU : MAU_VUOT }}>{m.du > 0 ? '+' : '-'}{fmt(quyNguoi(Math.abs(m.du), dm))}</span>) },
+            {
+              title: 'Nhận định', key: 'nhanDinh', className: 'cm-kq', width: 176, align: 'center',
+              render: (_: unknown, m: DongMon) => {
+                if (laChung(m)) return ''
+                if (!m.soNguoi) return m.tietMon ? <Tag style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>Chưa có giáo viên của môn</Tag> : ''
+                const v = m.du, ng = fmt(quyNguoi(Math.abs(v), dm)), kieu = { marginInlineEnd: 0, whiteSpace: 'normal' as const }
+                if (Math.abs(v) < 0.05) return <Tag color="success" style={kieu}>Giao vừa đủ định mức</Tag>
+                if (v > 0) return Math.abs(v) < dm / 2 ? <Tag color="processing" style={kieu}>Chưa giao đủ {fmt(v)} tiết</Tag> : <Tag color="blue" style={kieu}><b>Thừa khoảng {ng} người</b></Tag>
+                return Math.abs(v) < dm / 2 ? <Tag color="warning" style={kieu}>Giao vượt {fmt(-v)} tiết</Tag> : <Tag color="error" style={kieu}><b>Thiếu khoảng {ng} người</b></Tag>
+              },
+            },
+            { title: <Tooltip title="Tiết/tuần của giáo viên nghỉ thai sản chưa chuyển cho ai dạy thay - chỉ thiếu trong thời gian nghỉ, không tính vào thừa, thiếu lâu dài">Tiết của người nghỉ thai sản chưa có người dạy</Tooltip>, dataIndex: 'chuaThay', className: 'cm-kq', width: 116, align: 'center', render: (v: number, m: DongMon) => (!m.nghiTs ? '' : v ? <b style={{ color: MAU_VUOT }}>{fmt(v)}</b> : <Text type="secondary">0 (đã chuyển đủ)</Text>) },
+          ],
+        },
         ...(toanCap ? [
           { title: 'Trường thừa tiết', dataIndex: 'truongDu', width: 200 },
           { title: 'Trường thiếu tiết (dạy vượt)', dataIndex: 'truongVuot', width: 200 },
         ] : []),
       ]}
+      footer={() => (
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          Cách đọc: <b>(1)</b> số tiết môn cần dạy theo số lớp; <b>(2)</b> số tiết giáo viên đang làm việc của môn phải dạy = số người × {dm} tiết - tiết giảm (người nghỉ thai sản không tính); <b>(3)</b> số tiết đã giao cho họ, gồm tiết dạy thay. <b>(2) - (3)</b> dương là giáo viên chưa được giao đủ định mức (thừa), âm là giao vượt (thiếu). So (3) với (1): phần nhiều hơn là tiết buổi 2, dạy thêm.
+        </Text>
+      )}
     />
   )
 }
@@ -575,7 +596,7 @@ export default function RaSoatTt99Tab() {
               ? <BangNghiThaiSan ds={dsNghi(t)} namHoc={dot.namHoc} onSua={khoa ? undefined : setMoNghi} onXoa={khoa ? undefined : (id) => doi(id, { nghiThaiSan: undefined })} />
               : <Text type="secondary">Trường có giáo viên nghỉ thai sản trong năm học thì khai ở đây, chọn một hoặc nhiều người dạy thay.</Text>}
             <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
-              Ô "Tiết dạy" (THCS: "Môn dạy") của người nghỉ vẫn ghi số tiết được phân công để chuyển cho người dạy thay; chuyển đủ thì cột "Tổng" của người nghỉ về 0. Người dạy thay chỉ ghi tiết của mình, phần mềm tự cộng tiết dạy thay. Tiết giảm chủ nhiệm, kiêm nhiệm của người nghỉ không tính: tích nhiệm vụ đó ở người nhận thay.
+              Chuyển đủ số tiết của người nghỉ cho người dạy thay thì tổng tiết của người nghỉ về 0. Lớp chủ nhiệm của người nghỉ: tích "Chủ nhiệm lớp" ở người nhận lớp.
             </Text>
           </Card>
           {moNghi !== undefined && (
@@ -592,7 +613,7 @@ export default function RaSoatTt99Tab() {
           <Typography.Title level={5} style={{ marginTop: 0 }}>Cân đối theo môn</Typography.Title>
           <BangMon mon={t.kq.mon} cap={t.cap} />
           <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
-            Môn thừa là môn giáo viên chưa được phân công đủ định mức - có thể nhận dạy liên trường (mỗi tiết dạy ở trường khác tính 01 tiết định mức, Điều 4 khoản 6). Môn thiếu (giáo viên dạy vượt) là căn cứ đề nghị bổ sung, hợp đồng giáo viên. Cột "Người" chỉ ghi khi chênh từ nửa định mức trở lên.
+            Môn thừa là môn giáo viên chưa được phân công đủ định mức - có thể nhận dạy liên trường (mỗi tiết dạy ở trường khác tính 01 tiết định mức, Điều 4 khoản 6). Môn thiếu (giáo viên dạy vượt) là căn cứ đề nghị bổ sung, hợp đồng giáo viên.
           </Text>
         </Card>
         <Card size="small" title="Bước 3. Ý kiến của đơn vị và xác nhận gửi" extra={daGui ? <Tag color="success">Đã gửi {formatDate(banLuuCuaToi!.guiLuc!)}</Tag> : <Tag color="warning">Chưa gửi</Tag>}>

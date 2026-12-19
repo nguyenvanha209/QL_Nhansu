@@ -4,6 +4,7 @@ import type { VienChuc } from '@/types/vienChuc'
 import { duocTinhSoLieu } from '@/types/vienChuc'
 import type { NghiThaiSan, PhanCongGv } from '@/types/cheDoTt99'
 import { type CapHoc, type ChucDanhTra, MON_GIANG_DAY, nhomNguoi } from './dinhMuc'
+import { TIET_CHUNG } from './tietTheoQuyMo'
 import { vietHoaDauTu } from './helpers'
 import { TIET_TT99 } from './dinhMucTt100'
 import { type NhanDayThay, dinhMucConLai, soTuanNghi, tietThayCaoNhat, tietThayTrungBinh } from './nghiThaiSanTt99'
@@ -204,6 +205,9 @@ export interface KetQuaTruongTt99 {
   /** Quỹ tiết tư vấn học sinh của trường và số đã giảm */
   quyTuVan: number
   tuVanDaDung: number
+  /** Tổng tiết/tuần theo quy mô lớp và tổng tiết đã phân công của mọi người, kể cả cán bộ quản lý, Tổng phụ trách Đội */
+  tongTietQuyMo: number
+  tongPhanCong: number
   /** Nghỉ thai sản toàn trường */
   soNghi: number
   canThay: number
@@ -257,6 +261,8 @@ export function tinhTruongTt99(
     mon.push({ ma: m.ma || 'CHUA', ten: m.ten, soNguoi: ds.length, tietMon: tietMon[m.ma], nangLuc, phanCong, du: r1(nangLuc - phanCong), ...congNghi(ds) })
   }
 
+  for (const m of TIET_CHUNG) if (tietMon[m.ma]) mon.push({ ma: m.ma, ten: m.ten, soNguoi: 0, tietMon: tietMon[m.ma], nangLuc: 0, phanCong: 0, du: 0, ...congNghi([]) })
+
   const nghiTruong = congNghi(nguoi)
   // Điều 10 khoản 7 điểm c: trường chính và từng phân hiệu tính riêng, từ 28 lớp 08 tiết, dưới 28 lớp 04 tiết.
   // Quy mô lớp không tách theo phân hiệu nên lấy mức cao nhất có thể, tránh cảnh báo nhầm
@@ -279,6 +285,7 @@ export function tinhTruongTt99(
     soThieu: thieu.length, tietThieu: r1(thieu.reduce((s, n) => s - (n.chenh ?? 0), 0)),
     soVuot: vuot.length, tietVuot: r1(vuot.reduce((s, n) => s + (n.chenh ?? 0), 0)),
     soVuot50: nguoi.filter((n) => n.canhBao.includes('VUOT_50')).length, soQua2: nguoi.filter((n) => n.canhBao.includes('QUA_2_NHIEM_VU')).length,
+    tongTietQuyMo: r1(mon.reduce((s, m) => s + (m.tietMon ?? 0), 0)), tongPhanCong: r1(nguoi.reduce((s, n) => s + (n.tietDay ?? 0), 0)),
     quyTuVan, tuVanDaDung, luuY, soNghi: nghiTruong.nghiTs, canThay: nghiTruong.canThay, chuaThay: nghiTruong.chuaThay,
   }
 }

@@ -86,7 +86,7 @@ const MON_TIEU_HOC: MonHoc[] = [
   { ma: 'GDTC', ten: 'Giáo viên GDTC', tenNgan: 'GDTC', tiet: [2, 2, 2, 2, 2] },
 ]
 
-const MON_THCS: MonHoc[] = [
+export const MON_THCS: MonHoc[] = [
   { ma: 'TOAN', ten: 'Giáo viên Toán', tenNgan: 'Toán', tiet: [4, 4, 4, 4] },
   { ma: 'KHTN', ten: 'Giáo viên Khoa học tự nhiên (Lý, Hóa, Sinh)', tenNgan: 'KHTN', tiet: [4, 4, 4, 4] },
   { ma: 'NGU_VAN', ten: 'Giáo viên Ngữ văn', tenNgan: 'Ngữ văn', tiet: [4, 4, 4, 4] },
@@ -100,7 +100,7 @@ const MON_THCS: MonHoc[] = [
 ]
 
 // Không có vị trí việc làm riêng - giáo viên các môn dạy kiêm
-const MON_KIEM_THCS: MonHoc[] = [
+export const MON_KIEM_THCS: MonHoc[] = [
   { ma: 'GDDP', ten: 'Giáo dục địa phương', tenNgan: 'GDĐP', tiet: [1, 1, 1, 1] },
   { ma: 'HDTN', ten: 'Hoạt động trải nghiệm, hướng nghiệp', tenNgan: 'HĐTN-HN', tiet: [3, 3, 3, 3] },
 ]

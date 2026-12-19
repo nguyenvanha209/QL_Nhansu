@@ -11,6 +11,7 @@ import { useRaSoatTt100Store, dotDangMo } from '@/store/raSoatTt100Store'
 import { type CapHoc, type ChucDanhTra, KHOI, TEN_CAP, fmt, idQuyMo, laCapHoc, soSanhTruong, tinhDinhMuc } from '@/utils/dinhMuc'
 import { type KetQuaTt100, CAN_CU_MAC_DINH, phanHieuMacDinh, tinhDinhMucTt100 } from '@/utils/dinhMucTt100'
 import { type CapPhoThong, type KetQuaTruongTt99, phanCongMacDinh, tinhTruongTt99 } from '@/utils/cheDoTt99'
+import { tietMonTheoQuyMo } from '@/utils/tietTheoQuyMo'
 import { type CapDoiChieu, type DongDoiChieu, type SoDoiChieu, type TruongDoiChieu, TEN_MUC_DOI_CHIEU, doiChieuCap } from '@/utils/doiChieuHaiThongTu'
 import { type TruongTongHopIn, xuatExcelTongHopRaSoat } from '@/utils/bieuTongHopRaSoatExcel'
 import { type CanCuTruong, hanTt99Cua, idXacNhan } from '@/types/raSoatTt100'
@@ -130,8 +131,7 @@ export default function TongHopRaSoatTab() {
       const kq100 = tinhDinhMucTt100(cap, qm, canCu, kqCu)
       if (cap === 'MAM_NON') return { dv, cap, kq100, guiTt100: xn?.guiLuc }
       const tongLop = KHOI[cap].reduce((s, k) => s + (qm.khoi[k.ma]?.soLop ?? 0), 0)
-      const tietMon: Record<string, number | undefined> = {}
-      for (const d of kq100.dong) if (d.key.startsWith('GV__')) tietMon[d.key.slice(4)] = d.tietTuan
+      const tietMon = tietMonTheoQuyMo(cap, qm, kq100)
       const coMat = (ma: string) => kqCu.dong.find((d) => d.ma === ma)?.coMat ?? 0
       const ban = phanCongs.find((p) => p.id === idXacNhan(dot.id, dv.id))
       const khai: Record<string, PhanCongGv> = {}

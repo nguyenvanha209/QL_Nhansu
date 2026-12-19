@@ -16,6 +16,7 @@ import {
   NHIEM_VU_TT99, SO_TUAN_THUC_DAY, TEN_CANH_BAO, phanCongMacDinh, tenNhiemVu, tietNhiemVuMacDinh, tinhTruongTt99,
 } from '@/utils/cheDoTt99'
 import { type DongQuyDinh, hieuTruongQuyetDinh, thongTuAnDinh } from '@/utils/quyDinhTietTt99'
+import { type TietKhoi, MON_THEO_LOP, TIET_2_BUOI, TIET_CHUNG, congKhoi, tietMonTheoQuyMo, tietTungKhoi } from '@/utils/tietTheoQuyMo'
 import { khoangThang } from '@/utils/nghiThaiSanTt99'
 import { BangNghiThaiSan, type DongNghi, ModalNghiThaiSan } from '@/components/NghiThaiSanTt99'
 import { xuatExcelTt99 } from '@/utils/bieuTt99Excel'
@@ -36,7 +37,7 @@ const oChenh = (v: number | null) => {
 }
 const so = (v: number | null | undefined) => (v == null || v === 0 ? '' : fmt(v))
 
-interface TruongTt99 { dv: DonVi; cap: CapPhoThong; tongLop: number; soPhanHieu: number; daKhaiQuyMo: boolean; ban?: PhanCongTt99; kq: KetQuaTruongTt99 }
+interface TruongTt99 { dv: DonVi; cap: CapPhoThong; tongLop: number; soPhanHieu: number; daKhaiQuyMo: boolean; ban?: PhanCongTt99; kq: KetQuaTruongTt99; qm: QuyMoTruong }
 
 type DongNguoi = { k: string; laTong: true } | (NguoiTt99 & { k: string; laTong?: false })
 
@@ -169,6 +170,56 @@ function BangMon({ mon, toanCap }: { mon: DongMon[]; toanCap?: boolean }) {
 }
 
 const dsNghi = (t: TruongTt99, coTruong = false): DongNghi[] => t.kq.nguoi.filter((n) => n.pc.nghiThaiSan).map((n) => ({ k: n.vc.id, n, truong: coTruong ? t.dv.ten : undefined }))
+/** Tổng số tiết toàn trường theo số lớp so với tổng tiết đã phân công; tiểu học có bảng cách tính từng khối */
+function TongTietTheoLop({ t }: { t: TruongTt99 }) {
+  if (!t.tongLop) return null
+  const laTh = t.cap === 'TIEU_HOC'
+  const khoi = tietTungKhoi(t.cap, t.qm)
+  const can = t.kq.tongTietQuyMo
+  const con = Math.round((can - t.kq.tongPhanCong) * 10) / 10
+  const tong = congKhoi(t.cap, khoi)
+  const tietKiem = TIET_CHUNG.reduce((s, m) => s + (tong.mon[m.ma] ?? 0), 0)
+  const cot = (title: string, lay: (k: TietKhoi) => number, width = 84) => ({ title, key: title, width, align: 'center' as const, render: (_: unknown, k: TietKhoi) => (lay(k) ? fmt(lay(k)) : '') })
+  return (
+    <>
+      <Space size={[8, 8]} wrap style={{ marginBottom: 8 }}>
+        <Tag color="blue">Tổng số tiết toàn trường theo {t.tongLop} lớp: <b>{fmt(can)}</b> tiết/tuần</Tag>
+        <Tag>{laTh ? `Chương trình ${fmt(tong.chuongTrinh)} + buổi 2 ${fmt(tong.buoi2)}` : `Môn có giáo viên riêng ${fmt(tong.chuongTrinh - tietKiem)} + dạy kiêm ${fmt(tietKiem)}`}</Tag>
+        <Tag>Đã phân công cả trường: {fmt(t.kq.tongPhanCong)} tiết</Tag>
+        {t.kq.daKhai < t.kq.soNguoi
+          ? <Tag color="warning">Còn {t.kq.soNguoi - t.kq.daKhai} người chưa khai tiết dạy</Tag>
+          : <Tag color={(laTh ? con : Math.abs(con)) < 0.5 ? 'success' : 'warning'}>{Math.abs(con) < 0.5 ? 'Đủ tiết' : con > 0 ? `Còn ${fmt(con)} tiết chưa phân công` : `Nhiều hơn mức ${laTh ? 'tối thiểu' : 'chương trình'} ${fmt(-con)} tiết`}</Tag>}
+      </Space>
+      {laTh && tong.soLop2Buoi < tong.soLop && <Alert type="info" showIcon style={{ marginBottom: 8 }} title={`${tong.soLop - tong.soLop2Buoi} lớp học 1 buổi/ngày (theo khai báo quy mô lớp): chỉ tính tiết chương trình, không có tiết buổi 2.`} />}
+      <Collapse
+        size="small" style={{ marginBottom: 8 }}
+        items={[{
+          key: 'ct', label: 'Cách tính tổng số tiết theo số lớp từng khối',
+          children: (
+            <>
+              <Table<TietKhoi>
+                size="small" bordered pagination={false} rowKey="ten" scroll={{ x: laTh ? 960 : 1280 }} rowClassName={(k) => (k.ten === 'CỘNG' ? 'rs-tong' : '')}
+                dataSource={[tong, ...khoi]}
+                columns={[
+                  { title: 'Khối', dataIndex: 'ten', width: 80 }, cot('Số lớp', (k) => k.soLop, 64), cot('Tiết chương trình/lớp', (k) => k.moiLop, 96),
+                  ...MON_THEO_LOP[t.cap].map((m) => cot(m.ten, (k) => k.mon[m.ma])),
+                  ...(laTh ? [cot('Tiết chương trình', (k) => k.chuongTrinh, 92), cot('Số lớp 2 buổi', (k) => k.soLop2Buoi, 76), cot('Tiết buổi 2', (k) => k.buoi2, 76)] : []),
+                  cot('Tổng số tiết', (k) => k.tong, 84),
+                ]}
+              />
+              <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
+                {laTh
+                  ? <>Tiết chương trình theo Chương trình giáo dục phổ thông 2018 (lớp 1, 2 tính cả 02 tiết Tiếng Anh). Văn hóa gồm Tiếng Việt, Toán, Đạo đức, Tự nhiên và Xã hội, Khoa học, Lịch sử và Địa lí, Công nghệ, Hoạt động trải nghiệm. Lớp học 2 buổi/ngày tối thiểu {TIET_2_BUOI} tiết/tuần (Công văn 5251/SGDĐT-GDMN&GDTH ngày 19/8/2026): tiết buổi 2 = {TIET_2_BUOI} - tiết chương trình/lớp. Tổng đã phân công gồm cả tiết của cán bộ quản lý, Tổng phụ trách Đội.</>
+                  : 'Tiết chương trình theo Chương trình giáo dục phổ thông 2018, đã gồm Giáo dục địa phương (01 tiết/lớp) và Hoạt động trải nghiệm, hướng nghiệp (03 tiết/lớp, kể cả sinh hoạt dưới cờ, sinh hoạt lớp) do giáo viên các môn dạy kiêm. Công nghệ lớp 8, 9 là 1,5 tiết/tuần (52 tiết/năm). Chưa tính tiết tăng cường buổi 2, ôn thi, bồi dưỡng, phụ đạo. Tổng đã phân công gồm cả tiết của cán bộ quản lý, Tổng phụ trách Đội.'}
+              </Text>
+            </>
+          ),
+        }]}
+      />
+    </>
+  )
+}
+
 const TEN_TRUONG_CAP: Record<CapPhoThong, string> = { TIEU_HOC: 'trường tiểu học', THCS: 'trường THCS' }
 
 /** Quy định tiết giảm, tiết quy đổi đúng cấp học của trường */
@@ -256,15 +307,14 @@ export default function RaSoatTt99Tab() {
       const kqCu = tinhDinhMuc(cap, qm, nhanSu, layCd)
       // Số tiết/tuần của từng môn lấy từ rà soát định mức TT 100 (cùng quy mô lớp)
       const tt100 = tinhDinhMucTt100(cap, qm, { ...CAN_CU_MAC_DINH, soPhanHieu }, kqCu)
-      const tietMon: Record<string, number | undefined> = {}
-      for (const d of tt100.dong) if (d.key.startsWith('GV__')) tietMon[d.key.slice(4)] = d.tietTuan
+      const tietMon = tietMonTheoQuyMo(cap, qm, tt100)
       const coMat = (ma: string) => kqCu.dong.find((d) => d.ma === ma)?.coMat ?? 0
       const ban = phanCongs.find((p) => p.id === idXacNhan(dot.id, dv.id))
       const khai = dv.id === scopeDonViId && nhapHien ? nhapHien.gv : ban?.gv
       // Người chưa có trong bản khai (mới về trường) lấy mặc định theo hồ sơ
       const daKhai: Record<string, PhanCongGv> = {}
       for (const v of nhanSu) daKhai[v.id] = khai?.[v.id] ?? phanCongMacDinh(v)
-      return { dv, cap, tongLop, soPhanHieu, daKhaiQuyMo: !!qmLuu, ban, kq: tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, nhanSu, layCd, daKhai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') }) }
+      return { dv, cap, tongLop, soPhanHieu, daKhaiQuyMo: !!qmLuu, ban, qm, kq: tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, nhanSu, layCd, daKhai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') }) }
     })
   }, [dot, truongs, quyMos, vienChucs, phanCongs, layCd, nhapHien, scopeDonViId])
 
@@ -388,6 +438,7 @@ export default function RaSoatTt99Tab() {
           </Text>
         </Card>
         <Card size="small" title="Cân đối số tiết theo môn" style={{ marginBottom: 12 }}>
+          <TongTietTheoLop t={t} />
           <BangMon mon={t.kq.mon} />
           <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
             Môn còn dư tiết là môn giáo viên chưa được phân công đủ định mức - có thể nhận dạy liên trường (mỗi tiết dạy ở trường khác tính 01 tiết định mức, Điều 4 khoản 6). Môn dạy vượt là căn cứ đề nghị bổ sung, hợp đồng giáo viên.
@@ -519,6 +570,7 @@ export default function RaSoatTt99Tab() {
             <BangNguoi kq={tChiTiet.kq} cap={tChiTiet.cap} soPhanHieu={tChiTiet.soPhanHieu} />
             {dsNghi(tChiTiet).length > 0 && <><Typography.Title level={5}>Nghỉ thai sản và người dạy thay</Typography.Title><BangNghiThaiSan ds={dsNghi(tChiTiet)} namHoc={dot.namHoc} /></>}
             <Typography.Title level={5}>Cân đối số tiết theo môn</Typography.Title>
+            <TongTietTheoLop t={tChiTiet} />
             <BangMon mon={tChiTiet.kq.mon} />
           </>
         )}

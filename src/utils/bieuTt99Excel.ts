@@ -94,13 +94,14 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
     gop2.push(g(b3 - 1, 0, b3 - 1, N - 1))
   }
   const luuYR = dong.length
-  const luuY = [t.vanBan ? `Văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi: ${t.vanBan}.` : 'Chưa khai văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi (Điều 4 khoản 7).', ...t.kq.luuY]
+  const luuY = [t.vanBan ? `Văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi: ${t.vanBan}.` : 'Chưa khai văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi (Điều 4 khoản 7).',
+    ...(t.kq.tongTietQuyMo ? [`Tổng số tiết toàn trường theo quy mô lớp: ${t.kq.tongTietQuyMo.toLocaleString('vi-VN')} tiết/tuần (${t.kq.mon.some((m) => m.ma === 'HDTN') ? 'gồm Giáo dục địa phương 01 tiết, Hoạt động trải nghiệm, hướng nghiệp 03 tiết mỗi lớp' : 'lớp học 2 buổi/ngày tối thiểu 32 tiết/tuần'}); đã phân công cả trường, kể cả cán bộ quản lý, Tổng phụ trách Đội: ${t.kq.tongPhanCong.toLocaleString('vi-VN')} tiết/tuần.`] : []), ...t.kq.luuY]
   luuY.forEach((x) => dong.push([x]))
   const ky = khoiKy(N, dong.length, 6, truongPhong, nam)
   dong.push(...ky.dong)
   return {
     ten: tenTrang, dong,
-    gop: [...dau.gop, g(rMuc, 0, rMuc, N - 1), ...gop2, ...luuY.map((_, k) => g(luuYR + k, 0, luuYR + k, N - 1)), ...ky.gop],
+    gop: [...dau.gop, g(rMuc, 0, rMuc, N - 1), ...gop2, ...ky.gop],
     rongCot: [5, 23, 18, 8, 8, 26, 8, 8, 8, 8, 8, 10, 26],
     bang: [{ tu: bd, den: rHet, soDongTieuDe: 1, soCot: N }, { tu: b2, den: e2, soDongTieuDe: 1, soCot: N }, ...(e3 > 0 ? [{ tu: b3, den: e3, soDongTieuDe: 1, soCot: N }] : [])],
     tieuDe: [0, 1, 3, 4], dam: [rTong, rMuc, rTong2, ...(e3 > 0 ? [b3 - 1, b3 + 1] : []), ...ky.dam], nghieng: [...ky.nghieng, ...luuY.map((_, k) => luuYR + k)], giua: ky.giua,

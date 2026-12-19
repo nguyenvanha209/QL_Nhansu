@@ -3,6 +3,7 @@
 //  - Thông tư 99/2026: giáo viên của môn ĐANG DẠY bao nhiêu tiết so với số tiết phải dạy sau khi trừ tiết giảm.
 // Hai kết quả cùng chiều thì kết luận thừa, thiếu đứng vững; lệch nhau thì phải rà lại môn dạy trong hồ sơ và phân công.
 // Hướng xử lý chỉ là gợi ý số học cho Phòng Văn hóa - Xã hội; người cụ thể do Phòng và các trường xem xét.
+import { TIET_CHUNG } from './tietTheoQuyMo'
 import type { CapPhoThong, KetQuaTruongTt99 } from './cheDoTt99'
 import { type KetQuaTt100, TIET_TT99 } from './dinhMucTt100'
 import { phuongAnDieuTiet } from './dieuTietTt100'
@@ -68,6 +69,16 @@ function dongCuaTruong(t: TruongVao, tiet: number): DongDoiChieu[] {
   /** Sai lệch chấp nhận giữa tiết giáo viên của môn đang dạy và tiết của môn: 04 tiết hoặc 10% */
   const nguongTiet = (tietMon: number) => Math.max(4, tietMon * 0.1)
 
+  // Phần tiết giáo viên các môn cùng dạy (tiểu học: buổi 2; THCS: Giáo dục địa phương, HĐTN-HN): được dạy nhiều hơn số tiết của môn trong phạm vi này
+  const laChung = (ma: string) => TIET_CHUNG.some((x) => x.ma === ma)
+  const tietChung = t.kq99.mon.filter((m) => laChung(m.ma)).reduce((s, m) => s + (m.tietMon ?? 0), 0)
+  const laThcs = t.kq99.mon.some((m) => m.ma === 'HDTN')
+  // THCS: số tiết dạy kiêm là cố định nên xét tổng phần dạy thêm của cả trường; tiểu học 32 tiết/lớp chỉ là mức tối thiểu
+  const tongThem = t.kq99.mon.reduce((s, m) => s + (m.soNguoi && m.tietMon ? Math.max(0, m.phanCong - m.tietMon) : 0), 0)
+  const trongChung = !laThcs || tongThem <= tietChung + 4
+  // Môn chưa có giáo viên riêng (VD GDTC) do giáo viên văn hóa dạy kiêm
+  const monKiem = t.kq99.mon.some((m) => m.ma === 'VAN_HOA') ? t.kq99.mon.filter((m) => !laChung(m.ma) && m.ma !== 'VAN_HOA' && m.ma !== CHUA && !m.soNguoi).reduce((s, m) => s + (m.tietMon ?? 0), 0) : 0
+
   return thuTu.map((ma): DongDoiChieu => {
     const d = gv100.find((x) => x.key === `GV__${ma}`)
     const m = t.kq99.mon.find((x) => x.ma === ma)
@@ -84,7 +95,7 @@ function dongCuaTruong(t: TruongVao, tiet: number): DongDoiChieu[] {
       nhanXet = `${s.soGv} giáo viên chưa ghi môn dạy trong hồ sơ nên chưa tính vào môn nào`
     } else if (!s.soGv && !s.cm) {
       muc = 'KHONG'
-      nhanXet = tietMon ? `Chưa có giáo viên riêng; ${so(tietMon)} tiết/tuần do giáo viên môn khác đảm nhận` : ''
+      nhanXet = laChung(ma) ? 'Giáo viên các môn cùng dạy, đã tính trong tiết phân công của từng môn' : tietMon ? `Chưa có giáo viên riêng; ${so(tietMon)} tiết/tuần do giáo viên môn khác đảm nhận` : ''
     } else if (chuaKhai.has(ma)) {
       muc = 'CHUA_DU'
       nhanXet = 'Chưa khai đủ tiết dạy của giáo viên môn này (TT 99) - chưa tính dư, vượt'
@@ -93,11 +104,12 @@ function dongCuaTruong(t: TruongVao, tiet: number): DongDoiChieu[] {
     } else {
       const lechPc = r1(s.phanCong - tietMon)
       const traiDau = (s.cl >= NGUONG_NGUOI && s.duNguoi <= -NGUONG_NGUOI) || (s.cl <= -NGUONG_NGUOI && s.duNguoi >= NGUONG_NGUOI)
-      // Môn không tính riêng số tiết (VD giáo viên văn hóa tiểu học: phần còn lại của chương trình) thì chỉ so chiều thừa, thiếu
-      if (tietMon > 0 && Math.abs(lechPc) > nguongTiet(tietMon)) {
+      // Môn không có số tiết (trường chưa khai quy mô lớp) thì chỉ so chiều thừa, thiếu
+      const duocThem = lechPc > 0 && trongChung && lechPc <= tietChung + (ma === 'VAN_HOA' ? monKiem : 0)
+      if (tietMon > 0 && !duocThem && Math.abs(lechPc) > nguongTiet(tietMon)) {
         muc = 'LECH'
         nhanXet = lechPc > 0
-          ? `Giáo viên môn này đang dạy ${so(s.phanCong)} tiết, nhiều hơn số tiết của môn ${so(lechPc)} tiết: có dạy môn khác, hoặc hồ sơ ghi chưa đúng môn dạy`
+          ? `Giáo viên môn này đang dạy ${so(s.phanCong)} tiết, nhiều hơn số tiết của môn ${so(lechPc)} tiết: có dạy môn khác, hoặc hồ sơ ghi chưa đúng môn dạy${laThcs && !trongChung ? `. Cả trường dạy thêm ${so(tongThem)} tiết, vượt ${so(tietChung)} tiết Giáo dục địa phương, HĐTN-HN` : ''}`
           : `Giáo viên môn này dạy ${so(s.phanCong)} tiết, ít hơn số tiết của môn ${so(lechPc)} tiết: phần còn lại do giáo viên môn khác dạy, hoặc chưa phân công hết`
       } else if (traiDau) {
         muc = 'LECH'
@@ -105,7 +117,7 @@ function dongCuaTruong(t: TruongVao, tiet: number): DongDoiChieu[] {
       } else {
         const n100 = Math.abs(s.cl) < NGUONG_NGUOI ? 'đủ người' : `${s.cl > 0 ? 'thừa' : 'thiếu'} ${so(s.cl)} người`
         const n99 = Math.abs(s.du) < 0.05 ? 'đủ tiết' : `${s.du > 0 ? 'còn dư' : 'dạy vượt'} ${so(s.du)} tiết/tuần`
-        nhanXet = `TT 100: ${n100}; thực dạy: ${n99}`
+        nhanXet = `TT 100: ${n100}; thực dạy: ${n99}${duocThem ? `; dạy thêm ${so(lechPc)} tiết ngoài chương trình của môn (${laThcs ? 'Giáo dục địa phương, HĐTN-HN' : 'buổi 2'}${ma === 'VAN_HOA' && monKiem ? ', môn chưa có giáo viên riêng' : ''})` : ''}`
       }
     }
     if (m?.nghiTs) nhanXet += `${nhanXet ? '. ' : ''}${m.nghiTs} người nghỉ thai sản, cần dạy thay ${so(m.canThay)} tiết/tuần, ${m.chuaThay > 0.05 ? `còn ${so(m.chuaThay)} tiết chưa có người dạy` : 'đã bố trí đủ'}`

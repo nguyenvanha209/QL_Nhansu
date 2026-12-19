@@ -258,7 +258,10 @@ export function tinhTruongTt99(
   }
 
   const nghiTruong = congNghi(nguoi)
-  const quyTuVan = bc.tongLop >= 28 ? 8 : 4
+  // Điều 10 khoản 7 điểm c: trường chính và từng phân hiệu tính riêng, từ 28 lớp 08 tiết, dưới 28 lớp 04 tiết.
+  // Quy mô lớp không tách theo phân hiệu nên lấy mức cao nhất có thể, tránh cảnh báo nhầm
+  const soCoSo = 1 + bc.soPhanHieu
+  const quyTuVan = 4 * soCoSo + 4 * Math.min(soCoSo, Math.floor(bc.tongLop / 28))
   const tietCua = (ma: string) => r1(nguoi.reduce((s, n) => s + (n.vaiTro === 'HT' || n.vaiTro === 'PHT' ? 0 : (n.pc.nhiemVu ?? []).filter((x) => x.ma === ma).reduce((a, x) => a + (x.tiet || 0), 0)), 0))
   const co = (ma: string) => nguoi.some((n) => (n.pc.nhiemVu ?? []).some((x) => x.ma === ma))
   const tuVanDaDung = tietCua('TU_VAN')

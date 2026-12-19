@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, App, Button, Card, Checkbox, DatePicker, Drawer, Empty, Input, InputNumber, Popconfirm, Select, Space, Steps, Table, Tabs, Tag, Tooltip, Typography } from 'antd'
+import { Alert, App, Button, Card, Checkbox, Collapse, DatePicker, Drawer, Empty, Input, InputNumber, Popconfirm, Select, Space, Steps, Table, Tabs, Tag, Tooltip, Typography } from 'antd'
 import { FileExcelOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '@/hooks/useAuth'
@@ -15,6 +15,7 @@ import {
   type CapPhoThong, type DongMonTt99, type KetQuaTruongTt99, type NguoiTt99,
   NHIEM_VU_TT99, SO_TUAN_THUC_DAY, TEN_CANH_BAO, phanCongMacDinh, tenNhiemVu, tietNhiemVuMacDinh, tinhTruongTt99,
 } from '@/utils/cheDoTt99'
+import { type DongQuyDinh, hieuTruongQuyetDinh, thongTuAnDinh } from '@/utils/quyDinhTietTt99'
 import { khoangThang } from '@/utils/nghiThaiSanTt99'
 import { BangNghiThaiSan, type DongNghi, ModalNghiThaiSan } from '@/components/NghiThaiSanTt99'
 import { xuatExcelTt99 } from '@/utils/bieuTt99Excel'
@@ -96,7 +97,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
       },
     },
     {
-      title: <Tooltip title="Tiết quy đổi khác tính trung bình/tuần (Điều 13): bồi dưỡng học sinh giỏi, dạy minh họa, báo cáo viên, hoạt động trải nghiệm quy mô khối, trường...; tiết dạy liên trường">Quy đổi khác</Tooltip>,
+      title: <Tooltip title={`Tiết quy đổi khác tính trung bình/tuần (Điều 13): bồi dưỡng học sinh giỏi, dạy minh họa, báo cáo viên, ${cap === 'TIEU_HOC' ? 'hoạt động trải nghiệm' : 'hoạt động trải nghiệm, hướng nghiệp'} quy mô khối, trường...; tiết dạy liên trường`}>Quy đổi khác</Tooltip>,
       key: 'khac', width: 92, align: 'center',
       render: (_, n) => {
         if (n.laTong) return so(tong((x) => x.tietKhac))
@@ -168,6 +169,31 @@ function BangMon({ mon, toanCap }: { mon: DongMon[]; toanCap?: boolean }) {
 }
 
 const dsNghi = (t: TruongTt99, coTruong = false): DongNghi[] => t.kq.nguoi.filter((n) => n.pc.nghiThaiSan).map((n) => ({ k: n.vc.id, n, truong: coTruong ? t.dv.ten : undefined }))
+const TEN_TRUONG_CAP: Record<CapPhoThong, string> = { TIEU_HOC: 'trường tiểu học', THCS: 'trường THCS' }
+
+/** Quy định tiết giảm, tiết quy đổi đúng cấp học của trường */
+function QuyDinhTiet({ cap, quyTuVan, soPhanHieu }: { cap: CapPhoThong; quyTuVan: number; soPhanHieu: number }) {
+  const bang = (ds: DongQuyDinh[]) => (
+    <Table<DongQuyDinh>
+      size="small" bordered pagination={false} rowKey="ma" dataSource={ds} scroll={{ x: 720 }}
+      columns={[
+        { title: 'Nhiệm vụ', dataIndex: 'ten' },
+        { title: 'Mức giảm, quy đổi', dataIndex: 'muc', width: 280 },
+        { title: 'Căn cứ TT 99', dataIndex: 'canCu', width: 170 },
+      ]}
+    />
+  )
+  return (
+    <Collapse
+      size="small" defaultActiveKey={['ht']} style={{ marginTop: 8 }}
+      items={[
+        { key: 'ht', label: `Nhiệm vụ hiệu trưởng ${TEN_TRUONG_CAP[cap]} phải quyết định bằng văn bản`, children: bang(hieuTruongQuyetDinh(cap, quyTuVan, soPhanHieu)) },
+        { key: 'tt', label: `Mức thông tư đã quy định sẵn cho ${TEN_TRUONG_CAP[cap]} (áp dụng thẳng)`, children: bang(thongTuAnDinh(cap)) },
+      ]}
+    />
+  )
+}
+
 const tinhTrangGui = (t: TruongTt99) => (t.ban?.guiLuc ? `Đã gửi ${formatDate(t.ban.guiLuc)}` : t.ban ? 'Đang khai, chưa gửi' : 'Chưa khai')
 const vanBanCua = (b?: Pick<PhanCongTt99, 'soVanBan' | 'ngayVanBan'>) => [b?.soVanBan ? `số ${b.soVanBan}` : '', b?.ngayVanBan ? `ngày ${dayjs(b.ngayVanBan).format('DD/MM/YYYY')}` : ''].filter(Boolean).join(' ')
 
@@ -268,11 +294,13 @@ export default function RaSoatTt99Tab() {
       )}
     </Space>
   )
+  // Tài khoản trường chỉ thấy định mức của cấp mình
+  const capCuaToi = scopeDonViId ? ketQua.find((x) => x.dv.id === scopeDonViId)?.cap : undefined
   const gioiThieu = (
     <Alert
       type="info" showIcon style={{ marginBottom: 12 }}
       title="Rà soát chế độ làm việc theo Thông tư 99/2026/TT-BGDĐT (hiệu lực 30/11/2026, thay Thông tư 05/2025)"
-      description="Định mức tiết dạy/tuần: giáo viên tiểu học 24, THCS 20; hiệu trưởng 02; phó hiệu trưởng 04 (03 nếu trường có phân hiệu hoặc phụ trách điểm trường); Tổng phụ trách Đội 08 (06 nếu từ 28 lớp). Giáo viên kiêm nhiệm không quá 02 nhiệm vụ; tiết dạy vượt trong tuần không quá 50% định mức. Trường mầm non không thuộc phạm vi thông tư này."
+      description={`Định mức tiết dạy/tuần: ${capCuaToi === 'TIEU_HOC' ? 'giáo viên tiểu học 24' : capCuaToi === 'THCS' ? 'giáo viên THCS 20' : 'giáo viên tiểu học 24, THCS 20'}; hiệu trưởng 02; phó hiệu trưởng 04 (03 nếu trường có phân hiệu hoặc phụ trách điểm trường); Tổng phụ trách Đội 08 (06 nếu từ 28 lớp). Giáo viên kiêm nhiệm không quá 02 nhiệm vụ; tiết dạy vượt trong tuần không quá 50% định mức.${capCuaToi ? '' : ' Trường mầm non không thuộc phạm vi thông tư này.'}`}
     />
   )
 
@@ -315,14 +343,15 @@ export default function RaSoatTt99Tab() {
           size="small" style={{ marginBottom: 12 }} current={daGui ? 3 : t.kq.daKhai >= t.kq.soNguoi && t.kq.soNguoi > 0 ? 2 : t.kq.daKhai > 0 ? 1 : 0}
           items={[{ title: 'Văn bản của hiệu trưởng' }, { title: `Khai phân công (${t.kq.daKhai}/${t.kq.soNguoi})` }, { title: daGui ? `Đã gửi ${formatDate(banLuuCuaToi!.guiLuc!)}` : 'Xác nhận gửi' }]}
         />
-        <Card size="small" title="Bước 1. Văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi" style={{ marginBottom: 12 }}>
+        <Card size="small" title={`Bước 1. Văn bản của hiệu trưởng ${TEN_TRUONG_CAP[t.cap]} quy định tiết giảm, tiết quy đổi`} style={{ marginBottom: 12 }}>
           <Space wrap size={[16, 8]} align="end">
-            <span>Số văn bản:<br /><Input style={{ width: 220 }} placeholder="VD 152/QĐ-THCS" value={nhapHien.soVanBan} onChange={(e) => doiChung({ soVanBan: e.target.value })} disabled={khoa} /></span>
+            <span>Số văn bản:<br /><Input style={{ width: 220 }} placeholder={t.cap === 'TIEU_HOC' ? 'VD 152/QĐ-TH' : 'VD 152/QĐ-THCS'} value={nhapHien.soVanBan} onChange={(e) => doiChung({ soVanBan: e.target.value })} disabled={khoa} /></span>
             <span>Ngày ban hành:<br /><DatePicker format="DD/MM/YYYY" value={nhapHien.ngayVanBan ? dayjs(nhapHien.ngayVanBan) : null} onChange={(d) => doiChung({ ngayVanBan: d ? d.format('YYYY-MM-DD') : undefined })} disabled={khoa} /></span>
           </Space>
           <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
-            Điều 4 khoản 7: các nhiệm vụ thông tư không quy định số tiết cụ thể (tư vấn học sinh, dạy minh họa, báo cáo viên, bồi dưỡng học sinh giỏi, dạy lớp có học sinh khuyết tật, kiêm vị trí hỗ trợ...) do hiệu trưởng quyết định bằng văn bản sau khi thống nhất trong cuộc họp tập thể giáo viên; văn bản phải gửi cơ quan quản lý trực tiếp.
+            Điều 4 khoản 7: số tiết giảm, tiết quy đổi của các nhiệm vụ ở bảng dưới do hiệu trưởng quyết định bằng văn bản sau khi thống nhất tại cuộc họp tập thể giáo viên; văn bản phải gửi cơ quan quản lý trực tiếp để báo cáo. Nhiệm vụ đã nhận thù lao hoặc phụ cấp thì không giảm, không quy đổi, trừ các trường hợp nêu tại Điều 4 khoản 3 điểm c.
           </Text>
+          <QuyDinhTiet cap={t.cap} quyTuVan={t.kq.quyTuVan} soPhanHieu={t.soPhanHieu} />
         </Card>
         <Card
           size="small" style={{ marginBottom: 12 }}
@@ -486,6 +515,7 @@ export default function RaSoatTt99Tab() {
             </Space>
             {tChiTiet.ban?.ghiChu && <Alert type="info" showIcon style={{ marginBottom: 8 }} title={`Ý kiến của đơn vị: ${tChiTiet.ban.ghiChu}`} />}
             {tChiTiet.kq.luuY.map((x) => <Alert key={x} type="warning" showIcon style={{ marginBottom: 8 }} title={x} />)}
+            <div style={{ marginBottom: 8 }}><QuyDinhTiet cap={tChiTiet.cap} quyTuVan={tChiTiet.kq.quyTuVan} soPhanHieu={tChiTiet.soPhanHieu} /></div>
             <BangNguoi kq={tChiTiet.kq} cap={tChiTiet.cap} soPhanHieu={tChiTiet.soPhanHieu} />
             {dsNghi(tChiTiet).length > 0 && <><Typography.Title level={5}>Nghỉ thai sản và người dạy thay</Typography.Title><BangNghiThaiSan ds={dsNghi(tChiTiet)} namHoc={dot.namHoc} /></>}
             <Typography.Title level={5}>Cân đối số tiết theo môn</Typography.Title>

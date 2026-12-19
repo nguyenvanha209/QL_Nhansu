@@ -102,11 +102,19 @@ function dongCuaTruong(t: TruongVao, tiet: number): DongDoiChieu[] {
       // Chưa khai đủ thì số dư, vượt chưa có nghĩa: để 0 cho dòng cộng không bị đội lên
       s.du = 0; s.duNguoi = 0
     } else {
-      const lechPc = r1(s.phanCong - tietMon)
+      // Trường khai tiết theo từng môn (THCS): so số tiết của môn đã có người dạy với số tiết theo quy mô lớp
+      const theoMon = m?.dayMon != null
+      const lechPc = r1((theoMon ? m!.dayMon! : s.phanCong) - tietMon)
       const traiDau = (s.cl >= NGUONG_NGUOI && s.duNguoi <= -NGUONG_NGUOI) || (s.cl <= -NGUONG_NGUOI && s.duNguoi >= NGUONG_NGUOI)
       // Môn không có số tiết (trường chưa khai quy mô lớp) thì chỉ so chiều thừa, thiếu
-      const duocThem = lechPc > 0 && trongChung && lechPc <= tietChung + (ma === 'VAN_HOA' ? monKiem : 0)
-      if (tietMon > 0 && !duocThem && Math.abs(lechPc) > nguongTiet(tietMon)) {
+      const duocThem = !theoMon && lechPc > 0 && trongChung && lechPc <= tietChung + (ma === 'VAN_HOA' ? monKiem : 0)
+      if (tietMon > 0 && theoMon && Math.abs(lechPc) >= 1) {
+        muc = 'LECH'
+        nhanXet = lechPc > 0
+          ? `Môn này đã phân công ${so(m!.dayMon!)} tiết, nhiều hơn số tiết theo quy mô lớp ${so(lechPc)} tiết`
+          : `Môn này mới phân công ${so(m!.dayMon!)} tiết, còn ${so(lechPc)} tiết theo quy mô lớp chưa có người dạy`
+        if (m!.monKhac) nhanXet += `; trong đó ${so(m!.monKhac!)} tiết do người không thuộc môn dạy`
+      } else if (tietMon > 0 && !theoMon && !duocThem && Math.abs(lechPc) > nguongTiet(tietMon)) {
         muc = 'LECH'
         nhanXet = lechPc > 0
           ? `Giáo viên môn này đang dạy ${so(s.phanCong)} tiết, nhiều hơn số tiết của môn ${so(lechPc)} tiết: có dạy môn khác, hoặc hồ sơ ghi chưa đúng môn dạy${laThcs && !trongChung ? `. Cả trường dạy thêm ${so(tongThem)} tiết, vượt ${so(tietChung)} tiết Giáo dục địa phương, HĐTN-HN` : ''}`

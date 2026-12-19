@@ -4,7 +4,7 @@ import { dauVanBan, khoiKy } from './bieuTt100Excel'
 import { vietHoaDauTu } from './helpers'
 import { khoangThang } from './nghiThaiSanTt99'
 import { TIET_CHUNG } from './tietTheoQuyMo'
-import { type KetQuaTruongTt99, TEN_CANH_BAO, tenNhiemVu } from './cheDoTt99'
+import { type KetQuaTruongTt99, MON_NGOAI_CT, TEN_CANH_BAO, monKhaiTt99, tenNhiemVu } from './cheDoTt99'
 
 export interface TruongTt99In { ten: string; tenCap: string; tinhTrang: string; vanBan: string; kq: KetQuaTruongTt99 }
 
@@ -46,8 +46,10 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
   const td: O[] = ['STT', 'Họ và tên', 'Vị trí, môn dạy', 'Định mức', 'Tiết dạy', 'Kiêm nhiệm (tiết giảm)', 'Giảm kiêm nhiệm', 'Giảm nuôi con nhỏ', 'Quy đổi khác', 'Dạy thay', 'Tổng', 'Vượt (+) / chưa đủ (-)', 'Lưu ý']
   const N = td.length
   const dau = dauVanBan(N, 6, TIEU_DE, `${t.ten} - năm học ${namHoc} (số tiết trong 01 tuần tại thời điểm rà soát)`)
+  const dsMonKhai = monKhaiTt99(t.kq.canDoi.dinhMucGv === 20 ? 'THCS' : 'TIEU_HOC')
+  const tenMonKhai = (ma: string) => dsMonKhai.find((m) => m.ma === ma)?.ten ?? ma
   const than = t.kq.nguoi.map((n, i): O[] => [
-    i + 1, `${n.vc.ho} ${n.vc.ten}`.trim(), n.tenMon, n.dinhMuc, n.tietDay,
+    i + 1, `${n.vc.ho} ${n.vc.ten}`.trim(), n.tenMon + (n.tietTheoMon.length ? `. Dạy: ${n.tietTheoMon.map((x) => `${tenMonKhai(x.ma)} ${String(x.tiet).replace('.', ',')}`).join('; ')}` : ''), n.dinhMuc, n.tietDay,
     (n.pc.nhiemVu ?? []).map((x) => `${tenNhiemVu(x.ma)} (${String(x.tiet).replace('.', ',')})`).join('; '),
     n.giamKiem || null, n.giamConNho || null, n.tietKhac || null, n.tietThay || null, n.tong, n.chenh,
     [
@@ -90,11 +92,22 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
   dong.push(['Cân đối số tiết theo môn'])
   const b2 = dong.length
   const h2 = (v: O[]): O[] => { const r: O[] = Array(N).fill(null); [0, 1, 3, 4, 6, 8, 9, 10, 11, 12].forEach((cot, i) => { r[cot] = v[i] }); return r }
-  dong.push(h2(['STT', 'Môn', 'Số giáo viên', 'Tiết của môn theo quy mô lớp', 'Tiết phải dạy sau khi trừ giảm', 'Tiết đã phân công', 'Trong chương trình của môn', 'Buổi 2, dạy thêm', 'Thừa (+) / thiếu (-) theo phân công', 'Ghi chú']))
+  // Trường khai tiết theo từng môn: 3 cột giữa đổi thành số tiết của môn đã có người dạy, phần còn thiếu / nhiều hơn so với quy mô lớp
+  const theoMon = t.kq.mon.some((m) => m.dayMon != null)
+  const lech = (m: KetQuaTruongTt99['mon'][number]) => (m.tietMon == null || m.dayMon == null ? null : Math.round((m.dayMon - m.tietMon) * 10) / 10)
+  dong.push(h2(theoMon
+    ? ['STT', 'Môn', 'Số giáo viên', 'Tiết của môn theo quy mô lớp', 'Tiết giáo viên của môn phải dạy sau khi trừ giảm', 'Giáo viên của môn được giao (mọi môn)', 'Môn này đã có người dạy', 'Môn thiếu (-) / nhiều hơn (+)', 'Thừa (+) / thiếu (-) giáo viên theo phân công (tiết)', 'Ghi chú']
+    : ['STT', 'Môn', 'Số giáo viên', 'Tiết của môn theo quy mô lớp', 'Tiết phải dạy sau khi trừ giảm', 'Tiết đã phân công', 'Trong chương trình của môn', 'Buổi 2, dạy thêm', 'Thừa (+) / thiếu (-) theo phân công', 'Ghi chú']))
   const rTong2 = dong.length
   const s = (f: (m: KetQuaTruongTt99['mon'][number]) => number) => Math.round(t.kq.mon.reduce((a, m) => a + f(m), 0) * 10) / 10
-  dong.push(h2([null, 'CỘNG', s((m) => m.soNguoi), s((m) => m.tietMon ?? 0) || null, s((m) => m.nangLuc), s((m) => m.phanCong), s((m) => m.phanCong - m.dayThem), s((m) => m.dayThem), s((m) => m.du), null]))
-  t.kq.mon.forEach((m, i) => dong.push(h2(TIET_CHUNG.some((x) => x.ma === m.ma)
+  dong.push(h2([null, 'CỘNG', s((m) => m.soNguoi), s((m) => m.tietMon ?? 0) || null, s((m) => m.nangLuc), s((m) => m.phanCong), theoMon ? s((m) => m.dayMon ?? 0) : s((m) => m.phanCong - m.dayThem), theoMon ? s((m) => lech(m) ?? 0) : s((m) => m.dayThem), s((m) => m.du), null]))
+  const ghiChuMon = (m: KetQuaTruongTt99['mon'][number]) => [
+    m.soNguoi && Math.abs(m.du) >= cd.dinhMucGv / 2 ? `${m.du > 0 ? 'Thừa' : 'Thiếu'} khoảng ${so(Math.abs(m.du) / cd.dinhMucGv)} người` : '',
+    m.monKhac ? `${so(m.monKhac)} tiết do người ngoài môn dạy` : '', m.soNguoi && m.dayThem ? `giáo viên của môn dạy ngoài môn ${so(m.dayThem)} tiết` : '',
+  ].filter(Boolean).join('; ') || null
+  t.kq.mon.forEach((m, i) => dong.push(h2(theoMon
+    ? [i + 1, m.ten, m.soNguoi || null, m.tietMon ?? null, m.soNguoi ? m.nangLuc : null, m.soNguoi ? m.phanCong : null, m.dayMon ?? null, lech(m), m.soNguoi ? m.du : null, ghiChuMon(m)]
+    : m.ma === MON_NGOAI_CT || TIET_CHUNG.some((x) => x.ma === m.ma)
     ? [i + 1, m.ten, null, m.tietMon ?? null, null, null, null, null, null, 'Đã tính ở cột "Buổi 2, dạy thêm" của các môn']
     : [i + 1, m.ten, m.soNguoi, m.tietMon ?? null, m.nangLuc, m.phanCong, Math.round((m.phanCong - m.dayThem) * 10) / 10, m.dayThem || null, m.du, Math.abs(m.du) >= cd.dinhMucGv / 2 ? `${m.du > 0 ? 'Thừa' : 'Thiếu'} khoảng ${so(Math.abs(m.du) / cd.dinhMucGv)} người` : null])))
   const e2 = dong.length - 1

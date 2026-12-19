@@ -6,6 +6,7 @@ import dayjs from 'dayjs'
 import 'dayjs/locale/vi'
 import AppRouter from '@/router/AppRouter'
 import LopBaoVePhien from '@/components/LopBaoVePhien'
+import HoTroBang from '@/components/HoTroBang'
 import { useHydration } from '@/hooks/useHydration'
 import { initSeedData } from '@/utils/seed'
 import { isSupabaseEnabled, napPhienDangNhap, dangKyKhiHetPhien, supabase } from '@/lib/supabase'
@@ -123,6 +124,7 @@ export default function App() {
       <AntApp>
         <LopBaoVePhien />
         <AppRouter />
+        <HoTroBang />
       </AntApp>
     </ConfigProvider>
   )

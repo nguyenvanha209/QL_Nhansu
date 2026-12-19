@@ -25,6 +25,14 @@ body {
 .ant-table-body { overflow-x: auto; }
 .ant-layout-content { overflow-x: hidden; }
 .bang-cuon-ngang { overflow-x: auto; max-width: 100%; }
+/* Thanh cuộn ngang nổi ở đáy vùng nhìn (components/HoTroBang) - thay thanh cuộn dính của antd */
+.thanh-cuon-ngang { position: fixed; z-index: 1200; overflow-x: scroll; overflow-y: hidden; background: #e2e8f0; border-top: 1px solid #94a3b8; scrollbar-color: #2563eb #e2e8f0; scrollbar-width: auto; }
+.ant-table-sticky-scroll { display: none !important; }
+/* Hàng tiêu đề đang được ghim khi cuộn dọc (components/HoTroBang) */
+thead.tieu-de-ghim { position: relative; z-index: 6; }
+thead.tieu-de-ghim > tr:last-child > th { box-shadow: 0 2px 4px rgba(15, 23, 42, 0.18); }
+/* Thanh cuộn của chính bảng cũng rõ màu để dễ thấy */
+.ant-table-content, .ant-table-body, .bang-cuon-ngang { scrollbar-color: #7c9fd8 #eef2f7; }
 .ant-table-tbody > tr > td { word-break: break-word; }
 
 /* ── Zebra stripe cho bảng ───────────────────────────────────── */

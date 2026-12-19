@@ -3,6 +3,7 @@ import { type O, type TrangA4, type VungGop, ganDongTong, xuatExcelA4 } from './
 import { dauVanBan, khoiKy } from './bieuTt100Excel'
 import { vietHoaDauTu } from './helpers'
 import { khoangThang } from './nghiThaiSanTt99'
+import { TIET_CHUNG } from './tietTheoQuyMo'
 import { type KetQuaTruongTt99, TEN_CANH_BAO, tenNhiemVu } from './cheDoTt99'
 
 export interface TruongTt99In { ten: string; tenCap: string; tinhTrang: string; vanBan: string; kq: KetQuaTruongTt99 }
@@ -63,15 +64,17 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
   const rMuc = dong.length
   dong.push(['Cân đối số tiết theo môn'])
   const b2 = dong.length
-  const h2 = (v: O[]): O[] => { const r: O[] = Array(N).fill(null); [0, 1, 3, 4, 6, 8, 10].forEach((cot, i) => { r[cot] = v[i] }); return r }
-  dong.push(h2(['STT', 'Môn', 'Số giáo viên', 'Tiết của môn theo quy mô lớp', 'Tiết phải dạy sau khi trừ giảm', 'Tiết đã phân công', 'Còn dư (+) / dạy vượt (-)']))
+  const h2 = (v: O[]): O[] => { const r: O[] = Array(N).fill(null); [0, 1, 3, 4, 6, 8, 9, 10, 11, 12].forEach((cot, i) => { r[cot] = v[i] }); return r }
+  dong.push(h2(['STT', 'Môn', 'Số giáo viên', 'Tiết của môn theo quy mô lớp', 'Tiết phải dạy sau khi trừ giảm', 'Tiết đã phân công', 'Trong chương trình của môn', 'Buổi 2, dạy thêm', 'Còn dư (+) / dạy vượt (-)', 'Ghi chú']))
   const rTong2 = dong.length
   const s = (f: (m: KetQuaTruongTt99['mon'][number]) => number) => Math.round(t.kq.mon.reduce((a, m) => a + f(m), 0) * 10) / 10
-  dong.push(h2([null, 'CỘNG', s((m) => m.soNguoi), s((m) => m.tietMon ?? 0) || null, s((m) => m.nangLuc), s((m) => m.phanCong), s((m) => m.du)]))
-  t.kq.mon.forEach((m, i) => dong.push(h2([i + 1, m.ten, m.soNguoi, m.tietMon ?? null, m.nangLuc, m.phanCong, m.du])))
+  dong.push(h2([null, 'CỘNG', s((m) => m.soNguoi), s((m) => m.tietMon ?? 0) || null, s((m) => m.nangLuc), s((m) => m.phanCong), s((m) => m.phanCong - m.dayThem), s((m) => m.dayThem), s((m) => m.du), null]))
+  t.kq.mon.forEach((m, i) => dong.push(h2(TIET_CHUNG.some((x) => x.ma === m.ma)
+    ? [i + 1, m.ten, null, m.tietMon ?? null, null, null, null, null, null, 'Đã tính ở cột "Buổi 2, dạy thêm" của các môn']
+    : [i + 1, m.ten, m.soNguoi, m.tietMon ?? null, m.nangLuc, m.phanCong, Math.round((m.phanCong - m.dayThem) * 10) / 10, m.dayThem || null, m.du, null])))
   const e2 = dong.length - 1
   const gop2: VungGop[] = []
-  for (let r = b2; r <= e2; r++) gop2.push(g(r, 1, r, 2), g(r, 4, r, 5), g(r, 6, r, 7), g(r, 8, r, 9), g(r, 10, r, N - 1))
+  for (let r = b2; r <= e2; r++) gop2.push(g(r, 1, r, 2), g(r, 4, r, 5), g(r, 6, r, 7))
   // Nghỉ thai sản: mỗi người dạy thay một dòng, thông tin người nghỉ ghi ở dòng đầu
   const dsNghi = t.kq.nguoi.filter((n) => n.nghi)
   const b3 = dong.length + 2

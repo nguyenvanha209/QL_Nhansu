@@ -15,6 +15,8 @@ import {
   type CapPhoThong, type DongMonTt99, type KetQuaTruongTt99, type NguoiTt99,
   NHIEM_VU_TT99, SO_TUAN_THUC_DAY, TEN_CANH_BAO, phanCongMacDinh, tenNhiemVu, tietNhiemVuMacDinh, tinhTruongTt99,
 } from '@/utils/cheDoTt99'
+import { khoangThang } from '@/utils/nghiThaiSanTt99'
+import { BangNghiThaiSan, type DongNghi, ModalNghiThaiSan } from '@/components/NghiThaiSanTt99'
 import { xuatExcelTt99 } from '@/utils/bieuTt99Excel'
 import { hanTt99Cua, idXacNhan } from '@/types/raSoatTt100'
 import type { PhanCongGv, PhanCongTt99 } from '@/types/cheDoTt99'
@@ -88,7 +90,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
       title: 'Nuôi con dưới 12 tháng', key: 'con', width: 92, align: 'center',
       render: (_, n) => {
         if (n.laTong) return so(tong((x) => x.giamConNho))
-        if (laCbql(n) || n.vc.gioiTinh !== 'NU') return ''
+        if (laCbql(n) || n.vc.gioiTinh !== 'NU' || n.nghi) return ''
         if (!onDoi) return so(n.giamConNho)
         return <Checkbox checked={!!n.pc.conNho} onChange={(e) => onDoi(n.vc.id, { conNho: e.target.checked })}>{n.giamConNho ? `-${n.giamConNho}` : ''}</Checkbox>
       },
@@ -102,6 +104,11 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
         return <InputNumber size="small" min={0} max={30} step={0.5} style={{ width: 70 }} value={n.pc.tietKhac} onChange={(v) => onDoi(n.vc.id, { tietKhac: v ?? undefined })} />
       },
     },
+    {
+      title: <Tooltip title="Tiết dạy thay người nghỉ thai sản, tính trung bình/tuần trên cả năm học để cộng vào tổng; dòng nhỏ là số tiết/tuần trong thời gian dạy thay">Dạy thay</Tooltip>,
+      key: 'thay', width: 92, align: 'center',
+      render: (_, n) => (n.laTong ? so(tong((x) => x.tietThay)) : n.nhanThay.length ? <>{fmt(n.tietThay)}<div><Text type="secondary" style={{ fontSize: 12 }}>{fmt(n.tietThayMax)} tiết/tuần</Text></div></> : ''),
+    },
     { title: 'Tổng', key: 'tong', width: 70, align: 'center', render: (_, n) => (n.laTong ? fmt(tong((x) => x.tong ?? 0)) : n.tong == null ? '' : <b>{fmt(n.tong)}</b>) },
     { title: 'Vượt (+) / chưa đủ (-)', key: 'chenh', width: 92, align: 'center', render: (_, n) => (n.laTong ? oChenh(tong((x) => x.chenh ?? 0)) : oChenh(n.chenh)) },
     {
@@ -111,6 +118,8 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
         return (
           <Space size={[4, 4]} wrap>
             {n.canhBao.map((c) => <Tooltip key={c} title={TEN_CANH_BAO[c].moTa}><Tag color={TEN_CANH_BAO[c].mau} style={{ marginInlineEnd: 0 }}>{TEN_CANH_BAO[c].ten}</Tag></Tooltip>)}
+            {n.pc.nghiThaiSan && <div style={{ fontSize: 12 }}>Nghỉ {khoangThang(n.pc.nghiThaiSan)}{n.nghi ? `; dạy thay: ${n.nghi.khai.dayThay.map((x) => `${x.ten} ${fmt(x.tiet)} tiết`).join(', ') || 'chưa bố trí'}` : ''}</div>}
+            {n.nhanThay.map((x) => <div key={x.nguoiNghi + x.tu} style={{ fontSize: 12 }}>Dạy thay {x.nguoiNghi} {fmt(x.tiet)} tiết/tuần {khoangThang(x)}</div>)}
             {n.vaiTro === 'PHT' && soPhanHieu === 0 && (onDoi
               ? <Checkbox checked={!!n.pc.diemTruong} onChange={(e) => onDoi(n.vc.id, { diemTruong: e.target.checked })}>Phụ trách điểm trường</Checkbox>
               : n.pc.diemTruong ? <Text type="secondary">Phụ trách điểm trường</Text> : null)}
@@ -121,7 +130,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
   ]
   return (
     <Table<DongNguoi>
-      size="small" bordered pagination={false} rowKey="k" scroll={{ x: 1500, y: onDoi ? 560 : undefined }} sticky={onDoi ? { offsetHeader: 0 } : undefined}
+      size="small" bordered pagination={false} rowKey="k" scroll={{ x: 1600, y: onDoi ? 560 : undefined }} sticky={onDoi ? { offsetHeader: 0 } : undefined}
       rowClassName={(n) => (n.laTong ? 'rs-tong' : '')}
       dataSource={[{ k: 'tong', laTong: true as const }, ...kq.nguoi.map((n): DongNguoi => ({ ...n, k: n.vc.id }))]}
       columns={columns}
@@ -135,10 +144,10 @@ type DongMon = (DongMonTt99 & { tong?: boolean; truongDu?: string; truongVuot?: 
 /** Cân đối số tiết theo môn: tiết các giáo viên của môn phải dạy (sau khi trừ giảm) so với tiết đã phân công */
 function BangMon({ mon, toanCap }: { mon: DongMon[]; toanCap?: boolean }) {
   const t = (f: (m: DongMon) => number) => Math.round(mon.reduce((s, m) => s + f(m), 0) * 10) / 10
-  const dongTong: DongMon = { ma: 'tong', ten: 'CỘNG', tong: true, soNguoi: t((m) => m.soNguoi), tietMon: t((m) => m.tietMon ?? 0) || undefined, nangLuc: t((m) => m.nangLuc), phanCong: t((m) => m.phanCong), du: t((m) => m.du) }
+  const dongTong: DongMon = { ma: 'tong', ten: 'CỘNG', tong: true, soNguoi: t((m) => m.soNguoi), tietMon: t((m) => m.tietMon ?? 0) || undefined, nangLuc: t((m) => m.nangLuc), phanCong: t((m) => m.phanCong), du: t((m) => m.du), nghiTs: t((m) => m.nghiTs), canThay: t((m) => m.canThay), chuaThay: t((m) => m.chuaThay) }
   return (
     <Table<DongMon>
-      size="small" bordered pagination={false} rowKey="ma" scroll={{ x: toanCap ? 1100 : 760 }}
+      size="small" bordered pagination={false} rowKey="ma" scroll={{ x: toanCap ? 1240 : 900 }}
       rowClassName={(m) => (m.tong ? 'rs-tong' : '')}
       dataSource={[dongTong, ...mon]}
       columns={[
@@ -148,6 +157,7 @@ function BangMon({ mon, toanCap }: { mon: DongMon[]; toanCap?: boolean }) {
         { title: <Tooltip title="Cộng (định mức - tiết giảm - tiết quy đổi khác) của các giáo viên dạy môn này">Tiết phải dạy sau khi trừ giảm</Tooltip>, dataIndex: 'nangLuc', width: 120, align: 'center', render: (v: number) => fmt(v) },
         { title: 'Tiết đã phân công', dataIndex: 'phanCong', width: 110, align: 'center', render: (v: number) => fmt(v) },
         { title: 'Còn dư (+) / dạy vượt (-)', dataIndex: 'du', width: 110, align: 'center', render: (v: number) => (Math.abs(v) < 0.05 ? '0' : <b style={{ color: v > 0 ? MAU_THIEU : MAU_VUOT }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>) },
+        { title: <Tooltip title="Tiết/tuần chưa có người dạy thay giáo viên nghỉ thai sản - chỉ thiếu trong thời gian nghỉ, không tính vào dư, vượt lâu dài">Thiếu tạm thời do nghỉ thai sản</Tooltip>, dataIndex: 'chuaThay', width: 130, align: 'center', render: (v: number, m: DongMon) => (!m.nghiTs ? '' : v ? <b style={{ color: MAU_VUOT }}>{fmt(v)}</b> : 'đã đủ người') },
         ...(toanCap ? [
           { title: 'Trường còn dư tiết', dataIndex: 'truongDu', width: 200 },
           { title: 'Trường đang dạy vượt', dataIndex: 'truongVuot', width: 200 },
@@ -157,6 +167,7 @@ function BangMon({ mon, toanCap }: { mon: DongMon[]; toanCap?: boolean }) {
   )
 }
 
+const dsNghi = (t: TruongTt99, coTruong = false): DongNghi[] => t.kq.nguoi.filter((n) => n.pc.nghiThaiSan).map((n) => ({ k: n.vc.id, n, truong: coTruong ? t.dv.ten : undefined }))
 const tinhTrangGui = (t: TruongTt99) => (t.ban?.guiLuc ? `Đã gửi ${formatDate(t.ban.guiLuc)}` : t.ban ? 'Đang khai, chưa gửi' : 'Chưa khai')
 const vanBanCua = (b?: Pick<PhanCongTt99, 'soVanBan' | 'ngayVanBan'>) => [b?.soVanBan ? `số ${b.soVanBan}` : '', b?.ngayVanBan ? `ngày ${dayjs(b.ngayVanBan).format('DD/MM/YYYY')}` : ''].filter(Boolean).join(' ')
 
@@ -187,6 +198,8 @@ export default function RaSoatTt99Tab() {
   const [nhap, setNhap] = useState<BanNhap | undefined>()
   const [chiTiet, setChiTiet] = useState<string | undefined>()
   const [dangXuat, setDangXuat] = useState(false)
+  /** Cửa sổ khai nghỉ thai sản: '' = khai mới, id = sửa */
+  const [moNghi, setMoNghi] = useState<string | undefined>()
   const coQuyenQuanLy = laQuanTri || !scopeDonViId
 
   const layCd = useMemo(() => {
@@ -225,7 +238,7 @@ export default function RaSoatTt99Tab() {
       // Người chưa có trong bản khai (mới về trường) lấy mặc định theo hồ sơ
       const daKhai: Record<string, PhanCongGv> = {}
       for (const v of nhanSu) daKhai[v.id] = khai?.[v.id] ?? phanCongMacDinh(v)
-      return { dv, cap, tongLop, soPhanHieu, daKhaiQuyMo: !!qmLuu, ban, kq: tinhTruongTt99({ cap, tongLop, soPhanHieu }, nhanSu, layCd, daKhai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') }) }
+      return { dv, cap, tongLop, soPhanHieu, daKhaiQuyMo: !!qmLuu, ban, kq: tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, nhanSu, layCd, daKhai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') }) }
     })
   }, [dot, truongs, quyMos, vienChucs, phanCongs, layCd, nhapHien, scopeDonViId])
 
@@ -326,6 +339,20 @@ export default function RaSoatTt99Tab() {
             <Tag color={t.kq.tuVanDaDung > t.kq.quyTuVan ? 'error' : 'default'}>Tư vấn học sinh: {fmt(t.kq.tuVanDaDung)}/{t.kq.quyTuVan} tiết</Tag>
           </Space>
           {t.kq.luuY.map((x) => <Alert key={x} type="warning" showIcon style={{ marginBottom: 8 }} title={x} />)}
+          <Card
+            size="small" type="inner" title={`Nghỉ thai sản và người dạy thay${dsNghi(t).length ? ` (${dsNghi(t).length} người)` : ''}`} style={{ marginBottom: 8 }}
+            extra={<Button size="small" type="primary" ghost disabled={khoa} onClick={() => setMoNghi('')}>Khai nghỉ thai sản</Button>}
+          >
+            {dsNghi(t).length
+              ? <BangNghiThaiSan ds={dsNghi(t)} namHoc={dot.namHoc} onSua={khoa ? undefined : setMoNghi} onXoa={khoa ? undefined : (id) => doi(id, { nghiThaiSan: undefined })} />
+              : <Text type="secondary">Trường có giáo viên nghỉ thai sản trong năm học thì khai ở đây, chọn một hoặc nhiều người dạy thay.</Text>}
+            <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
+              Ô "Tiết dạy" ở bảng dưới của người nghỉ ghi số tiết được phân công khi đi làm; của người dạy thay chỉ ghi tiết của mình, không cộng tiết dạy thay - phần mềm tự cộng.
+            </Text>
+          </Card>
+          {moNghi !== undefined && (
+            <ModalNghiThaiSan nguoi={t.kq.nguoi} banDau={moNghi || undefined} cap={t.cap} namHoc={dot.namHoc} onClose={() => setMoNghi(undefined)} onLuu={(id, n) => doi(id, { nghiThaiSan: n })} />
+          )}
           <BangNguoi kq={t.kq} cap={t.cap} soPhanHieu={t.soPhanHieu} onDoi={khoa ? undefined : doi} />
           <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
             Danh sách lấy từ hồ sơ nhân sự (cán bộ quản lý, giáo viên đang công tác); tổ trưởng, tổ phó chuyên môn điền sẵn theo chức vụ. Môn dạy sửa ở thẻ "Phân công môn giảng dạy". Tiết giảm của nhiệm vụ điền sẵn theo thông tư, sửa được theo văn bản của hiệu trưởng.
@@ -364,8 +391,8 @@ export default function RaSoatTt99Tab() {
     const m = new Map<string, DongMon & { du_: string[]; vuot_: string[] }>()
     for (const t of ketQua.filter((x) => x.cap === cap && x.kq.daKhai > 0)) {
       for (const d of t.kq.mon) {
-        const c = m.get(d.ma) ?? { ma: d.ma, ten: d.ten, soNguoi: 0, tietMon: undefined, nangLuc: 0, phanCong: 0, du: 0, du_: [], vuot_: [] }
-        c.soNguoi += d.soNguoi; c.nangLuc += d.nangLuc; c.phanCong += d.phanCong; c.du += d.du
+        const c = m.get(d.ma) ?? { ma: d.ma, ten: d.ten, soNguoi: 0, tietMon: undefined, nangLuc: 0, phanCong: 0, du: 0, nghiTs: 0, canThay: 0, chuaThay: 0, du_: [], vuot_: [] }
+        c.soNguoi += d.soNguoi; c.nangLuc += d.nangLuc; c.phanCong += d.phanCong; c.du += d.du; c.nghiTs += d.nghiTs; c.canThay += d.canThay; c.chuaThay += d.chuaThay
         if (d.tietMon != null) c.tietMon = (c.tietMon ?? 0) + d.tietMon
         if (d.du >= 0.5) c.du_.push(`${t.dv.ten} (+${fmt(d.du)})`)
         if (d.du <= -0.5) c.vuot_.push(`${t.dv.ten} (${fmt(d.du)})`)
@@ -374,6 +401,7 @@ export default function RaSoatTt99Tab() {
     }
     return [...m.values()].map(({ du_, vuot_, ...c }) => ({ ...c, nangLuc: Math.round(c.nangLuc * 10) / 10, phanCong: Math.round(c.phanCong * 10) / 10, du: Math.round(c.du * 10) / 10, truongDu: du_.join('; '), truongVuot: vuot_.join('; ') }))
   }
+  const nghiCacTruong = ketQua.flatMap((t) => dsNghi(t, true))
   const tChiTiet = ketQua.find((x) => x.dv.id === chiTiet)
   return (
     <>
@@ -384,7 +412,7 @@ export default function RaSoatTt99Tab() {
         extra={<Button icon={<FileExcelOutlined />} loading={dangXuat} onClick={() => xuat(ketQua, true)}>Xuất Excel (in A4)</Button>}
       >
         <Table<DongTruong>
-          size="small" bordered pagination={false} rowKey="k" scroll={{ x: 1250 }}
+          size="small" bordered pagination={false} rowKey="k" scroll={{ x: 1490 }}
           rowClassName={(t) => (t.tong ? 'rs-tong' : '')}
           dataSource={[{ k: 'tong', tong: true }, ...ketQua.map((t) => ({ ...t, k: t.dv.id }))]}
           columns={[
@@ -406,6 +434,13 @@ export default function RaSoatTt99Tab() {
             },
             { title: 'Vượt quá 50%', key: 'v50', width: 80, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.soVuot50) : t.kq.soVuot50; return v ? <Tag color="error" style={{ marginInlineEnd: 0 }}>{v}</Tag> : '' } },
             { title: 'Quá 02 kiêm nhiệm', key: 'q2', width: 90, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.soQua2) : t.kq.soQua2; return v ? <Tag color="error" style={{ marginInlineEnd: 0 }}>{v}</Tag> : '' } },
+            {
+              title: 'Nghỉ thai sản', children: [
+                { title: 'Người', key: 'nts', width: 70, align: 'center', render: (_, t) => (t.tong ? cong((x) => x.kq.soNghi) : t.kq.soNghi) || '' },
+                { title: 'Tiết cần dạy thay', key: 'nct', width: 80, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.canThay) : t.kq.canThay; return v ? fmt(v) : '' } },
+                { title: 'Chưa có người dạy', key: 'nch', width: 90, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.chuaThay) : t.kq.chuaThay; return v ? <b style={{ color: MAU_VUOT }}>{fmt(v)}</b> : '' } },
+              ],
+            },
             { title: 'Văn bản của hiệu trưởng', key: 'vb', width: 170, render: (_, t) => (t.tong ? '' : vanBanCua(t.ban) || <Text type="secondary">chưa khai</Text>) },
             {
               title: '', key: 'tac', width: 150, render: (_, t) => (t.tong ? '' : (
@@ -425,6 +460,11 @@ export default function RaSoatTt99Tab() {
           Số tiết trung bình trong 01 tuần. Trường chưa khai thì danh sách vẫn lấy từ hồ sơ nhân sự, tiết dạy để trống. Bấm tên trường để xem từng người.
         </Text>
       </Card>
+      {nghiCacTruong.length > 0 && (
+        <Card size="small" title={`Nghỉ thai sản và người dạy thay (${nghiCacTruong.length} người) - thiếu tạm thời, không tính vào thừa thiếu lâu dài`} style={{ marginTop: 16 }}>
+          <BangNghiThaiSan ds={nghiCacTruong} namHoc={dot.namHoc} />
+        </Card>
+      )}
       <Card size="small" title="Cân đối số tiết theo môn giữa các trường (căn cứ bố trí dạy liên trường, hợp đồng giáo viên)" style={{ marginTop: 16 }}>
         <Tabs items={(['TIEU_HOC', 'THCS'] as CapPhoThong[]).filter((c) => ketQua.some((t) => t.cap === c)).map((c) => {
           const mon = monTheoCap(c)
@@ -447,6 +487,7 @@ export default function RaSoatTt99Tab() {
             {tChiTiet.ban?.ghiChu && <Alert type="info" showIcon style={{ marginBottom: 8 }} title={`Ý kiến của đơn vị: ${tChiTiet.ban.ghiChu}`} />}
             {tChiTiet.kq.luuY.map((x) => <Alert key={x} type="warning" showIcon style={{ marginBottom: 8 }} title={x} />)}
             <BangNguoi kq={tChiTiet.kq} cap={tChiTiet.cap} soPhanHieu={tChiTiet.soPhanHieu} />
+            {dsNghi(tChiTiet).length > 0 && <><Typography.Title level={5}>Nghỉ thai sản và người dạy thay</Typography.Title><BangNghiThaiSan ds={dsNghi(tChiTiet)} namHoc={dot.namHoc} /></>}
             <Typography.Title level={5}>Cân đối số tiết theo môn</Typography.Title>
             <BangMon mon={tChiTiet.kq.mon} />
           </>

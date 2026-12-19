@@ -49,6 +49,7 @@ function cotSo<T>(lay: (r: T) => SoDoiChieu | undefined): ColumnsType<T> {
         { title: 'Tiết đã phân công', key: 'pc', width: 90, align: 'center', render: o((s) => so(s.phanCong)) },
         { title: 'Còn dư (+) / dạy vượt (-)', key: 'du', width: 100, align: 'center', render: o((s) => oChenh(s.du)) },
         { title: 'Quy ra người', key: 'dn', width: 80, align: 'center', render: o((s) => oChenh(s.duNguoi)) },
+        { title: 'Thiếu tạm thời (nghỉ thai sản)', key: 'tt', width: 110, align: 'center', render: o((s) => (s.tamThieu ? <b style={{ color: MAU_THIEU }}>{fmt(s.tamThieu)}</b> : '')) },
       ],
     },
   ]
@@ -135,7 +136,7 @@ export default function TongHopRaSoatTab() {
       const ban = phanCongs.find((p) => p.id === idXacNhan(dot.id, dv.id))
       const khai: Record<string, PhanCongGv> = {}
       for (const v of nhanSu) khai[v.id] = ban?.gv?.[v.id] ?? phanCongMacDinh(v)
-      const kq99 = tinhTruongTt99({ cap, tongLop, soPhanHieu }, nhanSu, layCd, khai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') })
+      const kq99 = tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, nhanSu, layCd, khai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') })
       return { dv, cap, kq100, kq99, guiTt100: xn?.guiLuc, guiTt99: ban?.guiLuc }
     })
   }, [dot, truongs, quyMos, vienChucs, xacNhans, phanCongs, layCd])

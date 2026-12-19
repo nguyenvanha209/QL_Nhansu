@@ -2,9 +2,11 @@
 // Mọi số là tiết trung bình trong 01 tuần. Định mức năm = định mức tuần × số tuần giảng dạy (35 tuần thực dạy, không tính 02 tuần dự phòng).
 import type { VienChuc } from '@/types/vienChuc'
 import { duocTinhSoLieu } from '@/types/vienChuc'
-import type { PhanCongGv } from '@/types/cheDoTt99'
+import type { NghiThaiSan, PhanCongGv } from '@/types/cheDoTt99'
 import { type CapHoc, type ChucDanhTra, MON_GIANG_DAY, nhomNguoi } from './dinhMuc'
+import { vietHoaDauTu } from './helpers'
 import { TIET_TT99 } from './dinhMucTt100'
+import { type NhanDayThay, dinhMucConLai, soTuanNghi, tietThayCaoNhat, tietThayTrungBinh } from './nghiThaiSanTt99'
 
 export type CapPhoThong = Exclude<CapHoc, 'MAM_NON'>
 export type VaiTroTt99 = 'HT' | 'PHT' | 'TPT' | 'GV'
@@ -37,7 +39,7 @@ const NV = new Map(NHIEM_VU_TT99.map((n) => [n.ma, n]))
 export const tenNhiemVu = (ma: string) => NV.get(ma)?.ten ?? ma
 export const tietNhiemVuMacDinh = (ma: string) => NV.get(ma)?.tiet ?? 0
 
-export type MaCanhBao = 'CHUA_KHAI' | 'QUA_2_NHIEM_VU' | 'VUOT_50' | 'THIEU' | 'CBQL_GIAM' | 'CBQL_QUY_DOI'
+export type MaCanhBao = 'CHUA_KHAI' | 'QUA_2_NHIEM_VU' | 'VUOT_50' | 'THIEU' | 'CBQL_GIAM' | 'CBQL_QUY_DOI' | 'NGHI_TS' | 'CHUA_DU_THAY'
 export const TEN_CANH_BAO: Record<MaCanhBao, { ten: string; mau: string; moTa: string }> = {
   CHUA_KHAI: { ten: 'Chưa khai tiết dạy', mau: 'default', moTa: 'Chưa nhập số tiết dạy trong tuần' },
   QUA_2_NHIEM_VU: { ten: 'Quá 02 kiêm nhiệm', mau: 'error', moTa: 'Điều 4 khoản 3 điểm b: giáo viên kiêm nhiệm không quá 02 nhiệm vụ' },
@@ -45,6 +47,8 @@ export const TEN_CANH_BAO: Record<MaCanhBao, { ten: string; mau: string; moTa: s
   THIEU: { ten: 'Chưa đủ định mức', mau: 'processing', moTa: 'Tổng tiết dạy và quy đổi thấp hơn định mức tuần' },
   CBQL_GIAM: { ten: 'CBQL không giảm kiêm nhiệm', mau: 'warning', moTa: 'Điều 9 khoản 4: hiệu trưởng, phó hiệu trưởng không dùng tiết giảm kiêm nhiệm thay định mức tiết dạy' },
   CBQL_QUY_DOI: { ten: 'Quy đổi quá 50%', mau: 'warning', moTa: 'Điều 9 khoản 5: tiết quy đổi thay định mức tiết dạy của CBQL không quá 50% định mức' },
+  NGHI_TS: { ten: 'Nghỉ thai sản', mau: 'purple', moTa: 'Chỉ tính định mức ở các tuần thực làm việc, không báo thiếu tiết' },
+  CHUA_DU_THAY: { ten: 'Chưa đủ người dạy thay', mau: 'error', moTa: 'Tổng số tiết của những người dạy thay thấp hơn số tiết cần dạy thay' },
 }
 
 export interface NguoiTt99 {
@@ -60,15 +64,34 @@ export interface NguoiTt99 {
   giamKiem: number
   giamConNho: number
   tietKhac: number
-  /** Tiết dạy + tiết giảm + tiết quy đổi */
+  /** Các phần dạy thay người nghỉ thai sản mà người này nhận */
+  nhanThay: NhanDayThay[]
+  /** Tiết dạy thay: trung bình/tuần trên cả năm (cộng vào tổng) và cao nhất trong một tuần (xét mức vượt 50%) */
+  tietThay: number
+  tietThayMax: number
+  /** Người này nghỉ thai sản trong năm học */
+  nghi?: NghiTt99
+  /** Tiết dạy + tiết giảm + tiết quy đổi + tiết dạy thay (trung bình năm) */
   tong: number | null
-  /** tong - định mức: dương = dạy vượt, âm = chưa đủ */
+  /** tong - định mức: dương = dạy vượt, âm = chưa đủ; người nghỉ thai sản không tính (null) */
   chenh: number | null
   canhBao: MaCanhBao[]
   pc: PhanCongGv
 }
 
-export interface BoiCanhTruong { cap: CapPhoThong; tongLop: number; soPhanHieu: number }
+export interface NghiTt99 {
+  khai: NghiThaiSan
+  /** Số tuần dạy trong thời gian nghỉ, số tuần làm việc, số tuần giảm do nuôi con dưới 12 tháng, số tiết cả năm còn phải dạy */
+  soTuan: number
+  tuanLam: number
+  tuanConNho: number
+  tietNam: number
+  daThay: number
+  /** Tiết/tuần chưa có người dạy thay */
+  chuaThay: number
+}
+
+export interface BoiCanhTruong { cap: CapPhoThong; tongLop: number; soPhanHieu: number; namHoc: string }
 
 /** Vai trò của một người theo TT 99; undefined = không thuộc diện (nhân viên, người không tính số liệu) */
 export function vaiTroTt99(vc: VienChuc, chucDanh?: ChucDanhTra): VaiTroTt99 | undefined {
@@ -101,18 +124,32 @@ export function phanCongMacDinh(vc: VienChuc): PhanCongGv {
 
 const r1 = (v: number) => Math.round(v * 10) / 10
 
-export function tinhNguoiTt99(vc: VienChuc, vaiTro: VaiTroTt99, bc: BoiCanhTruong, pc: PhanCongGv): NguoiTt99 {
+export function tinhNguoiTt99(vc: VienChuc, vaiTro: VaiTroTt99, bc: BoiCanhTruong, pc: PhanCongGv, nhanThay: NhanDayThay[] = []): NguoiTt99 {
   const dm = dinhMucTiet(vaiTro, bc, pc)
   const laCbql = vaiTro === 'HT' || vaiTro === 'PHT'
   const nv = pc.nhiemVu ?? []
   const giamKiemKhai = r1(nv.reduce((s, n) => s + (n.tiet || 0), 0))
   // Hiệu trưởng, phó hiệu trưởng: tiết giảm kiêm nhiệm không thay định mức tiết dạy (Điều 9 khoản 4)
   const giamKiem = laCbql ? 0 : giamKiemKhai
-  const giamConNho = !laCbql && pc.conNho ? (bc.cap === 'TIEU_HOC' ? 4 : 3) : 0
+  const mucConNho = laCbql ? 0 : bc.cap === 'TIEU_HOC' ? 4 : 3
+  const ts = pc.nghiThaiSan
+  const tuanNghi = ts ? soTuanNghi(ts, bc.namHoc) : 0
+  let nghi: NghiTt99 | undefined
+  if (ts && tuanNghi > 0) {
+    const cl = dinhMucConLai(ts, bc.namHoc, dm.tiet - giamKiem, mucConNho)
+    const daThay = r1(ts.dayThay.reduce((s, x) => s + (x.tiet || 0), 0))
+    nghi = { khai: ts, soTuan: cl.nghi, tuanLam: cl.lam, tuanConNho: cl.conNho, tietNam: cl.tiet, daThay, chuaThay: r1(Math.max(0, ts.tietCanThay - daThay)) }
+  }
+  // Người nghỉ thai sản: phần giảm nuôi con nhỏ đã tính trong số tiết cả năm còn phải dạy
+  const giamConNho = pc.conNho && !nghi ? mucConNho : 0
+  const tietThay = tietThayTrungBinh(nhanThay)
+  const tietThayMax = tietThayCaoNhat(nhanThay)
   const tietKhac = pc.tietKhac ?? 0
-  const tietDay = pc.tietDay ?? null
-  const tong = tietDay == null ? null : r1(tietDay + giamKiem + giamConNho + tietKhac)
-  const chenh = tong == null ? null : r1(tong - dm.tiet)
+  // Người nghỉ thai sản khai 0 hoặc để trống: lấy số tiết cần dạy thay làm số tiết được phân công khi đi làm
+  const tietDay = nghi ? (pc.tietDay || nghi.khai.tietCanThay || null) : (pc.tietDay ?? null)
+  const coBan = tietDay == null ? null : tietDay + giamKiem + giamConNho + tietKhac
+  const tong = coBan == null ? null : r1(coBan + tietThay)
+  const chenh = tong == null || nghi ? null : r1(tong - dm.tiet)
   const canhBao: MaCanhBao[] = []
   if (tietDay == null) canhBao.push('CHUA_KHAI')
   if (laCbql) {
@@ -120,12 +157,17 @@ export function tinhNguoiTt99(vc: VienChuc, vaiTro: VaiTroTt99, bc: BoiCanhTruon
     if (tietKhac > dm.tiet * 0.5 + 1e-9) canhBao.push('CBQL_QUY_DOI')
   } else if (nv.length > 2) canhBao.push('QUA_2_NHIEM_VU')
   if (chenh != null) {
-    if (chenh > dm.tiet * 0.5 + 1e-9) canhBao.push('VUOT_50')
+    // Mức vượt 50% xét theo tuần có dạy thay nhiều nhất, không theo trung bình năm
+    if ((coBan ?? 0) + tietThayMax - dm.tiet > dm.tiet * 0.5 + 1e-9) canhBao.push('VUOT_50')
     if (chenh < -1e-9) canhBao.push('THIEU')
+  }
+  if (nghi) {
+    canhBao.push('NGHI_TS')
+    if (nghi.chuaThay > 0.05) canhBao.push('CHUA_DU_THAY')
   }
   const mon = vaiTro === 'GV' ? vc.monDay : undefined
   const tenMon = vaiTro !== 'GV' ? TEN_VAI_TRO[vaiTro] : (MON_GIANG_DAY[bc.cap].find((m) => m.ma === mon)?.ten ?? 'Chưa phân công môn')
-  return { vc, vaiTro, mon, tenMon, dinhMuc: dm.tiet, canCuDinhMuc: dm.canCu, tietDay, soNhiemVu: nv.length, giamKiem, giamConNho, tietKhac, tong, chenh, canhBao, pc }
+  return { vc, vaiTro, mon, tenMon, dinhMuc: dm.tiet, canCuDinhMuc: dm.canCu, tietDay, soNhiemVu: nv.length, giamKiem, giamConNho, tietKhac, nhanThay, tietThay, tietThayMax, nghi, tong, chenh, canhBao, pc }
 }
 
 export interface DongMonTt99 {
@@ -138,8 +180,12 @@ export interface DongMonTt99 {
   nangLuc: number
   /** Số tiết đã phân công dạy */
   phanCong: number
-  /** nangLuc - phanCong: dương = còn tiết chưa bố trí (có thể dạy liên trường), âm = đang dạy vượt */
+  /** nangLuc - phanCong: dương = còn tiết chưa bố trí (có thể dạy liên trường), âm = đang dạy vượt. Không gồm tiết dạy thay; người nghỉ thai sản tính như đang đi làm */
   du: number
+  /** Nghỉ thai sản trong năm học: số người, tiết/tuần cần dạy thay, tiết/tuần chưa có người dạy (thiếu tạm thời) */
+  nghiTs: number
+  canThay: number
+  chuaThay: number
 }
 
 export interface KetQuaTruongTt99 {
@@ -158,9 +204,19 @@ export interface KetQuaTruongTt99 {
   /** Quỹ tiết tư vấn học sinh của trường và số đã giảm */
   quyTuVan: number
   tuVanDaDung: number
+  /** Nghỉ thai sản toàn trường */
+  soNghi: number
+  canThay: number
+  chuaThay: number
   /** Cảnh báo cấp trường */
   luuY: string[]
 }
+
+const congNghi = (ds: NguoiTt99[]) => ({
+  nghiTs: ds.filter((n) => n.nghi).length,
+  canThay: r1(ds.reduce((s, n) => s + (n.nghi?.khai.tietCanThay ?? 0), 0)),
+  chuaThay: r1(ds.reduce((s, n) => s + (n.nghi?.chuaThay ?? 0), 0)),
+})
 
 const THU_TU: VaiTroTt99[] = ['HT', 'PHT', 'TPT', 'GV']
 
@@ -173,10 +229,19 @@ export function tinhTruongTt99(
   khai: Record<string, PhanCongGv> | undefined, tietMon: Record<string, number | undefined> = {}, coMat: { thietBi?: number; cntt?: number } = {},
 ): KetQuaTruongTt99 {
   const nguoi: NguoiTt99[] = []
+  // Gom phần dạy thay theo người nhận (khai ở dòng của người nghỉ)
+  const thay = new Map<string, NhanDayThay[]>()
+  for (const vc of nhanSu) {
+    const ts = khai?.[vc.id]?.nghiThaiSan
+    if (!ts || !vaiTroTt99(vc, layChucDanh(vc.chucDanhId))) continue
+    const soTuan = soTuanNghi(ts, bc.namHoc)
+    if (!soTuan) continue
+    for (const x of ts.dayThay) if (x.vcId && x.tiet) thay.set(x.vcId, [...(thay.get(x.vcId) ?? []), { nguoiNghi: vietHoaDauTu(`${vc.ho} ${vc.ten}`.trim()), tiet: x.tiet, tu: ts.tu, den: ts.den, soTuan }])
+  }
   for (const vc of nhanSu) {
     const vt = vaiTroTt99(vc, layChucDanh(vc.chucDanhId))
     if (!vt) continue
-    nguoi.push(tinhNguoiTt99(vc, vt, bc, khai?.[vc.id] ?? phanCongMacDinh(vc)))
+    nguoi.push(tinhNguoiTt99(vc, vt, bc, khai?.[vc.id] ?? phanCongMacDinh(vc), thay.get(vc.id)))
   }
   const thuTuMon = MON_GIANG_DAY[bc.cap].map((m) => m.ma)
   const viTriMon = (n: NguoiTt99) => { const i = thuTuMon.indexOf(n.mon ?? ''); return i < 0 ? 99 : i }
@@ -189,9 +254,10 @@ export function tinhTruongTt99(
     if (!ds.length && tietMon[m.ma] == null) continue
     const nangLuc = r1(ds.reduce((s, n) => s + Math.max(0, n.dinhMuc - n.giamKiem - n.giamConNho - n.tietKhac), 0))
     const phanCong = r1(ds.reduce((s, n) => s + (n.tietDay ?? 0), 0))
-    mon.push({ ma: m.ma || 'CHUA', ten: m.ten, soNguoi: ds.length, tietMon: tietMon[m.ma], nangLuc, phanCong, du: r1(nangLuc - phanCong) })
+    mon.push({ ma: m.ma || 'CHUA', ten: m.ten, soNguoi: ds.length, tietMon: tietMon[m.ma], nangLuc, phanCong, du: r1(nangLuc - phanCong), ...congNghi(ds) })
   }
 
+  const nghiTruong = congNghi(nguoi)
   const quyTuVan = bc.tongLop >= 28 ? 8 : 4
   const tietCua = (ma: string) => r1(nguoi.reduce((s, n) => s + (n.vaiTro === 'HT' || n.vaiTro === 'PHT' ? 0 : (n.pc.nhiemVu ?? []).filter((x) => x.ma === ma).reduce((a, x) => a + (x.tiet || 0), 0)), 0))
   const co = (ma: string) => nguoi.some((n) => (n.pc.nhiemVu ?? []).some((x) => x.ma === ma))
@@ -210,6 +276,6 @@ export function tinhTruongTt99(
     soThieu: thieu.length, tietThieu: r1(thieu.reduce((s, n) => s - (n.chenh ?? 0), 0)),
     soVuot: vuot.length, tietVuot: r1(vuot.reduce((s, n) => s + (n.chenh ?? 0), 0)),
     soVuot50: nguoi.filter((n) => n.canhBao.includes('VUOT_50')).length, soQua2: nguoi.filter((n) => n.canhBao.includes('QUA_2_NHIEM_VU')).length,
-    quyTuVan, tuVanDaDung, luuY,
+    quyTuVan, tuVanDaDung, luuY, soNghi: nghiTruong.nghiTs, canThay: nghiTruong.canThay, chuaThay: nghiTruong.chuaThay,
   }
 }

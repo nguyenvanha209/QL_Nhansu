@@ -63,11 +63,11 @@ function trangTongHop(ds: TruongTongHopIn[], namHoc: string, truongPhong: string
 }
 
 function trangCap(c: CapDoiChieu, tenCap: string, namHoc: string, truongPhong: string | undefined, nam: number, coHuong: boolean): TrangA4 {
-  const td: O[] = ['STT', 'Trường, môn', 'Giáo viên cần (TT 100)', 'Có mặt', 'Thừa (+) / thiếu (-) (người)', 'Tiết của môn', 'Tiết phải dạy sau khi trừ giảm', 'Tiết đã phân công', 'Còn dư (+) / dạy vượt (-) (tiết)', 'Quy ra người', 'Đối chiếu', 'Nhận xét', ...(coHuong ? ['Hướng xử lý'] : [])]
+  const td: O[] = ['STT', 'Trường, môn', 'Giáo viên cần (TT 100)', 'Có mặt', 'Thừa (+) / thiếu (-) (người)', 'Tiết của môn', 'Tiết phải dạy sau khi trừ giảm', 'Tiết đã phân công', 'Còn dư (+) / dạy vượt (-) (tiết)', 'Quy ra người', 'Thiếu tạm thời do nghỉ thai sản (tiết)', 'Đối chiếu', 'Nhận xét', ...(coHuong ? ['Hướng xử lý'] : [])]
   const N = td.length
   const cPhai = coHuong ? 8 : 7
   const dau = dauVanBan(N, cPhai, 'ĐỐI CHIẾU KẾT QUẢ RÀ SOÁT THÔNG TƯ 100/2026/TT-BGDĐT VÀ THÔNG TƯ 99/2026/TT-BGDĐT THEO TỪNG MÔN', `${tenCap} - năm học ${namHoc} (định mức ${c.tiet} tiết/tuần)`)
-  const so = (s: SoDoiChieu): O[] => [s.dm, s.cm, s.cl, s.tietMon || null, s.nangLuc, s.phanCong, s.du, s.duNguoi]
+  const so = (s: SoDoiChieu): O[] => [s.dm, s.cm, s.cl, s.tietMon || null, s.nangLuc, s.phanCong, s.du, s.duNguoi, s.tamThieu || null]
   const duoi = (...v: O[]): O[] => (coHuong ? v : v.slice(0, 2))
   const dong: O[][] = [...dau.dong, td]
   const bd = dau.dong.length
@@ -77,7 +77,7 @@ function trangCap(c: CapDoiChieu, tenCap: string, namHoc: string, truongPhong: s
   const mauChu: Record<string, string> = {}
   const toMau = (r: number) => { for (const cot of [4, 8, 9]) { const v = dong[r][cot]; if (typeof v === 'number' && Math.abs(v) >= 0.05) mauChu[`${r}:${cot}`] = v > 0 ? DO : XANH } }
   /** Cột "Tiết của môn" chỉ cộng khi mọi môn đều có số tiết riêng */
-  const cotSum = (s: SoDoiChieu) => (s.tietMon ? [2, 3, 4, 5, 6, 7, 8] : [2, 3, 4, 6, 7, 8])
+  const cotSum = (s: SoDoiChieu) => (s.tietMon ? [2, 3, 4, 5, 6, 7, 8, 10] : [2, 3, 4, 6, 7, 8, 10])
   c.truong.forEach((t, i) => {
     const r = dong.length
     rTruong.push(r)
@@ -85,7 +85,7 @@ function trangCap(c: CapDoiChieu, tenCap: string, namHoc: string, truongPhong: s
     dong.push([i + 1, t.ten, ...so(t.tong), t.soLech ? `${t.soLech} môn lệch` : t.soChuaDu ? `${t.soChuaDu} môn chưa đủ số liệu` : 'Khớp', ...duoi(tinhTrang ? `Trường ${tinhTrang}` : null, null)])
     t.dong.forEach((d) => {
       dong.push([null, `- ${d.ten}`, ...so(d), TEN_MUC_DOI_CHIEU[d.muc].ten, ...duoi(d.nhanXet || null, d.huong.join('; ') || null)])
-      if (d.muc === 'LECH') mauChu[`${dong.length - 1}:10`] = DO
+      if (d.muc === 'LECH') mauChu[`${dong.length - 1}:11`] = DO
       toMau(dong.length - 1)
     })
     if (t.dong.length) ganDongTong(dong, r, t.dong.map((_, k) => r + 1 + k), cotSum(t.tong))
@@ -95,7 +95,7 @@ function trangCap(c: CapDoiChieu, tenCap: string, namHoc: string, truongPhong: s
   toMau(rTong)
   const rHet = dong.length - 1
   const ghiChu = [
-    `Ghi chú: Cột 3 - 5 tính bằng người theo Thông tư 100 (giáo viên cần = tổng tiết của môn ÷ ${c.tiet}); cột 6 - 9 tính bằng tiết/tuần theo bản khai Thông tư 99; cột 10 = cột 9 ÷ ${c.tiet}.`,
+    `Ghi chú: Cột 3 - 5 tính bằng người theo Thông tư 100 (giáo viên cần = tổng tiết của môn ÷ ${c.tiet}); cột 6 - 9 tính bằng tiết/tuần theo bản khai Thông tư 99; cột 10 = cột 9 ÷ ${c.tiet}; cột 11 chỉ thiếu trong thời gian nghỉ thai sản, không tính vào thừa, thiếu.`,
     'Lệch: giáo viên của môn đang dạy nhiều hơn hoặc ít hơn số tiết của môn quá 04 tiết (hoặc 10%), hoặc Thông tư 100 cho kết quả thừa mà thực dạy lại vượt giờ (và ngược lại).',
     'Dòng lệch chưa đưa vào phương án điều tiết; môn chưa khai đủ tiết dạy thì chưa tính dư, vượt.',
     ...(coHuong ? ['Hướng xử lý là gợi ý số học theo mục 3c Công văn 8740/SGDĐT-TCCB (điều động, biệt phái, dạy liên trường; còn thiếu thì hợp đồng); người cụ thể do Phòng và các trường xem xét.'] : []),
@@ -109,10 +109,10 @@ function trangCap(c: CapDoiChieu, tenCap: string, namHoc: string, truongPhong: s
   return {
     ten: tenCap, dong,
     gop: [...dau.gop, ...ghiChu.map((_, k) => g(rGhiChu + k, 0, rGhiChu + k, N - 1)), ...ky.gop],
-    rongCot: coHuong ? [4, 24, 8, 7, 8, 7, 8, 8, 8, 7, 11, 30, 34] : [5, 30, 10, 9, 10, 9, 10, 10, 10, 9, 14, 44],
+    rongCot: coHuong ? [4, 23, 8, 7, 8, 7, 8, 8, 8, 7, 8, 10, 29, 32] : [5, 28, 9, 8, 9, 9, 9, 9, 9, 8, 10, 13, 42],
     bang: [{ tu: bd, den: rHet, soDongTieuDe: 1, soCot: N }],
     tieuDe: [0, 1, 3, 4], dam: [rTong, ...rTruong, ...ky.dam], nghieng: [...ky.nghieng, ...ghiChu.map((_, k) => rGhiChu + k)], giua: ky.giua,
-    cotGiua: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10], nen, mauChu, soLe: 1, huong: 'ngang', coChu: coHuong ? 10 : 11,
+    cotGiua: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], nen, mauChu, soLe: 1, huong: 'ngang', coChu: coHuong ? 10 : 11,
   }
 }
 

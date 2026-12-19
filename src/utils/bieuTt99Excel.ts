@@ -1,6 +1,8 @@
 // Biểu in A4 (ngang) rà soát chế độ làm việc theo Thông tư 99/2026/TT-BGDĐT: trang tổng hợp toàn phường, mỗi trường một trang.
 import { type O, type TrangA4, type VungGop, ganDongTong, xuatExcelA4 } from './excelA4'
 import { dauVanBan, khoiKy } from './bieuTt100Excel'
+import { vietHoaDauTu } from './helpers'
+import { khoangThang } from './nghiThaiSanTt99'
 import { type KetQuaTruongTt99, TEN_CANH_BAO, tenNhiemVu } from './cheDoTt99'
 
 export interface TruongTt99In { ten: string; tenCap: string; tinhTrang: string; vanBan: string; kq: KetQuaTruongTt99 }
@@ -14,46 +16,49 @@ const g = (a: number, b: number, c: number, d: number): VungGop => ({ r1: a, c1:
 const TIEU_DE = 'RÀ SOÁT CHẾ ĐỘ LÀM VIỆC CỦA CÁN BỘ QUẢN LÝ, GIÁO VIÊN THEO THÔNG TƯ 99/2026/TT-BGDĐT'
 
 function trangTongHop(ds: TruongTt99In[], namHoc: string, truongPhong: string | undefined, nam: number): TrangA4 {
-  const td: O[] = ['STT', 'Trường', 'Tình trạng', 'Số CBQL, giáo viên', 'Đã khai tiết dạy', 'Chưa đủ định mức (người)', 'Số tiết chưa đủ', 'Dạy vượt (người)', 'Số tiết vượt', 'Vượt quá 50%', 'Quá 02 kiêm nhiệm', 'Văn bản của hiệu trưởng']
+  const td: O[] = ['STT', 'Trường', 'Tình trạng', 'Số CBQL, giáo viên', 'Đã khai tiết dạy', 'Chưa đủ định mức (người)', 'Số tiết chưa đủ', 'Dạy vượt (người)', 'Số tiết vượt', 'Vượt quá 50%', 'Quá 02 kiêm nhiệm', 'Nghỉ thai sản (người)', 'Tiết chưa có người dạy thay', 'Văn bản của hiệu trưởng']
   const N = td.length
-  const dau = dauVanBan(N, 6, TIEU_DE, `Tổng hợp các trường tiểu học, THCS - năm học ${namHoc} (số tiết trung bình trong 01 tuần)`)
-  const than = ds.map((t, i): O[] => [i + 1, t.ten, t.tinhTrang, t.kq.soNguoi, t.kq.daKhai, t.kq.soThieu, t.kq.tietThieu, t.kq.soVuot, t.kq.tietVuot, t.kq.soVuot50, t.kq.soQua2, t.vanBan])
-  const dong: O[][] = [...dau.dong, td, [null, 'CỘNG', null, ...[3, 4, 5, 6, 7, 8, 9, 10].map((c) => congCot(than, c)), null], ...than]
+  const dau = dauVanBan(N, 7, TIEU_DE, `Tổng hợp các trường tiểu học, THCS - năm học ${namHoc} (số tiết trung bình trong 01 tuần)`)
+  const than = ds.map((t, i): O[] => [i + 1, t.ten, t.tinhTrang, t.kq.soNguoi, t.kq.daKhai, t.kq.soThieu, t.kq.tietThieu, t.kq.soVuot, t.kq.tietVuot, t.kq.soVuot50, t.kq.soQua2, t.kq.soNghi, t.kq.chuaThay, t.vanBan])
+  const dong: O[][] = [...dau.dong, td, [null, 'CỘNG', null, ...[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((c) => congCot(than, c)), null], ...than]
   const bd = dau.dong.length
   const rTong = bd + 1
-  ganDongTong(dong, rTong, than.map((_, i) => rTong + 1 + i), [3, 4, 5, 6, 7, 8, 9, 10])
+  ganDongTong(dong, rTong, than.map((_, i) => rTong + 1 + i), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
   const rHet = dong.length - 1
   const ghiChuR = dong.length
-  dong.push(['Ghi chú: Định mức tiết dạy/tuần: giáo viên tiểu học 24, THCS 20; hiệu trưởng 02; phó hiệu trưởng 04 (03 nếu trường có phân hiệu hoặc phụ trách điểm trường); Tổng phụ trách Đội 08 (06 nếu từ 28 lớp). Kiêm nhiệm không quá 02 nhiệm vụ; dạy vượt không quá 50% định mức tuần.'])
-  const ky = khoiKy(N, dong.length, 6, truongPhong, nam)
+  dong.push(['Ghi chú: Định mức tiết dạy/tuần: giáo viên tiểu học 24, THCS 20; hiệu trưởng 02; phó hiệu trưởng 04 (03 nếu trường có phân hiệu hoặc phụ trách điểm trường); Tổng phụ trách Đội 08 (06 nếu từ 28 lớp). Kiêm nhiệm không quá 02 nhiệm vụ; dạy vượt không quá 50% định mức tuần. Người nghỉ thai sản không tính vào số chưa đủ định mức; tiết chưa có người dạy thay là thiếu tạm thời.'])
+  const ky = khoiKy(N, dong.length, 7, truongPhong, nam)
   dong.push(...ky.dong)
   return {
     ten: 'Tổng hợp', dong,
-    gop: [...dau.gop, ...ky.gop, g(ghiChuR, 0, ghiChuR, N - 1)],
-    rongCot: [5, 30, 16, 9, 9, 10, 9, 9, 9, 9, 10, 24],
+    gop: [...dau.gop, ...ky.gop],
+    rongCot: [5, 27, 15, 9, 8, 9, 8, 8, 8, 8, 9, 9, 10, 22],
     bang: [{ tu: bd, den: rHet, soDongTieuDe: 1, soCot: N }],
     tieuDe: [0, 1, 3, 4], dam: [rTong, ...ky.dam], nghieng: [...ky.nghieng, ghiChuR], giua: ky.giua,
-    cotGiua: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10], nen: { [rTong]: NEN_TONG }, soLe: 1, huong: 'ngang', coChu: 11,
+    cotGiua: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], nen: { [rTong]: NEN_TONG }, soLe: 1, huong: 'ngang', coChu: 11,
   }
 }
 
 function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | undefined, nam: number, tenTrang: string): TrangA4 {
-  const td: O[] = ['STT', 'Họ và tên', 'Vị trí, môn dạy', 'Định mức', 'Tiết dạy', 'Kiêm nhiệm (tiết giảm)', 'Giảm kiêm nhiệm', 'Giảm nuôi con nhỏ', 'Quy đổi khác', 'Tổng', 'Vượt (+) / chưa đủ (-)', 'Lưu ý']
+  const td: O[] = ['STT', 'Họ và tên', 'Vị trí, môn dạy', 'Định mức', 'Tiết dạy', 'Kiêm nhiệm (tiết giảm)', 'Giảm kiêm nhiệm', 'Giảm nuôi con nhỏ', 'Quy đổi khác', 'Dạy thay', 'Tổng', 'Vượt (+) / chưa đủ (-)', 'Lưu ý']
   const N = td.length
   const dau = dauVanBan(N, 6, TIEU_DE, `${t.ten} - năm học ${namHoc} (số tiết trung bình trong 01 tuần)`)
   const than = t.kq.nguoi.map((n, i): O[] => [
     i + 1, `${n.vc.ho} ${n.vc.ten}`.trim(), n.tenMon, n.dinhMuc, n.tietDay,
     (n.pc.nhiemVu ?? []).map((x) => `${tenNhiemVu(x.ma)} (${String(x.tiet).replace('.', ',')})`).join('; '),
-    n.giamKiem || null, n.giamConNho || null, n.tietKhac || null, n.tong, n.chenh,
-    [...n.canhBao.map((c) => TEN_CANH_BAO[c].ten), n.pc.ghiChu].filter(Boolean).join('; '),
+    n.giamKiem || null, n.giamConNho || null, n.tietKhac || null, n.tietThay || null, n.tong, n.chenh,
+    [
+      ...n.canhBao.map((c) => TEN_CANH_BAO[c].ten + (c === 'NGHI_TS' ? ` ${khoangThang(n.pc.nghiThaiSan!)}` : '')),
+      ...n.nhanThay.map((x) => `Dạy thay ${x.nguoiNghi} ${String(x.tiet).replace('.', ',')} tiết/tuần ${khoangThang(x)}`), n.pc.ghiChu,
+    ].filter(Boolean).join('; '),
   ])
-  const dong: O[][] = [...dau.dong, td, [null, 'CỘNG', `${t.kq.soNguoi} người`, congCot(than, 3), congCot(than, 4), null, ...[6, 7, 8, 9, 10].map((c) => congCot(than, c)), null], ...than]
+  const dong: O[][] = [...dau.dong, td, [null, 'CỘNG', `${t.kq.soNguoi} người`, congCot(than, 3), congCot(than, 4), null, ...[6, 7, 8, 9, 10, 11].map((c) => congCot(than, c)), null], ...than]
   const bd = dau.dong.length
   const rTong = bd + 1
-  if (than.length) ganDongTong(dong, rTong, than.map((_, i) => rTong + 1 + i), [3, 4, 6, 7, 8, 9, 10])
+  if (than.length) ganDongTong(dong, rTong, than.map((_, i) => rTong + 1 + i), [3, 4, 6, 7, 8, 9, 10, 11])
   const rHet = dong.length - 1
   const mauChu: Record<string, string> = {}
-  for (let r = rTong + 1; r <= rHet; r++) { const v = dong[r][10]; if (typeof v === 'number' && Math.abs(v) >= 0.05) mauChu[`${r}:10`] = v > 0 ? DO : XANH }
+  for (let r = rTong + 1; r <= rHet; r++) { const v = dong[r][11]; if (typeof v === 'number' && Math.abs(v) >= 0.05) mauChu[`${r}:11`] = v > 0 ? DO : XANH }
   dong.push([])
   const rMuc = dong.length
   dong.push(['Cân đối số tiết theo môn'])
@@ -66,7 +71,28 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
   t.kq.mon.forEach((m, i) => dong.push(h2([i + 1, m.ten, m.soNguoi, m.tietMon ?? null, m.nangLuc, m.phanCong, m.du])))
   const e2 = dong.length - 1
   const gop2: VungGop[] = []
-  for (let r = b2; r <= e2; r++) gop2.push(g(r, 1, r, 2), g(r, 4, r, 5), g(r, 6, r, 7), g(r, 8, r, 9), g(r, 10, r, 11))
+  for (let r = b2; r <= e2; r++) gop2.push(g(r, 1, r, 2), g(r, 4, r, 5), g(r, 6, r, 7), g(r, 8, r, 9), g(r, 10, r, N - 1))
+  // Nghỉ thai sản: mỗi người dạy thay một dòng, thông tin người nghỉ ghi ở dòng đầu
+  const dsNghi = t.kq.nguoi.filter((n) => n.nghi)
+  const b3 = dong.length + 2
+  let e3 = -1
+  if (dsNghi.length) {
+    const h3 = (v: O[]): O[] => { const r: O[] = Array(N).fill(null); [0, 1, 2, 5, 3, 4, 6, 9, 10, 12].forEach((cot, i) => { r[cot] = v[i] }); return r }
+    dong.push([], ['Nghỉ thai sản và người dạy thay (số tiết trong 01 tuần)'])
+    dong.push(h3(['STT', 'Người nghỉ', 'Vị trí, môn dạy', 'Thời gian nghỉ', 'Số tuần dạy', 'Tiết cần dạy thay', 'Người dạy thay', 'Tiết dạy thay', 'Chưa có người dạy', 'Ghi chú']))
+    dong.push(h3([null, 'CỘNG', `${dsNghi.length} người`, null, null, t.kq.canThay, null, Math.round(dsNghi.reduce((s, n) => s + n.nghi!.daThay, 0) * 10) / 10, t.kq.chuaThay, null]))
+    dsNghi.forEach((n, i) => {
+      const x = n.nghi!
+      const ng = x.khai.dayThay.length ? x.khai.dayThay : [{ ten: 'Chưa bố trí', tiet: 0, vcId: '' }]
+      ng.forEach((d, k) => dong.push(h3([
+        ...(k ? [null, null, null, null, null, null] : [i + 1, vietHoaDauTu(`${n.vc.ho} ${n.vc.ten}`.trim()), n.tenMon, `Nghỉ ${khoangThang(x.khai)}`, x.soTuan, x.khai.tietCanThay]),
+        d.vcId === undefined ? `${d.ten} (ngoài trường)` : d.ten, d.tiet || null, k ? null : x.chuaThay, k ? null : (x.khai.ghiChu ?? null),
+      ])))
+    })
+    e3 = dong.length - 1
+    for (let r = b3; r <= e3; r++) gop2.push(g(r, 6, r, 8), g(r, 10, r, 11))
+    gop2.push(g(b3 - 1, 0, b3 - 1, N - 1))
+  }
   const luuYR = dong.length
   const luuY = [t.vanBan ? `Văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi: ${t.vanBan}.` : 'Chưa khai văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi (Điều 4 khoản 7).', ...t.kq.luuY]
   luuY.forEach((x) => dong.push([x]))
@@ -75,10 +101,10 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
   return {
     ten: tenTrang, dong,
     gop: [...dau.gop, g(rMuc, 0, rMuc, N - 1), ...gop2, ...luuY.map((_, k) => g(luuYR + k, 0, luuYR + k, N - 1)), ...ky.gop],
-    rongCot: [5, 24, 20, 8, 8, 28, 8, 8, 8, 8, 11, 22],
-    bang: [{ tu: bd, den: rHet, soDongTieuDe: 1, soCot: N }, { tu: b2, den: e2, soDongTieuDe: 1, soCot: N }],
-    tieuDe: [0, 1, 3, 4], dam: [rTong, rMuc, rTong2, ...ky.dam], nghieng: [...ky.nghieng, ...luuY.map((_, k) => luuYR + k)], giua: ky.giua,
-    cotGiua: [0, 3, 4, 6, 7, 8, 9, 10], nen: { [rTong]: NEN_TONG, [rTong2]: NEN_TONG }, mauChu, soLe: 1, huong: 'ngang', coChu: 11,
+    rongCot: [5, 23, 18, 8, 8, 26, 8, 8, 8, 8, 8, 10, 26],
+    bang: [{ tu: bd, den: rHet, soDongTieuDe: 1, soCot: N }, { tu: b2, den: e2, soDongTieuDe: 1, soCot: N }, ...(e3 > 0 ? [{ tu: b3, den: e3, soDongTieuDe: 1, soCot: N }] : [])],
+    tieuDe: [0, 1, 3, 4], dam: [rTong, rMuc, rTong2, ...(e3 > 0 ? [b3 - 1, b3 + 1] : []), ...ky.dam], nghieng: [...ky.nghieng, ...luuY.map((_, k) => luuYR + k)], giua: ky.giua,
+    cotGiua: [0, 3, 4, 6, 7, 8, 9, 10, 11], nen: { [rTong]: NEN_TONG, [rTong2]: NEN_TONG, ...(e3 > 0 ? { [b3 + 1]: NEN_TONG } : {}) }, mauChu, soLe: 1, huong: 'ngang', coChu: 11,
   }
 }
 

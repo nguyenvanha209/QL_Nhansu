@@ -2,9 +2,26 @@
 // Mỗi trường tiểu học, THCS khai phân công của từng người (tiết dạy, kiêm nhiệm, tiết quy đổi) trong đợt rà soát;
 // phần mềm đối chiếu định mức tiết dạy, cảnh báo kiêm nhiệm quá 02 nhiệm vụ, dạy vượt quá 50%.
 
+/** Người dạy thay: trong trường thì có `vcId`; ngoài trường (dạy liên trường, hợp đồng) chỉ ghi tên */
+export interface NguoiDayThay { vcId?: string; ten: string; tiet: number }
+
+/** Nghỉ thai sản và người dạy thay */
+export interface NghiThaiSan {
+  /** 'YYYY-MM-DD' */
+  tu: string
+  den: string
+  /** Số tuần dạy trong thời gian nghỉ - trường sửa theo kế hoạch năm học; trống = phần mềm ước tính */
+  soTuan?: number
+  /** Số tiết/tuần cần người dạy thay */
+  tietCanThay: number
+  /** Một hoặc nhiều người, cộng lại đủ `tietCanThay` */
+  dayThay: NguoiDayThay[]
+  ghiChu?: string
+}
+
 /** Phân công của một người trong tuần (tiết trung bình/tuần) */
 export interface PhanCongGv {
-  /** Số tiết thực dạy trung bình 01 tuần; chưa khai = undefined */
+  /** Số tiết thực dạy trung bình 01 tuần, không gồm tiết dạy thay người nghỉ thai sản; chưa khai = undefined */
   tietDay?: number
   /** Nhiệm vụ kiêm nhiệm được giảm định mức (Điều 10, Điều 11, kiêm vị trí hỗ trợ) và số tiết giảm/tuần */
   nhiemVu?: { ma: string; tiet: number }[]
@@ -14,6 +31,7 @@ export interface PhanCongGv {
   tietKhac?: number
   /** Phó hiệu trưởng được phân công phụ trách điểm trường (Điều 9 khoản 3 điểm b) */
   diemTruong?: boolean
+  nghiThaiSan?: NghiThaiSan
   ghiChu?: string
 }
 

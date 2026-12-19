@@ -29,6 +29,8 @@ export interface SoDoiChieu {
   du: number
   /** du quy ra người = du ÷ định mức tiết của cấp */
   duNguoi: number
+  /** Thiếu tạm thời: tiết/tuần chưa có người dạy thay giáo viên nghỉ thai sản - tách khỏi thừa, thiếu lâu dài */
+  tamThieu: number
 }
 
 export interface DongDoiChieu extends SoDoiChieu {
@@ -54,7 +56,7 @@ const CHUA = 'CHUA'
 export function congSo(ds: SoDoiChieu[], tiet: number): SoDoiChieu {
   const c = (f: (d: SoDoiChieu) => number) => r1(ds.reduce((s, d) => s + f(d), 0))
   const du = c((d) => d.du)
-  return { dm: c((d) => d.dm), cm: c((d) => d.cm), cl: c((d) => d.cl), tietMon: c((d) => d.tietMon), soGv: c((d) => d.soGv), nangLuc: c((d) => d.nangLuc), phanCong: c((d) => d.phanCong), du, duNguoi: r1(du / tiet) }
+  return { dm: c((d) => d.dm), cm: c((d) => d.cm), cl: c((d) => d.cl), tietMon: c((d) => d.tietMon), soGv: c((d) => d.soGv), nangLuc: c((d) => d.nangLuc), phanCong: c((d) => d.phanCong), du, duNguoi: r1(du / tiet), tamThieu: c((d) => d.tamThieu) }
 }
 
 function dongCuaTruong(t: TruongVao, tiet: number): DongDoiChieu[] {
@@ -73,7 +75,7 @@ function dongCuaTruong(t: TruongVao, tiet: number): DongDoiChieu[] {
     const du = m?.du ?? 0
     const s: SoDoiChieu = {
       dm: d?.dm ?? 0, cm: d?.cm ?? 0, cl: d?.cl ?? 0, tietMon,
-      soGv: m?.soNguoi ?? 0, nangLuc: m?.nangLuc ?? 0, phanCong: m?.phanCong ?? 0, du, duNguoi: r1(du / tiet),
+      soGv: m?.soNguoi ?? 0, nangLuc: m?.nangLuc ?? 0, phanCong: m?.phanCong ?? 0, du, duNguoi: r1(du / tiet), tamThieu: m?.chuaThay ?? 0,
     }
     let muc: MucDoiChieu = 'KHOP'
     let nhanXet = ''
@@ -106,6 +108,7 @@ function dongCuaTruong(t: TruongVao, tiet: number): DongDoiChieu[] {
         nhanXet = `TT 100: ${n100}; thực dạy: ${n99}`
       }
     }
+    if (m?.nghiTs) nhanXet += `${nhanXet ? '. ' : ''}${m.nghiTs} người nghỉ thai sản, cần dạy thay ${so(m.canThay)} tiết/tuần, ${m.chuaThay > 0.05 ? `còn ${so(m.chuaThay)} tiết chưa có người dạy` : 'đã bố trí đủ'}`
     return { key: ma, ten: d ? tenSach(d.ten) : (m?.ten ?? ma), ...s, muc, nhanXet, huong: [] }
   })
 }
@@ -126,32 +129,36 @@ export function doiChieuCap(cap: CapPhoThong, ds: TruongVao[]): CapDoiChieu {
   // Chỉ đưa vào phương án điều tiết những dòng đã khớp ở cả trường đi và trường đến
   const khop = new Set(truong.flatMap((t) => t.dong.filter((d) => d.muc === 'KHOP').map((d) => `${t.ten}|${d.key}`)))
   const dieuTiet = phuongAnDieuTiet(cap, ds.map((t) => ({ ten: t.ten, kq: t.kq100 })))
+  const ganHuong = (t: TruongDoiChieu, d: DongDoiChieu) => {
+    if (d.muc === 'LECH') { d.huong = ['Rà lại môn dạy ghi trong hồ sơ và bảng phân công; kết luận sau khi số liệu khớp']; return }
+    if (d.muc === 'CHUA_DU') { d.huong = ['Chờ trường khai đủ tiết dạy theo TT 99']; return }
+    if (d.muc === 'KHONG') return
+    const vt = dieuTiet.viTri.find((v) => v.key === `GV__${d.key}`)
+    const h: string[] = []
+    for (const b of vt?.buoc ?? []) {
+      const di = b.tu === t.ten
+      if (!di && b.den !== t.ten) continue
+      const kia = di ? b.den : b.tu
+      if (!khop.has(`${kia}|${d.key}`)) { h.push(`Có thể ${di ? 'chuyển đến' : 'nhận từ'} ${kia} sau khi trường đó rà xong số liệu`); continue }
+      const luong = b.hinhThuc === 'DIEU_DONG' ? `${b.so} người` : `${b.tiet} tiết/tuần`
+      const viec = b.hinhThuc === 'DIEU_DONG' ? 'điều động, biệt phái' : 'dạy liên trường'
+      h.push(di ? `${b.hinhThuc === 'DIEU_DONG' ? 'Điều động, biệt phái' : 'Cử dạy liên trường'} ${luong} đến ${kia}` : `Nhận ${viec} ${luong} từ ${kia}`)
+    }
+    const thieu = vt?.conThieu.find((x) => x.ten === t.ten)
+    if (thieu) h.push(`Còn thiếu ${so(thieu.so)} người sau điều tiết: hợp đồng ${Math.round(thieu.so)} người (NĐ 235/2026, NĐ 406/2026)`)
+    const thua = vt?.conThua.find((x) => x.ten === t.ten)
+    if (thua) h.push(`Còn thừa ${so(thua.so)} người sau điều tiết: bố trí dạy môn khác phù hợp, kiêm nhiệm hoặc bồi dưỡng dạy môn thiếu`)
+    if (!h.length) {
+      if (d.du <= -tiet / 2) h.push(`Đang dạy vượt ${so(d.du)} tiết/tuần: nhận dạy liên trường nếu có nguồn, hoặc thanh toán dạy thêm giờ`)
+      else if (d.du >= tiet / 2) h.push(`Còn ${so(d.du)} tiết/tuần chưa bố trí: có thể cử dạy liên trường`)
+      else h.push('Cân đối trong trường')
+    }
+    d.huong = h
+  }
   for (const t of truong) {
     for (const d of t.dong) {
-      if (d.muc === 'LECH') { d.huong = ['Rà lại môn dạy ghi trong hồ sơ và bảng phân công; kết luận sau khi số liệu khớp']; continue }
-      if (d.muc === 'CHUA_DU') { d.huong = ['Chờ trường khai đủ tiết dạy theo TT 99']; continue }
-      if (d.muc === 'KHONG') continue
-      const vt = dieuTiet.viTri.find((v) => v.key === `GV__${d.key}`)
-      const h: string[] = []
-      for (const b of vt?.buoc ?? []) {
-        const di = b.tu === t.ten
-        if (!di && b.den !== t.ten) continue
-        const kia = di ? b.den : b.tu
-        if (!khop.has(`${kia}|${d.key}`)) { h.push(`Có thể ${di ? 'chuyển đến' : 'nhận từ'} ${kia} sau khi trường đó rà xong số liệu`); continue }
-        const luong = b.hinhThuc === 'DIEU_DONG' ? `${b.so} người` : `${b.tiet} tiết/tuần`
-        const viec = b.hinhThuc === 'DIEU_DONG' ? 'điều động, biệt phái' : 'dạy liên trường'
-        h.push(di ? `${b.hinhThuc === 'DIEU_DONG' ? 'Điều động, biệt phái' : 'Cử dạy liên trường'} ${luong} đến ${kia}` : `Nhận ${viec} ${luong} từ ${kia}`)
-      }
-      const thieu = vt?.conThieu.find((x) => x.ten === t.ten)
-      if (thieu) h.push(`Còn thiếu ${so(thieu.so)} người sau điều tiết: hợp đồng ${Math.round(thieu.so)} người (NĐ 235/2026, NĐ 406/2026)`)
-      const thua = vt?.conThua.find((x) => x.ten === t.ten)
-      if (thua) h.push(`Còn thừa ${so(thua.so)} người sau điều tiết: bố trí dạy môn khác phù hợp, kiêm nhiệm hoặc bồi dưỡng dạy môn thiếu`)
-      if (!h.length) {
-        if (d.du <= -tiet / 2) h.push(`Đang dạy vượt ${so(d.du)} tiết/tuần: nhận dạy liên trường nếu có nguồn, hoặc thanh toán dạy thêm giờ`)
-        else if (d.du >= tiet / 2) h.push(`Còn ${so(d.du)} tiết/tuần chưa bố trí: có thể cử dạy liên trường`)
-        else h.push('Cân đối trong trường')
-      }
-      d.huong = h
+      ganHuong(t, d)
+      if (d.tamThieu > 0.05) d.huong = [...d.huong, `Thiếu tạm thời ${so(d.tamThieu)} tiết/tuần do nghỉ thai sản: cử dạy liên trường hoặc hợp đồng theo thời gian nghỉ`]
     }
   }
   const tong = congSo(truong.map((t) => t.tong), tiet)

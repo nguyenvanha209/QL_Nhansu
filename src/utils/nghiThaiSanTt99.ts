@@ -57,7 +57,7 @@ export function dinhMucConLai(n: NghiThaiSan, namHoc: string, dinhMucTuan: numbe
 }
 
 /** Một phần dạy thay mà một người nhận */
-export interface NhanDayThay { nguoiNghi: string; tiet: number; tu: string; den: string; soTuan: number }
+export interface NhanDayThay { nguoiNghi: string; tiet: number; tu: string; den: string; soTuan: number; /** Môn dạy thay */ mon?: string }
 
 /** Số tiết dạy thay/tuần cao nhất trong năm (các kỳ nghỉ trùng nhau thì cộng lại) */
 export const tietThayCaoNhat = (ds: NhanDayThay[]) =>

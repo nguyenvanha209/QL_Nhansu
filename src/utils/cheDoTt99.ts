@@ -40,7 +40,7 @@ const NV = new Map(NHIEM_VU_TT99.map((n) => [n.ma, n]))
 export const tenNhiemVu = (ma: string) => NV.get(ma)?.ten ?? ma
 export const tietNhiemVuMacDinh = (ma: string) => NV.get(ma)?.tiet ?? 0
 
-export type MaCanhBao = 'CHUA_KHAI' | 'QUA_2_NHIEM_VU' | 'VUOT_50' | 'THIEU' | 'CBQL_GIAM' | 'CBQL_QUY_DOI' | 'NGHI_TS' | 'CHUA_DU_THAY' | 'CHI_DAY_THAY'
+export type MaCanhBao = 'CHUA_KHAI' | 'QUA_2_NHIEM_VU' | 'VUOT_50' | 'THIEU' | 'CBQL_GIAM' | 'CBQL_QUY_DOI' | 'NGHI_TS' | 'CHUA_DU_THAY' | 'CHI_DAY_THAY' | 'THAY_LECH'
 export const TEN_CANH_BAO: Record<MaCanhBao, { ten: string; mau: string; moTa: string }> = {
   CHUA_KHAI: { ten: 'Chưa khai tiết dạy', mau: 'default', moTa: 'Chưa nhập số tiết dạy trong tuần' },
   QUA_2_NHIEM_VU: { ten: 'Quá 02 kiêm nhiệm', mau: 'error', moTa: 'Điều 4 khoản 3 điểm b: giáo viên kiêm nhiệm không quá 02 nhiệm vụ' },
@@ -50,6 +50,7 @@ export const TEN_CANH_BAO: Record<MaCanhBao, { ten: string; mau: string; moTa: s
   CBQL_QUY_DOI: { ten: 'Quy đổi quá 50%', mau: 'warning', moTa: 'Điều 9 khoản 5: tiết quy đổi thay định mức tiết dạy của CBQL không quá 50% định mức' },
   NGHI_TS: { ten: 'Nghỉ thai sản', mau: 'purple', moTa: 'Chỉ tính định mức ở các tuần thực làm việc, không báo thiếu tiết' },
   CHUA_DU_THAY: { ten: 'Chưa đủ người dạy thay', mau: 'error', moTa: 'Tổng số tiết của những người dạy thay thấp hơn số tiết cần dạy thay' },
+  THAY_LECH: { ten: 'Dạy thay chưa khớp', mau: 'error', moTa: 'Số tiết chuyển cho người dạy thay không khớp số tiết người nghỉ được phân công (tổng hoặc từng môn)' },
   CHI_DAY_THAY: { ten: 'Chỉ có tiết dạy thay', mau: 'warning', moTa: 'Chưa được phân công tiết dạy riêng: khi người nghỉ thai sản đi làm lại, hiệu trưởng phải phân công lại' },
 }
 
@@ -99,10 +100,19 @@ export interface NghiTt99 {
   tuanLam: number
   tuanConNho: number
   tietNam: number
+  /** Tiết/tuần người nghỉ được phân công (cần chuyển cho người dạy thay) và đã chuyển */
+  canThay: number
   daThay: number
-  /** Tiết/tuần chưa có người dạy thay */
+  /** Tiết/tuần chưa có người dạy thay; phần chuyển nhiều hơn số được phân công */
   chuaThay: number
+  thuaThay: number
+  /** Chỗ chưa khớp khi đối soát tiết dạy thay với tiết được phân công (theo từng môn nếu có) */
+  doiSoat: string[]
 }
+
+/** Môn của một phần dạy thay: ghi ở người dạy thay, không ghi thì là môn duy nhất hoặc môn chính của người nghỉ */
+export const monDayThay = (x: { mon?: string }, pcNghi: PhanCongGv, monChinh?: string) =>
+  x.mon ?? (pcNghi.tietTheoMon?.length === 1 ? pcNghi.tietTheoMon[0].ma : pcNghi.tietTheoMon?.length ? undefined : monChinh)
 
 export interface BoiCanhTruong { cap: CapPhoThong; tongLop: number; soPhanHieu: number; namHoc: string }
 
@@ -143,28 +153,43 @@ export function tinhNguoiTt99(vc: VienChuc, vaiTro: VaiTroTt99, bc: BoiCanhTruon
   const nv = pc.nhiemVu ?? []
   const giamKiemKhai = r1(nv.reduce((s, n) => s + (n.tiet || 0), 0))
   // Hiệu trưởng, phó hiệu trưởng: tiết giảm kiêm nhiệm không thay định mức tiết dạy (Điều 9 khoản 4)
-  const giamKiem = laCbql ? 0 : giamKiemKhai
+  const giamKhiLam = laCbql ? 0 : giamKiemKhai
   const mucConNho = laCbql ? 0 : bc.cap === 'TIEU_HOC' ? 4 : 3
+  const tietTheoMon = (pc.tietTheoMon ?? []).filter((x) => x.ma)
+  const tietKhai = tietTheoMon.length ? r1(tietTheoMon.reduce((s, x) => s + (x.tiet || 0), 0)) : pc.tietDay
   const ts = pc.nghiThaiSan
   const tuanNghi = ts ? soTuanNghi(ts, bc.namHoc) : 0
   let nghi: NghiTt99 | undefined
   if (ts && tuanNghi > 0) {
-    const cl = dinhMucConLai(ts, bc.namHoc, dm.tiet - giamKiem, mucConNho)
+    const cl = dinhMucConLai(ts, bc.namHoc, dm.tiet - giamKhiLam, mucConNho)
+    // Tiết được phân công của người nghỉ chuyển cho người dạy thay: chuyển đủ thì người nghỉ còn 0 tiết
+    const canThay = tietKhai || ts.tietCanThay || 0
     const daThay = r1(ts.dayThay.reduce((s, x) => s + (x.tiet || 0), 0))
-    nghi = { khai: ts, soTuan: cl.nghi, tuanLam: cl.lam, tuanConNho: cl.conNho, tietNam: cl.tiet, daThay, chuaThay: r1(Math.max(0, ts.tietCanThay - daThay)) }
+    const doiSoat: string[] = []
+    const so = (v: number) => r1(v).toLocaleString('vi-VN')
+    if (tietTheoMon.length > 1) {
+      const tenMon = (ma: string) => monKhaiTt99(bc.cap).find((m) => m.ma === ma)?.ten ?? ma
+      for (const m of tietTheoMon) {
+        const t = r1(ts.dayThay.filter((x) => x.mon === m.ma).reduce((s, x) => s + (x.tiet || 0), 0))
+        if (Math.abs(t - m.tiet) > 0.05) doiSoat.push(`${tenMon(m.ma)} được phân công ${so(m.tiet)} tiết, chuyển dạy thay ${so(t)} tiết`)
+      }
+      const laMon = ts.dayThay.filter((x) => x.tiet && !tietTheoMon.some((m) => m.ma === x.mon))
+      if (laMon.length) doiSoat.push(`${so(laMon.reduce((s, x) => s + x.tiet, 0))} tiết dạy thay chưa ghi môn hoặc ghi môn người nghỉ không dạy`)
+    } else if (daThay > canThay + 0.05) doiSoat.push(`được phân công ${so(canThay)} tiết nhưng chuyển dạy thay ${so(daThay)} tiết`)
+    nghi = { khai: ts, soTuan: cl.nghi, tuanLam: cl.lam, tuanConNho: cl.conNho, tietNam: cl.tiet, canThay, daThay, chuaThay: r1(Math.max(0, canThay - daThay)), thuaThay: r1(Math.max(0, daThay - canThay)), doiSoat }
   }
-  // Người nghỉ thai sản: phần giảm nuôi con nhỏ đã tính trong số tiết cả năm còn phải dạy
+  // Người đang nghỉ thai sản: tiết giảm kiêm nhiệm (kể cả chủ nhiệm), tiết quy đổi chuyển cho người khác, không tính ở người nghỉ
+  const giamKiem = nghi ? 0 : giamKhiLam
   const giamConNho = pc.conNho && !nghi ? mucConNho : 0
   // Rà soát tại thời điểm: tiết dạy thay để nguyên theo tuần; người nghỉ đi làm lại thì hiệu trưởng phân công lại
   const tietThayMax = tietThayCaoNhat(nhanThay)
   const tietThay = tietThayMax
-  const tietKhac = pc.tietKhac ?? 0
-  // Người nghỉ thai sản khai 0 hoặc để trống: lấy số tiết cần dạy thay làm số tiết được phân công khi đi làm
-  const tietTheoMon = (pc.tietTheoMon ?? []).filter((x) => x.ma)
-  const tietKhai = tietTheoMon.length ? r1(tietTheoMon.reduce((s, x) => s + (x.tiet || 0), 0)) : pc.tietDay
-  const tietDay = nghi ? (tietKhai || nghi.khai.tietCanThay || null) : (tietKhai ?? null)
+  const tietKhac = nghi ? 0 : (pc.tietKhac ?? 0)
+  // Ô "Tiết dạy" của người nghỉ vẫn là số tiết được phân công (để biết cần chuyển bao nhiêu)
+  const tietDay = nghi ? (nghi.canThay || null) : (tietKhai ?? null)
   const coBan = tietDay == null ? null : tietDay + giamKiem + giamConNho + tietKhac
-  const tong = coBan == null ? null : r1(coBan + tietThay)
+  // Tổng của người nghỉ = phần chưa chuyển được cho người dạy thay (chuyển đủ thì bằng 0), tránh cộng hai lần với người dạy thay
+  const tong = coBan == null ? null : nghi ? nghi.chuaThay : r1(coBan + tietThay)
   const chenh = tong == null || nghi ? null : r1(tong - dm.tiet)
   const canhBao: MaCanhBao[] = []
   if (tietDay == null) canhBao.push('CHUA_KHAI')
@@ -180,6 +205,7 @@ export function tinhNguoiTt99(vc: VienChuc, vaiTro: VaiTroTt99, bc: BoiCanhTruon
   if (nghi) {
     canhBao.push('NGHI_TS')
     if (nghi.chuaThay > 0.05) canhBao.push('CHUA_DU_THAY')
+    if (nghi.doiSoat.length) canhBao.push('THAY_LECH')
   }
   const mon = vaiTro === 'GV' ? vc.monDay : undefined
   const tenMon = vaiTro !== 'GV' ? TEN_VAI_TRO[vaiTro] : (MON_GIANG_DAY[bc.cap].find((m) => m.ma === mon)?.ten ?? 'Chưa phân công môn')
@@ -230,6 +256,8 @@ export interface KetQuaTruongTt99 {
   /** Quỹ tiết tư vấn học sinh của trường và số đã giảm */
   quyTuVan: number
   tuVanDaDung: number
+  /** Số giáo viên chủ nhiệm đang làm việc (không tính người nghỉ thai sản) */
+  soChuNhiem: number
   /** Tổng tiết/tuần theo quy mô lớp và tổng tiết đã phân công của mọi người, kể cả cán bộ quản lý, Tổng phụ trách Đội */
   tongTietQuyMo: number
   tongPhanCong: number
@@ -259,14 +287,17 @@ export interface CanDoiTt99 {
   gvCanDay: number
   /** Giáo viên hiện có phải dạy sau khi trừ tiết giảm, tiết quy đổi */
   gvPhaiDay: number
-  /** Đã phân công cho giáo viên (người nghỉ thai sản tính theo lớp được giao, không cộng tiết dạy thay) */
+  /** Đã giao cho giáo viên đang làm việc, kể cả tiết dạy thay người nghỉ thai sản */
   gvPhanCong: number
+  /** Giáo viên đang nghỉ thai sản: số người và tiết định mức của họ (đã nằm trong gvPhaiDay) */
+  soGvNghi: number
+  gvNghi: number
   /** Trong gvPhanCong: tiết của người nghỉ thai sản đang có người dạy thay, và chưa có người dạy */
   dangDayThay: number
   chuaThay: number
   /** gvPhaiDay - gvCanDay: dương = thừa giáo viên so với quy mô lớp, âm = thiếu */
   theoQuyMo: number
-  /** gvPhaiDay - gvPhanCong: dương = giáo viên chưa được giao đủ tiết (thừa theo phân công), âm = giao vượt (thiếu) */
+  /** (gvPhaiDay - gvNghi) - gvPhanCong, chỉ xét người đang làm việc: dương = chưa được giao đủ tiết (thừa theo phân công), âm = giao vượt (thiếu) */
   theoPhanCong: number
   /** Phân công cả trường - nhu cầu: dương = dạy thêm, âm = còn tiết chưa phân công */
   chenhPhanCong: number
@@ -274,7 +305,7 @@ export interface CanDoiTt99 {
 
 const congNghi = (ds: NguoiTt99[]) => ({
   nghiTs: ds.filter((n) => n.nghi).length,
-  canThay: r1(ds.reduce((s, n) => s + (n.nghi?.khai.tietCanThay ?? 0), 0)),
+  canThay: r1(ds.reduce((s, n) => s + (n.nghi?.canThay ?? 0), 0)),
   chuaThay: r1(ds.reduce((s, n) => s + (n.nghi?.chuaThay ?? 0), 0)),
 })
 
@@ -296,7 +327,7 @@ export function tinhTruongTt99(
     if (!ts || !vaiTroTt99(vc, layChucDanh(vc.chucDanhId))) continue
     const soTuan = soTuanNghi(ts, bc.namHoc)
     if (!soTuan) continue
-    for (const x of ts.dayThay) if (x.vcId && x.tiet) thay.set(x.vcId, [...(thay.get(x.vcId) ?? []), { nguoiNghi: vietHoaDauTu(`${vc.ho} ${vc.ten}`.trim()), tiet: x.tiet, tu: ts.tu, den: ts.den, soTuan }])
+    for (const x of ts.dayThay) if (x.vcId && x.tiet) thay.set(x.vcId, [...(thay.get(x.vcId) ?? []), { nguoiNghi: vietHoaDauTu(`${vc.ho} ${vc.ten}`.trim()), tiet: x.tiet, tu: ts.tu, den: ts.den, soTuan, mon: monDayThay(x, khai![vc.id], vc.monDay) }])
   }
   for (const vc of nhanSu) {
     const vt = vaiTroTt99(vc, layChucDanh(vc.chucDanhId))
@@ -311,7 +342,7 @@ export function tinhTruongTt99(
   // Tiết từng người quy về môn được dạy: có khai theo môn thì theo bản khai, chưa khai thì coi như dạy môn ghi trong hồ sơ
   // Môn chính (vị trí việc làm) giữ nguyên; chỉ coi là có khai theo môn khi có người ghi tiết ở môn khác môn chính của mình
   const coKhaiMon = nguoi.some((n) => n.tietTheoMon.some((x) => !(n.vaiTro === 'GV' && x.ma === n.mon)))
-  const theoMon = (n: NguoiTt99) => (n.tietTheoMon.length ? n.tietTheoMon : n.vaiTro === 'GV' && n.mon && n.tietDay ? [{ ma: n.mon, tiet: n.tietDay }] : [])
+  const theoMon = (n: NguoiTt99) => (n.nghi ? [] : n.tietTheoMon.length ? n.tietTheoMon : n.vaiTro === 'GV' && n.mon && n.tietDay ? [{ ma: n.mon, tiet: n.tietDay }] : [])
   // Cấp có khai theo môn (THCS): luôn cộng tiết từng môn của mọi người để so với tiết của môn theo số lớp - phát hiện nhập sai
   const tinhTheoMon = coKhaiMon || monKhaiTt99(bc.cap).length > 0
   const daDay = new Map<string, { tong: number; khac: number; nguoi: NguoiDayMon[] }>()
@@ -325,15 +356,32 @@ export function tinhTruongTt99(
       daDay.set(x.ma, c)
     }
   }
+  // Lớp của người nghỉ thai sản: tính cho người dạy thay (trong trường hoặc ngoài trường), phần chưa có người dạy thì môn còn thiếu
+  for (const n of nguoi) {
+    if (!n.nghi) continue
+    for (const x of n.nghi.khai.dayThay) {
+      const ma = monDayThay(x, n.pc, n.vaiTro === 'GV' ? n.mon : undefined)
+      if (!ma || !x.tiet) continue
+      const p = x.vcId ? nguoi.find((y) => y.vc.id === x.vcId) : undefined
+      const ngoai = !(p && p.vaiTro === 'GV' && p.mon === ma)
+      const c = daDay.get(ma) ?? { tong: 0, khac: 0, nguoi: [] }
+      c.tong += x.tiet
+      if (ngoai) c.khac += x.tiet
+      c.nguoi.push({ ten: `${x.ten}${x.vcId ? '' : ' (ngoài trường)'} dạy thay ${vietHoaDauTu(`${n.vc.ho} ${n.vc.ten}`.trim())}`, tiet: x.tiet, ngoai, monChinh: p?.tenMon ?? 'ngoài trường' })
+      daDay.set(ma, c)
+    }
+  }
   const soDay = (ma: string) => (tinhTheoMon ? { dayMon: r1(daDay.get(ma)?.tong ?? 0), monKhac: r1(daDay.get(ma)?.khac ?? 0), nguoiDay: daDay.get(ma)?.nguoi ?? [] } : {})
 
   const mon: DongMonTt99[] = []
   for (const m of [...MON_GIANG_DAY[bc.cap].filter((x) => x.ma !== 'TONG_PHU_TRACH'), { ma: '', ten: 'Chưa phân công môn' }]) {
     const ds = nguoi.filter((n) => n.vaiTro === 'GV' && (m.ma ? n.mon === m.ma : !thuTuMon.includes(n.mon ?? '')))
     if (!ds.length && tietMon[m.ma] == null) continue
-    const nangLuc = r1(ds.reduce((s, n) => s + Math.max(0, n.dinhMuc - n.giamKiem - n.giamConNho - n.tietKhac), 0))
-    const phanCong = r1(ds.reduce((s, n) => s + (n.tietDay ?? 0), 0))
-    const dungMon = ds.reduce((s, n) => s + theoMon(n).filter((x) => x.ma === m.ma).reduce((a, x) => a + (x.tiet || 0), 0), 0)
+    // Tại thời điểm rà soát: người nghỉ thai sản không tính tiết phải dạy, tiết của họ nằm ở người dạy thay
+    const lam = ds.filter((n) => !n.nghi)
+    const nangLuc = r1(lam.reduce((s, n) => s + Math.max(0, n.dinhMuc - n.giamKiem - n.giamConNho - n.tietKhac), 0))
+    const phanCong = r1(lam.reduce((s, n) => s + (n.tietDay ?? 0) + n.tietThay, 0))
+    const dungMon = lam.reduce((s, n) => s + theoMon(n).filter((x) => x.ma === m.ma).reduce((a, x) => a + (x.tiet || 0), 0) + n.nhanThay.filter((x) => x.mon === m.ma).reduce((a, x) => a + x.tiet, 0), 0)
     const dayThem = tinhTheoMon && m.ma ? r1(Math.max(0, phanCong - dungMon)) : tietMon[m.ma] == null ? 0 : r1(Math.max(0, phanCong - tietMon[m.ma]!))
     mon.push({ ma: m.ma || 'CHUA', ten: m.ten, soNguoi: ds.length, tietMon: tietMon[m.ma], nangLuc, phanCong, dayThem, ...(m.ma ? soDay(m.ma) : {}), du: r1(nangLuc - phanCong), ...congNghi(ds) })
   }
@@ -354,23 +402,38 @@ export function tinhTruongTt99(
   if (tuVanDaDung > quyTuVan + 1e-9) luuY.push(`Tiết giảm cho tư vấn học sinh cả trường là ${tuVanDaDung}, vượt mức ${quyTuVan} tiết/tuần (Điều 10 khoản 7).`)
   if ((coMat.thietBi ?? 0) > 0 && (co('PHONG_BO_MON') || co('THIET_BI'))) luuY.push('Trường đã có người làm thiết bị, thí nghiệm nên giáo viên phụ trách phòng bộ môn, phòng thiết bị không được giảm tiết (Điều 10 khoản 5).')
   if ((coMat.cntt ?? 0) > 0 && co('CNTT')) luuY.push('Trường đã có người làm công nghệ thông tin và chuyển đổi số nên giáo viên phụ trách CNTT, phòng tin học không được giảm tiết (Điều 10 khoản 6).')
-  const soChuNhiem = nguoi.filter((n) => (n.pc.nhiemVu ?? []).some((x) => x.ma === 'CHU_NHIEM')).length
-  if (soChuNhiem && bc.tongLop && soChuNhiem !== bc.tongLop) luuY.push(`Số giáo viên chủ nhiệm đã khai là ${soChuNhiem}, trường có ${bc.tongLop} lớp.`)
+  // Chủ nhiệm so với số lớp: người đang nghỉ thai sản không tính, lớp của họ phải giao cho người khác
+  const laChuNhiem = (n: NguoiTt99) => (n.pc.nhiemVu ?? []).some((x) => x.ma === 'CHU_NHIEM')
+  const tenCua = (n: NguoiTt99) => vietHoaDauTu(`${n.vc.ho} ${n.vc.ten}`.trim())
+  const soChuNhiem = nguoi.filter((n) => laChuNhiem(n) && !n.nghi).length
+  const cnNghi = nguoi.filter((n) => laChuNhiem(n) && n.nghi)
+  if (bc.tongLop && (soChuNhiem || cnNghi.length) && soChuNhiem !== bc.tongLop) {
+    luuY.push(`Số giáo viên chủ nhiệm đang làm việc đã khai là ${soChuNhiem}, trường có ${bc.tongLop} lớp${soChuNhiem < bc.tongLop ? `: còn ${bc.tongLop - soChuNhiem} lớp chưa có chủ nhiệm` : `: khai thừa ${soChuNhiem - bc.tongLop} người`}.${cnNghi.length ? ` ${cnNghi.map(tenCua).join(', ')} đang nghỉ thai sản: giao lớp chủ nhiệm cho người khác và tích "Chủ nhiệm lớp" ở người đó.` : ''}`)
+  }
+  // Đối soát tiết của người nghỉ thai sản với tiết đã chuyển cho người dạy thay
+  for (const n of nguoi) {
+    if (n.nghi?.doiSoat.length) luuY.push(`${tenCua(n)} nghỉ thai sản, dạy thay chưa khớp: ${n.nghi.doiSoat.join('; ')}.`)
+  }
 
   // So cả trường với nhu cầu theo số lớp và với phân công hiện nay
   const tongTietQuyMo = r1(mon.reduce((s, m) => s + (m.tietMon ?? 0), 0))
-  const tongPhanCong = r1(nguoi.reduce((s, n) => s + (n.tietDay ?? 0), 0))
+  // Đã phân công cả trường tại thời điểm rà soát: tiết của người đang làm việc và tiết lớp của người nghỉ đã có người dạy thay
+  const tongPhanCong = r1(nguoi.reduce((s, n) => s + (n.nghi ? n.nghi.daThay : (n.tietDay ?? 0)), 0))
   const dsGv = nguoi.filter((n) => n.vaiTro === 'GV')
   const dinhMucGv = TIET_TT99[bc.cap]
   const cbqlDamNhan = r1(nguoi.filter((n) => n.vaiTro !== 'GV').reduce((s, n) => s + n.dinhMuc, 0))
   const gvCanDay = r1(Math.max(0, tongTietQuyMo - cbqlDamNhan))
-  const gvPhaiDay = r1(mon.reduce((s, m) => s + m.nangLuc, 0))
-  const gvPhanCong = r1(dsGv.reduce((s, n) => s + (n.tietDay ?? 0), 0))
+  const gvNghiDs = dsGv.filter((n) => n.nghi)
+  // Người nghỉ thai sản tính đủ định mức (tiết giảm chủ nhiệm, kiêm nhiệm của họ đã chuyển cho người khác)
+  const gvNghi = r1(gvNghiDs.reduce((s, n) => s + n.dinhMuc, 0))
+  const gvDangLam = r1(mon.reduce((s, m) => s + m.nangLuc, 0))
+  const gvPhaiDay = r1(gvDangLam + gvNghi)
+  const gvPhanCong = r1(mon.reduce((s, m) => s + m.phanCong, 0))
   const canDoi: CanDoiTt99 = {
     dinhMucGv, soGv: dsGv.length, daKhaiDu: nguoi.length > 0 && nguoi.every((n) => n.tietDay != null),
-    nhuCau: tongTietQuyMo, cbqlDamNhan, gvCanDay, gvPhaiDay, gvPhanCong,
+    nhuCau: tongTietQuyMo, cbqlDamNhan, gvCanDay, gvPhaiDay, gvPhanCong, soGvNghi: gvNghiDs.length, gvNghi,
     dangDayThay: r1(nguoi.reduce((s, n) => s + (n.nghi?.daThay ?? 0), 0)), chuaThay: nghiTruong.chuaThay,
-    theoQuyMo: r1(gvPhaiDay - gvCanDay), theoPhanCong: r1(gvPhaiDay - gvPhanCong), chenhPhanCong: r1(tongPhanCong - tongTietQuyMo),
+    theoQuyMo: r1(gvPhaiDay - gvCanDay), theoPhanCong: r1(gvDangLam - gvPhanCong), chenhPhanCong: r1(tongPhanCong - tongTietQuyMo),
   }
   if (canDoi.daKhaiDu) {
     const so = (v: number) => r1(v).toLocaleString('vi-VN')
@@ -382,13 +445,13 @@ export function tinhTruongTt99(
       const mucCan = bc.cap === 'TIEU_HOC' ? 'mức tối thiểu theo số lớp' : 'chương trình theo số lớp, chưa gồm buổi 2, ôn thi, bồi dưỡng'
       if (tongPhanCong > tongTietQuyMo + 0.5) luuY.push(`Đã phân công cả trường ${so(tongPhanCong)} tiết, nhiều hơn ${so(tongPhanCong - tongTietQuyMo)} tiết so với ${so(tongTietQuyMo)} tiết (${mucCan}): trường kiểm tra có khai trùng hay không, hoặc giải trình phần tiết dạy thêm.`)
       const v = canDoi.theoQuyMo
-      if (dangBao(v)) luuY.push(`Theo quy mô lớp, trường ${v > 0 ? 'thừa' : 'thiếu'} khoảng ${nguoiTd(v)} giáo viên: ${dsGv.length} giáo viên phải dạy ${so(gvPhaiDay)} tiết sau khi trừ giảm, ${v > 0 ? 'nhiều' : 'ít'} hơn ${so(Math.abs(v))} tiết so với ${so(gvCanDay)} tiết giáo viên cần đảm nhận (${so(tongTietQuyMo)} tiết theo số lớp trừ ${so(cbqlDamNhan)} tiết của cán bộ quản lý, Tổng phụ trách Đội). Tính cả người nghỉ thai sản và người dạy thay.`)
+      if (dangBao(v)) luuY.push(`Theo quy mô lớp, trường ${v > 0 ? 'thừa' : 'thiếu'} khoảng ${nguoiTd(v)} giáo viên: ${dsGv.length} giáo viên phải dạy ${so(gvPhaiDay)} tiết sau khi trừ giảm, ${v > 0 ? 'nhiều' : 'ít'} hơn ${so(Math.abs(v))} tiết so với ${so(gvCanDay)} tiết giáo viên cần đảm nhận (${so(tongTietQuyMo)} tiết theo số lớp trừ ${so(cbqlDamNhan)} tiết của cán bộ quản lý, Tổng phụ trách Đội). Tính cả ${gvNghiDs.length} người đang nghỉ thai sản.`)
     }
     const p = canDoi.theoPhanCong
     if (dangBao(p)) {
       luuY.push(p > 0
-        ? `Theo phân công hiện nay, trường thừa khoảng ${nguoiTd(p)} giáo viên: giáo viên phải dạy ${so(gvPhaiDay)} tiết nhưng mới được giao ${so(gvPhanCong)} tiết, còn ${so(p)} tiết chưa giao (không tính tiết dạy thay người nghỉ thai sản).`
-        : `Theo phân công hiện nay, trường thiếu khoảng ${nguoiTd(p)} giáo viên: giáo viên được giao ${so(gvPhanCong)} tiết, vượt ${so(-p)} tiết so với ${so(gvPhaiDay)} tiết phải dạy.`)
+        ? `Theo phân công hiện nay, trường thừa khoảng ${nguoiTd(p)} giáo viên: giáo viên đang làm việc phải dạy ${so(gvDangLam)} tiết nhưng mới được giao ${so(gvPhanCong)} tiết (đã tính tiết dạy thay), còn ${so(p)} tiết chưa giao.`
+        : `Theo phân công hiện nay, trường thiếu khoảng ${nguoiTd(p)} giáo viên: giáo viên đang làm việc được giao ${so(gvPhanCong)} tiết (đã tính tiết dạy thay), vượt ${so(-p)} tiết so với ${so(gvDangLam)} tiết phải dạy.`)
     }
     const monLech = mon.filter((m) => m.soNguoi > 0 && (m.du <= -dinhMucGv || (m.du >= dinhMucGv && duChuNhiem)))
     const ke = (ds: DongMonTt99[]) => ds.map((m) => `${m.ten} ${nguoiTd(m.du)} người (${so(Math.abs(m.du))} tiết)`).join('; ')
@@ -431,6 +494,6 @@ export function tinhTruongTt99(
     soVuot: vuot.length, tietVuot: r1(vuot.reduce((s, n) => s + (n.chenh ?? 0), 0)),
     soVuot50: nguoi.filter((n) => n.canhBao.includes('VUOT_50')).length, soQua2: nguoi.filter((n) => n.canhBao.includes('QUA_2_NHIEM_VU')).length,
     tongTietQuyMo, tongPhanCong, canDoi, khaiTheoMon,
-    quyTuVan, tuVanDaDung, luuY, soNghi: nghiTruong.nghiTs, canThay: nghiTruong.canThay, chuaThay: nghiTruong.chuaThay,
+    quyTuVan, tuVanDaDung, soChuNhiem, luuY, soNghi: nghiTruong.nghiTs, canThay: nghiTruong.canThay, chuaThay: nghiTruong.chuaThay,
   }
 }

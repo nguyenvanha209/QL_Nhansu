@@ -3,7 +3,7 @@
 // phần mềm đối chiếu định mức tiết dạy, cảnh báo kiêm nhiệm quá 02 nhiệm vụ, dạy vượt quá 50%.
 
 /** Người dạy thay: trong trường thì có `vcId`; ngoài trường (dạy liên trường, hợp đồng) chỉ ghi tên */
-export interface NguoiDayThay { vcId?: string; ten: string; tiet: number }
+export interface NguoiDayThay { vcId?: string; ten: string; tiet: number; /** Môn dạy thay (THCS, khi người nghỉ được phân công nhiều môn) */ mon?: string }
 
 /** Nghỉ thai sản và người dạy thay */
 export interface NghiThaiSan {

@@ -113,7 +113,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
     {
       title: 'Tiết dạy', key: 'day', width: onDoi ? 88 : 70, align: 'center',
       render: (_, n) => {
-        if (n.laTong) return fmt(tong((x) => x.tietDay ?? 0))
+        if (n.laTong) return fmt(tong((x) => (x.nghi ? x.nghi.chuaThay : x.tietDay ?? 0))) // người nghỉ: chỉ cộng phần chưa có người dạy thay
         if (!onDoi) return n.tietDay == null ? <Text type="secondary">chưa khai</Text> : fmt(n.tietDay)
         if (n.pc.tietTheoMon?.length || (n.vaiTro === 'GV' && dsMon.some((m) => m.ma === n.mon))) return n.tietDay == null ? <Text type="warning">chưa khai</Text> : <Tooltip title="Tự cộng từ môn chính và các môn dạy thêm ở cột Môn dạy"><b>{fmt(n.tietDay)}</b></Tooltip>
         return <InputNumber size="small" min={0} max={60} step={1} precision={0} style={{ width: 70 }} value={n.pc.tietDay} onChange={(v) => onDoi(n.vc.id, { tietDay: v ?? undefined })} status={n.tietDay == null ? 'warning' : !Number.isInteger(n.tietDay) ? 'error' : undefined} title={n.tietDay != null && !Number.isInteger(n.tietDay) ? `Đang lưu ${fmt(n.tietDay)} tiết - nhập lại số nguyên` : undefined} />
@@ -293,10 +293,10 @@ function BangCanDoi({ t }: { t: TruongTt99 }) {
     { k: 1, ten: `Nhu cầu tiết dạy theo quy mô ${t.tongLop} lớp`, tiet: fmt(c.nhuCau), ghiChu: laTh ? 'Tiết chương trình và tiết buổi 2 của lớp học 2 buổi/ngày' : 'Tiết chương trình, gồm Giáo dục địa phương, Hoạt động trải nghiệm, hướng nghiệp; chưa gồm buổi 2, ôn thi, bồi dưỡng' },
     { k: 2, ten: 'Cán bộ quản lý, Tổng phụ trách Đội đảm nhận', tiet: fmt(c.cbqlDamNhan), ghiChu: 'Theo định mức tiết dạy của hiệu trưởng, phó hiệu trưởng, Tổng phụ trách Đội' },
     { k: 3, ten: 'Giáo viên cần đảm nhận (1 - 2)', tiet: fmt(c.gvCanDay), nguoi: `cần ${fmt(quyNguoi(c.gvCanDay, dm))}`, ghiChu: `Quy ra người = số tiết ÷ ${dm} tiết; chưa trừ tiết giảm chủ nhiệm, kiêm nhiệm` },
-    { k: 4, ten: 'Giáo viên hiện có phải dạy sau khi trừ tiết giảm', tiet: fmt(c.gvPhaiDay), nguoi: `có ${c.soGv}`, ghiChu: 'Cộng (định mức - giảm kiêm nhiệm - giảm nuôi con nhỏ - quy đổi khác) của từng giáo viên, kể cả người nghỉ thai sản' },
+    { k: 4, ten: 'Giáo viên hiện có phải dạy sau khi trừ tiết giảm', tiet: fmt(c.gvPhaiDay), nguoi: `có ${c.soGv}`, ghiChu: `Cộng (định mức - giảm kiêm nhiệm - giảm nuôi con nhỏ - quy đổi khác) của từng giáo viên${c.soGvNghi ? `; trong đó ${c.soGvNghi} người đang nghỉ thai sản tính đủ định mức ${fmt(c.gvNghi)} tiết` : ''}` },
     { k: 5, ten: 'Thừa / thiếu giáo viên theo quy mô lớp (4 - 3)', dam: true, tiet: oThuaThieu(c.theoQuyMo, ''), nguoi: oThuaThieu(quyNguoi(c.theoQuyMo, dm), ' người'), ghiChu: 'Thừa, thiếu lâu dài nếu giữ số lớp và tiết giảm như hiện nay' },
-    { k: 6, ten: 'Đã phân công cho giáo viên', tiet: fmt(c.gvPhanCong), ghiChu: c.dangDayThay || c.chuaThay ? `Người nghỉ thai sản tính theo lớp được giao: đang có người dạy thay ${fmt(c.dangDayThay)} tiết${c.chuaThay ? `, chưa có người dạy ${fmt(c.chuaThay)} tiết` : ''}` : 'Cộng ô "Tiết dạy" của giáo viên' },
-    { k: 7, ten: 'Thừa / thiếu giáo viên theo phân công hiện nay (4 - 6)', dam: true, tiet: oThuaThieu(c.theoPhanCong, ''), nguoi: oThuaThieu(quyNguoi(c.theoPhanCong, dm), ' người'), ghiChu: 'Thừa: giáo viên chưa được giao đủ tiết. Thiếu: giáo viên được giao vượt định mức' },
+    { k: 6, ten: 'Đã giao cho giáo viên đang làm việc', tiet: fmt(c.gvPhanCong), nguoi: c.soGvNghi ? `${c.soGv - c.soGvNghi} người` : undefined, ghiChu: c.dangDayThay || c.chuaThay ? `Gồm tiết dạy thay. Lớp của người nghỉ thai sản: đã chuyển cho người dạy thay ${fmt(c.dangDayThay)} tiết${c.chuaThay ? `, chưa có người dạy ${fmt(c.chuaThay)} tiết` : ''}` : 'Cộng ô "Tiết dạy" của giáo viên' },
+    { k: 7, ten: c.soGvNghi ? 'Thừa / thiếu giáo viên theo phân công hiện nay (4 - người nghỉ - 6)' : 'Thừa / thiếu giáo viên theo phân công hiện nay (4 - 6)', dam: true, tiet: oThuaThieu(c.theoPhanCong, ''), nguoi: oThuaThieu(quyNguoi(c.theoPhanCong, dm), ' người'), ghiChu: `Thừa: giáo viên chưa được giao đủ tiết. Thiếu: giáo viên được giao vượt định mức${c.soGvNghi ? `. Chỉ xét người đang làm việc: phải dạy ${fmt(c.gvPhaiDay - c.gvNghi)} tiết` : ''}` },
     { k: 8, ten: 'Phân công cả trường so với nhu cầu theo quy mô lớp', tiet: Math.abs(c.chenhPhanCong) < 0.05 ? '0' : `${c.chenhPhanCong > 0 ? '+' : '-'}${fmt(Math.abs(c.chenhPhanCong))}`, ghiChu: `Đã phân công ${fmt(t.kq.tongPhanCong)} tiết, kể cả cán bộ quản lý, Tổng phụ trách Đội. Dương: có tiết dạy thêm hoặc khai trùng; âm: còn tiết chưa phân công` },
   ]
   return (
@@ -564,6 +564,7 @@ export default function RaSoatTt99Tab() {
             <Tag color={t.kq.soVuot50 ? 'error' : 'default'}>Vượt quá 50%: {t.kq.soVuot50}</Tag>
             <Tag color={t.kq.soQua2 ? 'error' : 'default'}>Quá 02 kiêm nhiệm: {t.kq.soQua2}</Tag>
             <Tag color={t.kq.tuVanDaDung > t.kq.quyTuVan ? 'error' : 'default'}>Tư vấn học sinh: {fmt(t.kq.tuVanDaDung)}/{t.kq.quyTuVan} tiết</Tag>
+            {t.tongLop > 0 && <Tag color={t.kq.soChuNhiem === t.tongLop ? 'success' : 'warning'}>Chủ nhiệm: {t.kq.soChuNhiem}/{t.tongLop} lớp</Tag>}
           </Space>
           {t.kq.luuY.map((x) => <Alert key={x} type="warning" showIcon style={{ marginBottom: 8 }} title={x} />)}
           <Card
@@ -574,7 +575,7 @@ export default function RaSoatTt99Tab() {
               ? <BangNghiThaiSan ds={dsNghi(t)} namHoc={dot.namHoc} onSua={khoa ? undefined : setMoNghi} onXoa={khoa ? undefined : (id) => doi(id, { nghiThaiSan: undefined })} />
               : <Text type="secondary">Trường có giáo viên nghỉ thai sản trong năm học thì khai ở đây, chọn một hoặc nhiều người dạy thay.</Text>}
             <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
-              Ô "Tiết dạy" ở bảng dưới của người nghỉ ghi số tiết được phân công khi đi làm; của người dạy thay chỉ ghi tiết của mình, không cộng tiết dạy thay - phần mềm tự cộng.
+              Ô "Tiết dạy" (THCS: "Môn dạy") của người nghỉ vẫn ghi số tiết được phân công để chuyển cho người dạy thay; chuyển đủ thì cột "Tổng" của người nghỉ về 0. Người dạy thay chỉ ghi tiết của mình, phần mềm tự cộng tiết dạy thay. Tiết giảm chủ nhiệm, kiêm nhiệm của người nghỉ không tính: tích nhiệm vụ đó ở người nhận thay.
             </Text>
           </Card>
           {moNghi !== undefined && (
@@ -728,6 +729,7 @@ export default function RaSoatTt99Tab() {
               <Tag>{tChiTiet.tongLop} lớp{tChiTiet.soPhanHieu ? `, ${tChiTiet.soPhanHieu} phân hiệu` : ''}</Tag>
               <Tag>Văn bản của hiệu trưởng: {vanBanCua(tChiTiet.ban) || 'chưa khai'}</Tag>
               <Tag>Tư vấn học sinh: {fmt(tChiTiet.kq.tuVanDaDung)}/{tChiTiet.kq.quyTuVan} tiết</Tag>
+              {tChiTiet.tongLop > 0 && <Tag color={tChiTiet.kq.soChuNhiem === tChiTiet.tongLop ? 'success' : 'warning'}>Chủ nhiệm: {tChiTiet.kq.soChuNhiem}/{tChiTiet.tongLop} lớp</Tag>}
               <Button size="small" icon={<FileExcelOutlined />} loading={dangXuat} onClick={() => xuat([tChiTiet], false)}>Xuất Excel</Button>
             </Space>
             {tChiTiet.ban?.ghiChu && <Alert type="info" showIcon style={{ marginBottom: 8 }} title={`Ý kiến của đơn vị: ${tChiTiet.ban.ghiChu}`} />}

@@ -74,7 +74,7 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
   const b0 = dong.length
   dong.push(h4(['STT', 'Nội dung', 'Số tiết/tuần', 'Quy ra giáo viên', 'Cách tính, ghi chú']))
   dong.push(h4([1, 'Nhu cầu tiết dạy theo quy mô lớp', cd.nhuCau, null, 'Theo số lớp từng khối']))
-  dong.push(h4([2, 'Cán bộ quản lý, Tổng phụ trách Đội đảm nhận', cd.cbqlDamNhan, null, 'Theo định mức tiết dạy']))
+  dong.push(h4([2, 'Cán bộ quản lý, Tổng phụ trách Đội đảm nhận', cd.cbqlDamNhan, null, 'Định mức tiết dạy trừ tiết quy đổi khác']))
   dong.push(h4([3, 'Giáo viên cần đảm nhận (1 - 2)', cd.gvCanDay, `cần ${so(cd.gvCanDay / cd.dinhMucGv)}`, `Số tiết ÷ ${cd.dinhMucGv} tiết`]))
   dong.push(h4([4, 'Giáo viên hiện có phải dạy sau khi trừ tiết giảm', cd.gvPhaiDay, `có ${cd.soGv}`, cd.soGvNghi ? `Trong đó ${cd.soGvNghi} người nghỉ thai sản: ${so(cd.gvNghi)} tiết` : 'Định mức - tiết giảm, tiết quy đổi']))
   const r5 = dong.length
@@ -90,17 +90,18 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
   const rMuc = dong.length
   dong.push(['Đối chiếu tiết thực dạy với tiết theo số lớp của từng môn (tiết/tuần)'])
   const b2 = dong.length
-  // STT | Môn (gộp 1-2) | Số giáo viên (gộp 3-4) | (A) | được phân công (gộp 6-7) | dạy thay (gộp 8-9) | (B) | Chênh | Kết quả - như bảng trên màn hình
-  const h2 = (v: O[]): O[] => { const r: O[] = Array(N).fill(null); [0, 1, 3, 5, 6, 8, 10, 11, 12].forEach((cot, i) => { r[cot] = v[i] }); return r }
-  dong.push(h2(['STT', 'Môn', 'Số giáo viên', 'Tiết cần dạy theo số lớp (A)', 'Tiết được phân công', 'Dạy thay người nghỉ', 'Tiết thực dạy (B)', 'Chênh (B - A)', 'Kết quả']))
+  // Như bảng trên màn hình. Tiểu học đủ 13 cột (có chương trình, nội dung và tiết buổi 2); THCS gộp bớt cột vì không có tiết buổi 2
+  const laTh = cd.dinhMucGv !== 20
+  const h2 = (v: O[]): O[] => { const r: O[] = Array(N).fill(null); (laTh ? [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [0, 1, 3, 5, 6, 8, 10, 11, 12]).forEach((cot, i) => { r[cot] = v[i] }); return r }
+  dong.push(h2(['STT', 'Môn', 'Số giáo viên', ...(laTh ? ['Chương trình (1)', 'Nội dung buổi 2 trường ghi', 'Tiết buổi 2 (2)', 'Tiết cần dạy (A) = 1 + 2'] : ['Tiết cần dạy theo số lớp (A)']), 'Tiết được phân công', 'Dạy thay người nghỉ', 'Tiết thực dạy (B)', 'Chênh (B - A)', 'Kết quả']))
   const rTong2 = dong.length
-  bangThucDay(t.kq.mon, t.kq.tietNgoaiMon, cd.dinhMucGv === 20 ? 'THCS' : 'TIEU_HOC').forEach((d, i) => dong.push(h2([
-    i || null, d.ten, d.soNguoi ? (d.nghiTs ? `${d.soNguoi} (${d.nghiTs} nghỉ thai sản)` : d.soNguoi) : null, d.can ?? null, d.tuDay ?? null, d.dayThay || null, d.thucDay ?? null, d.chenh ?? null, d.ketQua || null])))
+  bangThucDay(t.kq.mon, t.kq.tietNgoaiMon, laTh ? 'TIEU_HOC' : 'THCS').forEach((d, i) => dong.push(h2([
+    i || null, d.ten, d.soNguoi ? (d.nghiTs ? `${d.soNguoi} (${d.nghiTs} nghỉ thai sản)` : d.soNguoi) : null, ...(laTh ? [d.chuongTrinh || null, d.noiDungB2 ?? null, d.buoi2 ?? null] : []), d.can ?? null, d.tuDay ?? null, d.dayThay || null, d.thucDay ?? null, d.chenh ?? null, d.ketQua || null])))
   const e2 = dong.length - 1
   const rDoc = dong.length
-  dong.push(['(A) là số tiết của môn tính từ số lớp; (B) là số tiết đang có người dạy, gồm tiết được phân công của người đang làm việc và tiết dạy thay. Người đang nghỉ thai sản không tính tiết.'])
+  dong.push([`(A) là số tiết cần dạy tính từ số lớp${laTh ? ', gồm tiết chương trình và tiết buổi 2 trường ghi cho môn' : ''}; (B) là số tiết đang có người dạy, gồm tiết được phân công của người đang làm việc và tiết dạy thay. Người đang nghỉ thai sản không tính tiết.`])
   const gop2: VungGop[] = [g(rDoc, 0, rDoc, N - 1)]
-  for (let r = b2; r <= e2; r++) gop2.push(g(r, 1, r, 2), g(r, 3, r, 4), g(r, 6, r, 7), g(r, 8, r, 9))
+  for (let r = b2; r <= e2; r++) gop2.push(g(r, 1, r, 2), ...(laTh ? [] : [g(r, 3, r, 4), g(r, 6, r, 7), g(r, 8, r, 9)]))
   for (let r = rTong2; r <= e2; r++) { const v = dong[r][11]; if (typeof v === 'number' && Math.abs(v) >= 0.05) mauChu[`${r}:11`] = v > 0 ? XANH : DO }
   // Nghỉ thai sản: mỗi người dạy thay một dòng, thông tin người nghỉ ghi ở dòng đầu
   const dsNghi = t.kq.nguoi.filter((n) => n.nghi)

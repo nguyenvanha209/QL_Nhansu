@@ -31,11 +31,15 @@ export interface PhanCongGv {
   conNho?: boolean
   /** Tiết quy đổi khác trung bình/tuần (Điều 13: bồi dưỡng học sinh giỏi, dạy minh họa, báo cáo viên..., dạy liên trường) */
   tietKhac?: number
+  /** Tiểu học: trường xác nhận cán bộ quản lý, Tổng phụ trách Đội dạy trực tiếp trên lớp số tiết đã ghi ở Tiết dạy */
+  dayTrucTiep?: boolean
   /** Phó hiệu trưởng được phân công phụ trách điểm trường (Điều 9 khoản 3 điểm b) */
   diemTruong?: boolean
   nghiThaiSan?: NghiThaiSan
   ghiChu?: string
 }
+
+export interface TietBuoi2 { ma: string; tiet: number }
 
 /** Bản khai của một trường trong một đợt: vừa là bản đang nhập (lưu), vừa là bản đã gửi (có guiLuc) */
 export interface PhanCongTt99 {
@@ -45,6 +49,8 @@ export interface PhanCongTt99 {
   donViId: string
   /** Theo id viên chức */
   gv: Record<string, PhanCongGv>
+  /** Tiểu học: tiết buổi 2 của cả trường dạy những nội dung nào (mã ở NOI_DUNG_BUOI_2) và số tiết/tuần */
+  buoi2?: TietBuoi2[]
   /** Văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi (Điều 4 khoản 7 - phải gửi cơ quan quản lý trực tiếp) */
   soVanBan?: string
   ngayVanBan?: string

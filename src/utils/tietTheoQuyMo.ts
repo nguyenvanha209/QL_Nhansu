@@ -10,6 +10,22 @@ export const BUOI_2 = 'BUOI_2'
 /** Công văn 4567/BGDĐT-GDPT, 5251/SGDĐT-GDMN&GDTH: 2 buổi/ngày tối thiểu 9 buổi/tuần, tương đương 32 tiết/tuần */
 export const TIET_2_BUOI = 32
 
+/** Mã người dạy của nội dung buổi 2 do cán bộ quản lý, Tổng phụ trách Đội dạy */
+export const CBQL_DAY = 'CBQL_DAY'
+/** Nội dung buổi 2 cấp tiểu học (Công văn 4567/BGDĐT-GDPT mục II.1) và môn có giáo viên đảm nhận */
+export const NOI_DUNG_BUOI_2: { ma: string; ten: string; ngan: string; mon: string }[] = [
+  { ma: 'CUNG_CO', ten: 'Củng cố để học sinh hoàn thành nội dung học tập (Tiếng Việt, Toán...)', ngan: 'Củng cố Tiếng Việt, Toán', mon: 'VAN_HOA' },
+  { ma: 'DOC', ten: 'Văn hóa đọc, văn hóa học đường', ngan: 'Văn hóa đọc, học đường', mon: 'VAN_HOA' },
+  { ma: 'KY_NANG', ten: 'Giáo dục đạo đức, kỹ năng sống, tài chính, trật tự an toàn giao thông', ngan: 'Đạo đức, kỹ năng sống', mon: 'VAN_HOA' },
+  { ma: 'STEM', ten: 'Giáo dục STEM/STEAM', ngan: 'STEM/STEAM', mon: 'VAN_HOA' },
+  { ma: 'DIA_PHUONG', ten: 'Tìm hiểu tự nhiên, xã hội, văn hóa, lịch sử, truyền thống địa phương', ngan: 'Tìm hiểu địa phương', mon: 'VAN_HOA' },
+  { ma: 'NGOAI_NGU', ten: 'Ngoại ngữ tăng cường', ngan: 'Ngoại ngữ tăng cường', mon: 'NGOAI_NGU' },
+  { ma: 'NGHE_THUAT', ten: 'Hoạt động văn hóa, nghệ thuật (Âm nhạc, Mĩ thuật)', ngan: 'Văn hóa, nghệ thuật', mon: 'NGHE_THUAT' },
+  { ma: 'THE_THAO', ten: 'Thể thao', ngan: 'Thể thao', mon: 'GDTC' },
+  { ma: 'NANG_LUC_SO', ten: 'Năng lực số, trí tuệ nhân tạo (AI)', ngan: 'Năng lực số, AI', mon: 'TIN_HOC' },
+  { ma: 'CBQL', ten: 'Nội dung do cán bộ quản lý, Tổng phụ trách Đội trực tiếp dạy', ngan: 'Cán bộ quản lý, Tổng phụ trách Đội dạy', mon: CBQL_DAY },
+]
+
 /** Phần tiết không có giáo viên riêng, giáo viên các môn cùng dạy (mã → tên dòng) */
 export const TIET_CHUNG: { ma: string; ten: string }[] = [
   { ma: BUOI_2, ten: 'Tiết buổi 2 (củng cố, tăng cường) - giáo viên các môn cùng dạy' },

@@ -4,7 +4,7 @@ import type { VienChuc } from '@/types/vienChuc'
 import { duocTinhSoLieu } from '@/types/vienChuc'
 import type { NghiThaiSan, PhanCongGv } from '@/types/cheDoTt99'
 import { type CapHoc, type ChucDanhTra, MON_GIANG_DAY, nhomNguoi } from './dinhMuc'
-import { TIET_CHUNG } from './tietTheoQuyMo'
+import { BUOI_2, TIET_CHUNG } from './tietTheoQuyMo'
 import { vietHoaDauTu } from './helpers'
 import { TIET_TT99 } from './dinhMucTt100'
 import { type NhanDayThay, dinhMucConLai, soTuanNghi, tietThayCaoNhat } from './nghiThaiSanTt99'
@@ -230,8 +230,11 @@ export interface DongMonTt99 {
   /** Chỉ có khi trường khai tiết theo từng môn: số tiết của môn này đã có người dạy (bất kể giáo viên môn nào), và phần do người không thuộc môn dạy */
   dayMon?: number
   monKhac?: number
-  /** Những người khai dạy môn này và số tiết - để dò chỗ nhập sai */
+  /** Những người dạy môn này và số tiết (kể cả dạy thay) - để dò chỗ nhập sai */
   nguoiDay?: NguoiDayMon[]
+  /** Tiết thực dạy của môn tại thời điểm rà soát: tiết được phân công của người đang làm việc, và tiết dạy thay người nghỉ thai sản */
+  tuDay: number
+  dayThay: number
   /** nangLuc - phanCong: dương = còn tiết chưa bố trí (có thể dạy liên trường), âm = đang dạy vượt. Không gồm tiết dạy thay; người nghỉ thai sản tính như đang đi làm */
   du: number
   /** Nghỉ thai sản trong năm học: số người, tiết/tuần cần dạy thay, tiết/tuần chưa có người dạy (thiếu tạm thời) */
@@ -261,6 +264,8 @@ export interface KetQuaTruongTt99 {
   /** Tổng tiết/tuần theo quy mô lớp và tổng tiết đã phân công của mọi người, kể cả cán bộ quản lý, Tổng phụ trách Đội */
   tongTietQuyMo: number
   tongPhanCong: number
+  /** Phần của tongPhanCong không thuộc môn nào: tiết của cán bộ quản lý, Tổng phụ trách Đội chưa ghi môn */
+  tietNgoaiMon: number
   /** Nghỉ thai sản toàn trường */
   soNghi: number
   canThay: number
@@ -301,6 +306,62 @@ export interface CanDoiTt99 {
   theoPhanCong: number
   /** Phân công cả trường - nhu cầu: dương = dạy thêm, âm = còn tiết chưa phân công */
   chenhPhanCong: number
+}
+
+/** Một dòng của bảng đối chiếu tiết thực dạy với tiết cần dạy theo số lớp (màn hình và Excel dùng chung) */
+export interface DongThucDay {
+  ma: string
+  ten: string
+  loai: 'TONG' | 'MON' | 'BUOI_2' | 'NGOAI_MON'
+  soNguoi?: number
+  nghiTs?: number
+  /** (A) tiết cần dạy theo số lớp */
+  can?: number
+  tuDay?: number
+  dayThay?: number
+  /** (B) tiết thực dạy = tuDay + dayThay */
+  thucDay?: number
+  /** B - A */
+  chenh?: number
+  /** Kết quả bằng chữ và mức: đủ / dạy thêm, thiếu, cần kiểm tra */
+  ketQua: string
+  muc: 'DU' | 'THEM' | 'THIEU' | 'KIEM_TRA' | ''
+  nguoiDay?: NguoiDayMon[]
+}
+
+/** Lập bảng đối chiếu tiết thực dạy theo môn. Tiết buổi 2 (tiểu học) không có người khai riêng mà lấy từ phần các môn dạy nhiều hơn chương trình */
+export function bangThucDay(mon: DongMonTt99[], tietNgoaiMon: number, cap: CapPhoThong): DongThucDay[] {
+  const so = (v: number) => r1(v).toLocaleString('vi-VN')
+  const laTh = cap === 'TIEU_HOC'
+  const nghiThieu = (v: number) => (v ? `; ${so(v)} tiết của người nghỉ thai sản chưa có người dạy` : '')
+  const dong: DongThucDay[] = []
+  let them = tietNgoaiMon
+  for (const m of mon) {
+    if (m.ma === BUOI_2) continue
+    const thucDay = r1(m.tuDay + m.dayThay)
+    const chenh = m.tietMon == null ? undefined : r1(thucDay - m.tietMon)
+    them += Math.max(0, chenh ?? thucDay)
+    const [ketQua, muc]: [string, DongThucDay['muc']] = chenh == null ? (thucDay ? ['Ngoài chương trình', ''] : ['', ''])
+      : Math.abs(chenh) < 0.05 ? ['Đủ', 'DU']
+        : chenh < 0 ? [`Thiếu ${so(-chenh)} tiết`, 'THIEU']
+          : laTh ? [`Đủ, dạy thêm ${so(chenh)} tiết`, 'THEM'] : [`Nhiều hơn ${so(chenh)} tiết, cần kiểm tra`, 'KIEM_TRA']
+    dong.push({ ma: m.ma, ten: m.ten, loai: 'MON', soNguoi: m.soNguoi || undefined, nghiTs: m.nghiTs || undefined, can: m.tietMon, tuDay: r1(m.tuDay), dayThay: r1(m.dayThay), thucDay, chenh, ketQua: ketQua + nghiThieu(m.chuaThay), muc, nguoiDay: m.nguoiDay })
+  }
+  if (tietNgoaiMon) dong.push({ ma: 'NGOAI_MON', ten: 'Cán bộ quản lý, Tổng phụ trách Đội dạy', loai: 'NGOAI_MON', tuDay: tietNgoaiMon, thucDay: tietNgoaiMon, ketQua: laTh ? 'Tính vào tiết dạy thêm, buổi 2' : 'Chưa ghi dạy môn nào', muc: laTh ? '' : 'KIEM_TRA' })
+  const b2 = mon.find((m) => m.ma === BUOI_2)
+  if (b2?.tietMon) {
+    const v = r1(them - b2.tietMon)
+    dong.push({ ma: b2.ma, ten: 'Tiết buổi 2 (củng cố, tăng cường)', loai: 'BUOI_2', can: b2.tietMon, ketQua: `Các dòng trên dạy thêm ${so(them)} tiết: ${Math.abs(v) < 0.05 ? 'vừa đủ' : v > 0 ? `đủ, nhiều hơn ${so(v)} tiết` : `thiếu ${so(-v)} tiết`}`, muc: v < -0.05 ? 'THIEU' : 'DU' })
+  }
+  const t = (f: (d: DongThucDay) => number | undefined) => r1(dong.reduce((s, d) => s + (f(d) ?? 0), 0))
+  const can = t((d) => d.can), thucDay = t((d) => d.thucDay), chenh = r1(thucDay - can)
+  const tong: DongThucDay = {
+    ma: 'tong', ten: 'CỘNG TOÀN TRƯỜNG', loai: 'TONG', soNguoi: t((d) => d.soNguoi), nghiTs: t((d) => d.nghiTs) || undefined, can: can || undefined, tuDay: t((d) => d.tuDay), dayThay: t((d) => d.dayThay), thucDay,
+    chenh: can ? chenh : undefined,
+    ketQua: !can ? '' : Math.abs(chenh) < 0.05 ? 'Đủ' : chenh > 0 ? `Nhiều hơn ${so(chenh)} tiết` : `Thiếu ${so(-chenh)} tiết`,
+    muc: !can ? '' : Math.abs(chenh) < 0.05 ? 'DU' : chenh > 0 ? 'THEM' : 'THIEU',
+  }
+  return [tong, ...dong]
 }
 
 const congNghi = (ds: NguoiTt99[]) => ({
@@ -345,10 +406,10 @@ export function tinhTruongTt99(
   const theoMon = (n: NguoiTt99) => (n.nghi ? [] : n.tietTheoMon.length ? n.tietTheoMon : n.vaiTro === 'GV' && n.mon && n.tietDay ? [{ ma: n.mon, tiet: n.tietDay }] : [])
   // Cấp có khai theo môn (THCS): luôn cộng tiết từng môn của mọi người để so với tiết của môn theo số lớp - phát hiện nhập sai
   const tinhTheoMon = coKhaiMon || monKhaiTt99(bc.cap).length > 0
-  const daDay = new Map<string, { tong: number; khac: number; nguoi: NguoiDayMon[] }>()
+  const daDay = new Map<string, { tong: number; thay: number; khac: number; nguoi: NguoiDayMon[] }>()
   for (const n of nguoi) {
     for (const x of theoMon(n)) {
-      const c = daDay.get(x.ma) ?? { tong: 0, khac: 0, nguoi: [] }
+      const c = daDay.get(x.ma) ?? { tong: 0, thay: 0, khac: 0, nguoi: [] }
       const ngoai = !(n.vaiTro === 'GV' && n.mon === x.ma)
       c.tong += x.tiet || 0
       if (ngoai) c.khac += x.tiet || 0
@@ -364,14 +425,21 @@ export function tinhTruongTt99(
       if (!ma || !x.tiet) continue
       const p = x.vcId ? nguoi.find((y) => y.vc.id === x.vcId) : undefined
       const ngoai = !(p && p.vaiTro === 'GV' && p.mon === ma)
-      const c = daDay.get(ma) ?? { tong: 0, khac: 0, nguoi: [] }
+      const c = daDay.get(ma) ?? { tong: 0, thay: 0, khac: 0, nguoi: [] }
       c.tong += x.tiet
+      c.thay += x.tiet
       if (ngoai) c.khac += x.tiet
       c.nguoi.push({ ten: `${x.ten}${x.vcId ? '' : ' (ngoài trường)'} dạy thay ${vietHoaDauTu(`${n.vc.ho} ${n.vc.ten}`.trim())}`, tiet: x.tiet, ngoai, monChinh: p?.tenMon ?? 'ngoài trường' })
       daDay.set(ma, c)
     }
   }
-  const soDay = (ma: string) => (tinhTheoMon ? { dayMon: r1(daDay.get(ma)?.tong ?? 0), monKhac: r1(daDay.get(ma)?.khac ?? 0), nguoiDay: daDay.get(ma)?.nguoi ?? [] } : {})
+  const soDay = (ma: string) => {
+    const d = daDay.get(ma)
+    return {
+      nguoiDay: d?.nguoi ?? [], tuDay: r1((d?.tong ?? 0) - (d?.thay ?? 0)), dayThay: r1(d?.thay ?? 0),
+      ...(tinhTheoMon ? { dayMon: r1(d?.tong ?? 0), monKhac: r1(d?.khac ?? 0) } : {}),
+    }
+  }
 
   const mon: DongMonTt99[] = []
   for (const m of [...MON_GIANG_DAY[bc.cap].filter((x) => x.ma !== 'TONG_PHU_TRACH'), { ma: '', ten: 'Chưa phân công môn' }]) {
@@ -383,7 +451,7 @@ export function tinhTruongTt99(
     const phanCong = r1(lam.reduce((s, n) => s + (n.tietDay ?? 0) + n.tietThay, 0))
     const dungMon = lam.reduce((s, n) => s + theoMon(n).filter((x) => x.ma === m.ma).reduce((a, x) => a + (x.tiet || 0), 0) + n.nhanThay.filter((x) => x.mon === m.ma).reduce((a, x) => a + x.tiet, 0), 0)
     const dayThem = tinhTheoMon && m.ma ? r1(Math.max(0, phanCong - dungMon)) : tietMon[m.ma] == null ? 0 : r1(Math.max(0, phanCong - tietMon[m.ma]!))
-    mon.push({ ma: m.ma || 'CHUA', ten: m.ten, soNguoi: ds.length, tietMon: tietMon[m.ma], nangLuc, phanCong, dayThem, ...(m.ma ? soDay(m.ma) : {}), du: r1(nangLuc - phanCong), ...congNghi(ds) })
+    mon.push({ ma: m.ma || 'CHUA', ten: m.ten, soNguoi: ds.length, tietMon: tietMon[m.ma], nangLuc, phanCong, dayThem, ...(m.ma ? soDay(m.ma) : { tuDay: r1(lam.reduce((s, n) => s + (n.tietTheoMon.length ? 0 : n.tietDay ?? 0), 0)), dayThay: 0 }), du: r1(nangLuc - phanCong), ...congNghi(ds) })
   }
 
   const dongChung = (ma: string, ten: string): DongMonTt99 => ({ ma, ten, soNguoi: 0, tietMon: tietMon[ma], nangLuc: 0, phanCong: 0, dayThem: 0, ...soDay(ma), du: 0, ...congNghi([]) })
@@ -419,6 +487,7 @@ export function tinhTruongTt99(
   const tongTietQuyMo = r1(mon.reduce((s, m) => s + (m.tietMon ?? 0), 0))
   // Đã phân công cả trường tại thời điểm rà soát: tiết của người đang làm việc và tiết lớp của người nghỉ đã có người dạy thay
   const tongPhanCong = r1(nguoi.reduce((s, n) => s + (n.nghi ? n.nghi.daThay : (n.tietDay ?? 0)), 0))
+  const tietNgoaiMon = r1(Math.max(0, tongPhanCong - mon.reduce((s, m) => s + m.tuDay + m.dayThay, 0)))
   const dsGv = nguoi.filter((n) => n.vaiTro === 'GV')
   const dinhMucGv = TIET_TT99[bc.cap]
   const cbqlDamNhan = r1(nguoi.filter((n) => n.vaiTro !== 'GV').reduce((s, n) => s + n.dinhMuc, 0))
@@ -493,7 +562,7 @@ export function tinhTruongTt99(
     soThieu: thieu.length, tietThieu: r1(thieu.reduce((s, n) => s - (n.chenh ?? 0), 0)),
     soVuot: vuot.length, tietVuot: r1(vuot.reduce((s, n) => s + (n.chenh ?? 0), 0)),
     soVuot50: nguoi.filter((n) => n.canhBao.includes('VUOT_50')).length, soQua2: nguoi.filter((n) => n.canhBao.includes('QUA_2_NHIEM_VU')).length,
-    tongTietQuyMo, tongPhanCong, canDoi, khaiTheoMon,
+    tongTietQuyMo, tongPhanCong, tietNgoaiMon, canDoi, khaiTheoMon,
     quyTuVan, tuVanDaDung, soChuNhiem, luuY, soNghi: nghiTruong.nghiTs, canThay: nghiTruong.canThay, chuaThay: nghiTruong.chuaThay,
   }
 }

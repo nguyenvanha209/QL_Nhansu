@@ -34,52 +34,65 @@ const so = (v: number) => (v ? fmt(v) : '')
 
 interface TruongHaiTt { dv: DonVi; cap: CapHoc; kq100: KetQuaTt100; kq99?: KetQuaTruongTt99; guiTt100?: string; guiTt99?: string }
 
-/** Tổng độ rộng các cột số của cotSo */
-const RONG_SO = 84 + 70 + 90 + 80 + 72 + 110 + 90 + 96 + 64 + 64 + 84
+/** Độ rộng các cột số: có cột tiết (A, G) hay không, có cột thiếu tạm thời hay không */
+const rongSo = (coTiet: boolean, coTam: boolean) => 60 + 56 + 70 + (coTiet ? 60 + 52 : 0) + 60 + 70 + 64 + 52 + 52 + (coTam ? 60 : 0)
 
-/** Các cột số (tính bằng người) dùng chung cho bảng theo trường và bảng theo môn */
-function cotSo<T>(lay: (r: T) => SoDoiChieu | undefined): ColumnsType<T> {
+/**
+ * Các cột số (tính bằng người) dùng chung cho bảng theo trường và bảng theo môn. Bảng theo trường bỏ cột tiết (A, G) cho vừa
+ * màn hình - xem ở bảng từng môn; bảng theo môn bỏ cột thiếu tạm thời - đã ghi ở nhận xét.
+ */
+function cotSo<T>(lay: (r: T) => SoDoiChieu | undefined, coTiet: boolean, coTam: boolean): ColumnsType<T> {
   const o = (f: (s: SoDoiChieu) => React.ReactNode) => (_: unknown, r: T) => { const s = lay(r); return s ? f(s) : '' }
   return [
-    { title: <span>Giáo viên hiện có<div>(1)</div></span>, key: 'cm', width: 84, align: 'center', className: 'cm-dau', render: o((s) => fmt(s.cm)) },
+    { title: <Tooltip title="Giáo viên hiện có theo hồ sơ, kể cả người nghỉ thai sản"><span>Hiện có<div>(1)</div></span></Tooltip>, key: 'cm', width: 60, align: 'center', className: 'cm-dau', render: o((s) => fmt(s.cm)) },
     {
-      title: 'Theo Thông tư 100', className: 'cm-nhucau cm-dau', children: [
-        { title: <span>Cần<div>(2)</div></span>, key: 'dm', width: 70, align: 'center', className: 'cm-nhucau cm-dau', render: o((s) => fmt(s.dm)) },
-        { title: <span>Thừa (+) / thiếu (-)<div>(1) - (2)</div></span>, key: 'cl100', width: 90, align: 'center', className: 'cm-nhucau', render: o((s) => oChenh(s.cl100)) },
+      title: 'Thông tư 100', className: 'cm-nhucau cm-dau', children: [
+        { title: <span>Cần<div>(2)</div></span>, key: 'dm', width: 56, align: 'center', className: 'cm-nhucau cm-dau', render: o((s) => fmt(s.dm)) },
+        { title: <span>Thừa/ thiếu<div>(1)-(2)</div></span>, key: 'cl100', width: 70, align: 'center', className: 'cm-nhucau', render: o((s) => oChenh(s.cl100)) },
       ],
     },
     {
-      title: 'Theo Thông tư 99 (tiết cần dạy theo số lớp)', className: 'cm-giao cm-dau', children: [
-        { title: <Tooltip title="Tiết/tuần cần dạy theo số lớp, kể cả tiết buổi 2 (tiểu học), Giáo dục địa phương, HĐTN-HN (THCS) chia về môn"><span>Tiết cần dạy<div>(A)</div></span></Tooltip>, key: 'a', width: 80, align: 'center', className: 'cm-giao cm-dau', render: o((s) => so(s.tietCan)) },
-        { title: <Tooltip title="Tiết giảm chủ nhiệm, kiêm nhiệm, nuôi con nhỏ, quy đổi khác của giáo viên đang làm việc"><span>Tiết giảm<div>(G)</div></span></Tooltip>, key: 'g', width: 72, align: 'center', className: 'cm-giao', render: o((s) => so(s.giam)) },
-        { title: <span>Cần<div>(3) = (A + G) ÷ định mức tiết</div></span>, key: 'can', width: 110, align: 'center', className: 'cm-giao', render: o((s) => fmt(s.can)) },
-        { title: <span>Thừa (+) / thiếu (-)<div>(1) - (3)</div></span>, key: 'cl99', width: 90, align: 'center', className: 'cm-giao', render: o((s) => oChenh(s.cl99)) },
+      title: <Tooltip title="Giáo viên cần để dạy hết số tiết theo số lớp: (tiết cần dạy A + tiết giảm G) ÷ định mức tiết (24 tiểu học, 20 THCS)"><span>Thông tư 99</span></Tooltip>, className: 'cm-giao cm-dau', children: [
+        ...(coTiet ? [
+          { title: <Tooltip title="Tiết/tuần cần dạy theo số lớp, kể cả tiết buổi 2 (tiểu học), Giáo dục địa phương, HĐTN-HN (THCS) chia về môn"><span>Tiết cần dạy<div>(A)</div></span></Tooltip>, key: 'a', width: 60, align: 'center' as const, className: 'cm-giao cm-dau', render: o((s) => so(s.tietCan)) },
+          { title: <Tooltip title="Tiết giảm chủ nhiệm, kiêm nhiệm, nuôi con nhỏ, quy đổi khác của giáo viên đang làm việc"><span>Tiết giảm<div>(G)</div></span></Tooltip>, key: 'g', width: 52, align: 'center' as const, className: 'cm-giao', render: o((s) => so(s.giam)) },
+        ] : []),
+        { title: <Tooltip title="(A + G) ÷ định mức tiết"><span>Cần<div>(3)</div></span></Tooltip>, key: 'can', width: 60, align: 'center', className: coTiet ? 'cm-giao' : 'cm-giao cm-dau', render: o((s) => fmt(s.can)) },
+        { title: <span>Thừa/ thiếu<div>(1)-(3)</div></span>, key: 'cl99', width: 70, align: 'center', className: 'cm-giao', render: o((s) => oChenh(s.cl99)) },
       ],
     },
-    { title: <Tooltip title="Dương: theo tiết thực tế cần nhiều giáo viên hơn định mức TT 100; âm: định mức TT 100 nhiều hơn"><span>Độ lệch hai thông tư<div>(3) - (2)</div></span></Tooltip>, key: 'lech', width: 96, align: 'center', className: 'cm-kq cm-dau', render: o((s) => oLech(s.lech)) },
+    { title: <Tooltip title="Độ lệch hai thông tư. Dương: theo tiết thực tế cần nhiều giáo viên hơn định mức TT 100; âm: định mức TT 100 nhiều hơn"><span>Lệch<div>(3)-(2)</div></span></Tooltip>, key: 'lech', width: 64, align: 'center', className: 'cm-kq cm-dau', render: o((s) => oLech(s.lech)) },
     {
-      title: <Tooltip title="Chỉ chốt khi hai thông tư cùng thừa hoặc cùng thiếu, lấy mức nhỏ hơn; không bù trừ giữa các môn"><span>Kết luận chốt (người)</span></Tooltip>, className: 'cm-nguoi cm-dau', children: [
-        { title: 'Thừa', key: 'thua', width: 64, align: 'center', className: 'cm-nguoi cm-dau', render: o((s) => (s.thua ? <b style={{ color: MAU_THUA }}>{fmt(s.thua)}</b> : '')) },
-        { title: 'Thiếu', key: 'thieu', width: 64, align: 'center', className: 'cm-nguoi', render: o((s) => (s.thieu ? <b style={{ color: MAU_THIEU }}>{fmt(s.thieu)}</b> : '')) },
+      title: <Tooltip title="Chỉ chốt khi hai thông tư cùng thừa hoặc cùng thiếu, lấy mức nhỏ hơn; không bù trừ giữa các môn"><span>Chốt (người)</span></Tooltip>, className: 'cm-nguoi cm-dau', children: [
+        { title: 'Thừa', key: 'thua', width: 52, align: 'center', className: 'cm-nguoi cm-dau', render: o((s) => (s.thua ? <b style={{ color: MAU_THUA }}>{fmt(s.thua)}</b> : '')) },
+        { title: 'Thiếu', key: 'thieu', width: 52, align: 'center', className: 'cm-nguoi', render: o((s) => (s.thieu ? <b style={{ color: MAU_THIEU }}>{fmt(s.thieu)}</b> : '')) },
       ],
     },
-    { title: <Tooltip title="Tiết/tuần của người nghỉ thai sản chưa có người dạy thay - không tính vào thừa, thiếu"><span>Thiếu tạm thời (tiết)</span></Tooltip>, key: 'tt', width: 84, align: 'center', render: o((s) => (s.tamThieu ? <b style={{ color: MAU_THIEU }}>{fmt(s.tamThieu)}</b> : '')) },
+    ...(coTam ? [{ title: <Tooltip title="Tiết/tuần của người nghỉ thai sản chưa có người dạy thay - không tính vào thừa, thiếu"><span>Thiếu tạm (tiết)</span></Tooltip>, key: 'tt', width: 60, align: 'center' as const, render: o((s) => (s.tamThieu ? <b style={{ color: MAU_THIEU }}>{fmt(s.tamThieu)}</b> : '')) }] : []),
   ]
 }
 
 /** Bảng đối chiếu từng môn của một trường; `coHuong` chỉ bật ở tài khoản Phòng Văn hóa - Xã hội */
 function BangMonDoiChieu({ t, coHuong }: { t: TruongDoiChieu; coHuong: boolean }) {
   type Dong = { k: string; laTong: true } | (DongDoiChieu & { k: string; laTong?: false })
+  const rongNx = coHuong ? 330 : 280
   const cot: ColumnsType<Dong> = [
-    { title: 'Môn', key: 'ten', width: 170, render: (_, d) => (d.laTong ? <b>CỘNG CẢ TRƯỜNG</b> : d.ten) },
-    ...cotSo<Dong>((d) => (d.laTong ? t.tong : d)),
-    { title: 'Đối chiếu', key: 'muc', width: 120, align: 'center', render: (_, d) => (d.laTong ? '' : <Tag color={TEN_MUC_DOI_CHIEU[d.muc].mau} style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{TEN_MUC_DOI_CHIEU[d.muc].ten}</Tag>) },
-    { title: 'Nhận xét', key: 'nx', width: 330, render: (_, d) => (d.laTong ? '' : <span style={{ fontSize: 13 }}>{d.nhanXet}</span>) },
-    ...(coHuong ? [{ title: 'Hướng xử lý', key: 'huong', width: 300, render: (_: unknown, d: Dong) => (d.laTong ? '' : d.huong.map((h) => <div key={h} style={{ fontSize: 13 }}>{h}</div>)) }] : []),
+    { title: 'Môn', key: 'ten', width: 150, render: (_, d) => (d.laTong ? <b>CỘNG CẢ TRƯỜNG</b> : d.ten.replace(/^Giáo viên /, '')) },
+    ...cotSo<Dong>((d) => (d.laTong ? t.tong : d), true, false),
+    { title: 'Đối chiếu', key: 'muc', width: 86, align: 'center', render: (_, d) => (d.laTong ? '' : <Tag color={TEN_MUC_DOI_CHIEU[d.muc].mau} style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{TEN_MUC_DOI_CHIEU[d.muc].ngan}</Tag>) },
+    {
+      title: coHuong ? 'Nhận xét, hướng xử lý' : 'Nhận xét', key: 'nx', width: rongNx,
+      render: (_, d) => (d.laTong ? '' : (
+        <>
+          <div>{d.nhanXet}</div>
+          {coHuong && d.huong.length > 0 && <div style={{ color: '#1d4ed8', marginTop: 2 }}>→ {d.huong.join('; ')}</div>}
+        </>
+      )),
+    },
   ]
   return (
     <Table<Dong>
-      className="bang-mon" size="small" bordered pagination={false} rowKey="k" scroll={{ x: 170 + RONG_SO + 120 + 330 + (coHuong ? 300 : 0) }}
+      className="bang-mon bang-gon" size="small" bordered pagination={false} rowKey="k" scroll={{ x: 150 + rongSo(true, false) + 86 + rongNx }}
       rowClassName={(d) => (d.laTong ? 'rs-tong' : '')}
       dataSource={[{ k: 'tong', laTong: true }, ...t.dong.map((d) => ({ ...d, k: d.key }))]}
       columns={cot}
@@ -96,6 +109,8 @@ const CachDoc = ({ tiet }: { tiet: string }) => (
   </Text>
 )
 
+/** Nhãn gửi ngắn cho bảng tổng hợp: ngày gửi xem khi rê chuột */
+const nhanGuiGon = (ten: string, luc?: string) => <Tooltip title={luc ? `Đã gửi ${formatDate(luc)}` : 'Chưa gửi'}><Tag color={luc ? 'success' : 'warning'} style={{ marginInlineEnd: 0 }}>{ten} {luc ? '✓' : '✗'}</Tag></Tooltip>
 const nhanGui = (ten: string, luc?: string) => <Tag color={luc ? 'success' : 'warning'} style={{ marginInlineEnd: 0 }}>{ten}: {luc ? `đã gửi ${formatDate(luc)}` : 'chưa gửi'}</Tag>
 
 /**
@@ -241,16 +256,16 @@ export default function TongHopRaSoatTab() {
   ]
   const demCua = (t: DongTruong) => (laTruong(t) ? t.dem : t.dem)
   const cot: ColumnsType<DongTruong> = [
-    { title: 'STT', key: 'stt', width: 46, align: 'center', render: (_, t) => (laTruong(t) ? t.stt : '') },
-    { title: 'Trường', key: 'ten', width: 230, render: (_, t) => (laTruong(t) ? t.ten : <b>{t.ten}</b>) },
-    ...cotSo<DongTruong>((t) => (laTruong(t) ? t.tong : t.s)),
+    { title: 'STT', key: 'stt', width: 40, align: 'center', render: (_, t) => (laTruong(t) ? t.stt : '') },
+    { title: 'Trường', key: 'ten', width: 180, render: (_, t) => (laTruong(t) ? t.ten : <b>{t.ten}</b>) },
+    ...cotSo<DongTruong>((t) => (laTruong(t) ? t.tong : t.s), false, true),
     {
-      title: 'Số môn theo kết quả đối chiếu', children: THU_TU_MUC.map((m) => ({
-        title: TEN_MUC_DOI_CHIEU[m].ngan, key: m, width: m === 'CHENH' ? 80 : 72, align: 'center' as const,
+      title: 'Số môn', children: THU_TU_MUC.map((m) => ({
+        title: TEN_MUC_DOI_CHIEU[m].ngan, key: m, width: 46, align: 'center' as const,
         render: (_: unknown, t: DongTruong) => { const v = demCua(t)[m]; return v ? (m === 'KHOP' ? v : <Tag color={TEN_MUC_DOI_CHIEU[m].mau} style={{ marginInlineEnd: 0 }}>{v}</Tag>) : '' },
       })),
     },
-    { title: 'Tình trạng gửi', key: 'gui', width: 170, render: (_, t) => (laTruong(t) ? <Space direction="vertical" size={2}>{nhanGui('TT 100', ketQua.find((x) => x.dv.id === t.id)?.guiTt100)}{nhanGui('TT 99', ketQua.find((x) => x.dv.id === t.id)?.guiTt99)}</Space> : '') },
+    { title: 'Đã gửi', key: 'gui', width: 96, render: (_, t) => (laTruong(t) ? <Space direction="vertical" size={2}>{nhanGuiGon('TT 100', ketQua.find((x) => x.dv.id === t.id)?.guiTt100)}{nhanGuiGon('TT 99', ketQua.find((x) => x.dv.id === t.id)?.guiTt99)}</Space> : '') },
   ]
   return (
     <>
@@ -260,7 +275,7 @@ export default function TongHopRaSoatTab() {
         <>
           <TomTat s={tongPhuong} dem={demPhuong} />
           <Table<DongTruong>
-            className="bang-mon" size="small" bordered pagination={false} rowKey="k" scroll={{ x: 48 + 46 + 230 + RONG_SO + 80 + 72 * 3 + 170 }}
+            className="bang-mon bang-gon" size="small" bordered pagination={false} rowKey="k" scroll={{ x: 48 + 40 + 180 + rongSo(false, true) + 46 * 4 + 96 }}
             rowClassName={(t) => (t.loai === 'TONG' ? 'rs-tong' : t.loai === 'CAP' ? 'rs-nhom' : '')}
             dataSource={ds}
             columns={cot}

@@ -249,3 +249,9 @@ thead.tieu-de-ghim > tr:last-child > th { box-shadow: 0 2px 4px rgba(15, 23, 42,
 .bang-mon th.cm-kq.cm-dau, .bang-mon td.cm-kq.cm-dau { border-inline-start: 2px solid #22c55e !important; }
 .bang-mon th.cm-nguoi.cm-dau, .bang-mon td.cm-nguoi.cm-dau { border-inline-start: 2px solid #8b5cf6 !important; }
 .bang-mon .ant-table-tbody > tr:not(.rs-tong) > td.cm-kq { background: #f9fefb; }
+
+/* Bảng gọn cho các biểu tổng hợp: chữ nhỏ hơn, ô sát hơn để vừa màn hình */
+.bang-gon .ant-table { font-size: 13px; }
+.bang-gon .ant-table-thead > tr > th, .bang-gon .ant-table-tbody > tr > td, .bang-gon .ant-table-summary td { padding: 4px 6px !important; line-height: 1.35; }
+.bang-gon .ant-table-thead > tr > th { font-size: 12.5px; }
+.bang-gon .ant-tag { font-size: 12px; line-height: 18px; padding-inline: 5px; }

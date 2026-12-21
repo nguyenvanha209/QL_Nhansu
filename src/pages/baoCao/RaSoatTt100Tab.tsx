@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Steps, Switch, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Progress, Select, Space, Steps, Switch, Table, Tabs, Tag, Tooltip, Typography } from 'antd'
 import { FileExcelOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '@/hooks/useAuth'
@@ -57,14 +57,14 @@ function BangChiTiet({ kq }: { kq: KetQuaTt100 }) {
   rows.push({ k: 'tong', laNhom: true, ten: 'CỘNG (I + II + III)', dm: kq.tong.dm, dmCu: kq.tong.dmCu, cm: kq.tong.cm, cl: kq.tong.cl })
   ;(['QUAN_LY', 'GIAO_VIEN', 'HO_TRO', 'NGOAI'] as NhomTt100[]).forEach(nhomDs)
   const columns: ColumnsType<DongHien> = [
-    { title: 'Vị trí', dataIndex: 'ten', width: 300, render: (v, d) => (d.laNhom ? <b>{v}</b> : d.cha && !d.danhSo ? <span className="rs-con">{v}</span> : v) },
-    { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : d.nhom === 'NGOAI' || d.dmChung ? '-' : d.cha ? fmt(v) : <b>{fmt(v)}</b>) },
-    { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : v == null ? '-' : fmt(v)) },
+    { title: 'Vị trí', dataIndex: 'ten', width: 220, render: (v, d) => (d.laNhom ? <b>{v}</b> : d.cha && !d.danhSo ? <span className="rs-con">{v}</span> : v) },
+    { title: 'Định mức TT 100', dataIndex: 'dm', width: 64, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : d.nhom === 'NGOAI' || d.dmChung ? '-' : d.cha ? fmt(v) : <b>{fmt(v)}</b>) },
+    { title: 'Định mức cũ', dataIndex: 'dmCu', width: 60, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : v == null ? '-' : fmt(v)) },
     {
-      title: 'Có mặt', dataIndex: 'cm', width: 110, align: 'center',
-      render: (v, d) => (d.laNhom && d.k !== 'tong' && d.k !== 'toan' ? '' : v == null ? '-' : <span>{fmt(v)}{d.cmVC != null && d.cm != null && d.cm > 0 && <><br /><Text type="secondary" style={{ fontSize: 12 }}>BC {fmt(d.cmVC)} · HĐ {fmt(d.cmHD)}</Text></>}</span>),
+      title: 'Có mặt', dataIndex: 'cm', width: 76, align: 'center',
+      render: (v, d) => (d.laNhom && d.k !== 'tong' && d.k !== 'toan' ? '' : v == null ? '-' : <span>{fmt(v)}{d.cmVC != null && d.cm != null && d.cm > 0 && <><br /><Text type="secondary" style={{ fontSize: 11 }}>BC {fmt(d.cmVC)} · HĐ {fmt(d.cmHD)}</Text></>}</span>),
     },
-    { title: 'Thừa (+) / thiếu (-)', dataIndex: 'cl', width: 120, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : oChenhLech(v ?? null)) },
+    { title: 'Thừa (+) / thiếu (-)', dataIndex: 'cl', width: 70, align: 'center', render: (v, d) => (d.laNhom && d.k !== 'tong' ? '' : oChenhLech(v ?? null)) },
     {
       title: 'Căn cứ', dataIndex: 'canCu',
       render: (v, d) => (d.laNhom ? '' : <span>{v}{d.luuY && <><br /><Text type="warning" style={{ fontSize: 12 }}>{d.luuY}</Text></>}</span>),
@@ -72,7 +72,7 @@ function BangChiTiet({ kq }: { kq: KetQuaTt100 }) {
   ]
   return (
     <>
-      <Table<DongHien> size="small" bordered pagination={false} rowKey="k" dataSource={rows} columns={columns} scroll={{ x: 900 }}
+      <Table<DongHien> className="bang-gon" size="small" bordered pagination={false} rowKey="k" dataSource={rows} columns={columns} scroll={{ x: 790 }}
         rowClassName={(d) => (d.laNhom ? 'rs-nhom' : '')} />
       {kq.ghiChu.map((g, i) => <Text key={i} type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>* {g}</Text>)}
       
@@ -133,28 +133,28 @@ function BieuTongHopCap({ ds }: { ds: TongHopCap[] }) {
     }
     return (
       <Table<DongHien>
-        size="small" bordered pagination={false} rowKey="k" dataSource={dong} scroll={{ x: 680 + theoTruong.length * 190 }} sticky={{ offsetHeader: 0 }}
+        className="bang-gon" size="small" bordered pagination={false} rowKey="k" dataSource={dong} scroll={{ x: 490 + theoTruong.length * 144 }} sticky={{ offsetHeader: 0 }}
         rowClassName={(d) => (d.laNhom ? 'rs-nhom' : d.k === 'tong' || d.k === 'toan' ? 'rs-tong' : '')}
         columns={[
-          { title: 'Vị trí', dataIndex: 'ten', width: 300, fixed: 'left', render: (v, d) => (d.laNhom || d.k === 'tong' || d.k === 'toan' ? <b>{v}</b> : d.cha && !d.danhSo ? <span className="rs-con">{v}</span> : v) },
+          { title: 'Vị trí', dataIndex: 'ten', width: 220, fixed: 'left', render: (v, d) => (d.laNhom || d.k === 'tong' || d.k === 'toan' ? <b>{v}</b> : d.cha && !d.danhSo ? <span className="rs-con">{v}</span> : v) },
           {
-            title: `Toàn cấp (${c.soTruong} trường)`, key: 'toanCap', align: 'center' as const,
+            title: `Toàn cấp (${c.soTruong} trường)`, key: 'toanCap', align: 'center' as const, className: 'cm-nhucau cm-dau',
             children: [
-              { title: 'Định mức TT 100', dataIndex: 'dm', width: 110, align: 'center', render: (v, d) => (d.laNhom ? '' : d.nhom === 'NGOAI' || d.dmChung ? '-' : d.cha ? fmt(v) : <b>{fmt(v)}</b>) },
-              { title: 'Định mức cũ', dataIndex: 'dmCu', width: 95, align: 'center', render: (v, d) => (d.laNhom ? '' : v == null ? '-' : fmt(v)) },
+              { title: 'Định mức TT 100', dataIndex: 'dm', width: 64, align: 'center', className: 'cm-nhucau cm-dau', render: (v, d) => (d.laNhom ? '' : d.nhom === 'NGOAI' || d.dmChung ? '-' : d.cha ? fmt(v) : <b>{fmt(v)}</b>) },
+              { title: 'Định mức cũ', dataIndex: 'dmCu', width: 60, align: 'center', className: 'cm-nhucau', render: (v, d) => (d.laNhom ? '' : v == null ? '-' : fmt(v)) },
               {
-                title: 'Có mặt', dataIndex: 'cm', width: 110, align: 'center',
-                render: (v, d) => (d.laNhom ? '' : v == null ? '-' : <span>{fmt(v)}{d.cmVC != null && v > 0 && <><br /><Text type="secondary" style={{ fontSize: 12 }}>BC {fmt(d.cmVC)} · HĐ {fmt(d.cmHD)}</Text></>}</span>),
+                title: 'Có mặt', dataIndex: 'cm', width: 76, align: 'center', className: 'cm-nhucau',
+                render: (v, d) => (d.laNhom ? '' : v == null ? '-' : <span>{fmt(v)}{d.cmVC != null && v > 0 && <><br /><Text type="secondary" style={{ fontSize: 11 }}>BC {fmt(d.cmVC)} · HĐ {fmt(d.cmHD)}</Text></>}</span>),
               },
-              { title: 'Thừa (+) / thiếu (-)', dataIndex: 'cl', width: 120, align: 'center', render: (v, d) => (d.laNhom ? '' : oChenhLech(v ?? null)) },
+              { title: 'Thừa / thiếu', dataIndex: 'cl', width: 70, align: 'center', className: 'cm-nhucau', render: (v, d) => (d.laNhom ? '' : oChenhLech(v ?? null)) },
             ],
           },
           ...theoTruong.map((t, i) => ({
-            title: t.ten, key: 't' + i, align: 'center' as const,
+            title: <Tooltip title={t.ten}><span>{tenGon(t.ten)}</span></Tooltip>, key: 't' + i, align: 'center' as const, className: 'cm-dau',
             children: [
-              { title: 'ĐM', key: `t${i}dm`, width: 60, align: 'center' as const, render: (_: unknown, d: DongHien) => oTruong(t, d, 'dm') },
-              { title: 'Có mặt', key: `t${i}cm`, width: 64, align: 'center' as const, render: (_: unknown, d: DongHien) => oTruong(t, d, 'cm') },
-              { title: '±', key: `t${i}cl`, width: 64, align: 'center' as const, render: (_: unknown, d: DongHien) => oTruong(t, d, 'cl') },
+              { title: 'ĐM', key: `t${i}dm`, width: 46, align: 'center' as const, className: 'cm-dau', render: (_: unknown, d: DongHien) => oTruong(t, d, 'dm') },
+              { title: 'Có mặt', key: `t${i}cm`, width: 48, align: 'center' as const, render: (_: unknown, d: DongHien) => oTruong(t, d, 'cm') },
+              { title: '±', key: `t${i}cl`, width: 50, align: 'center' as const, render: (_: unknown, d: DongHien) => oTruong(t, d, 'cl') },
             ],
           })),
         ]}
@@ -164,12 +164,15 @@ function BieuTongHopCap({ ds }: { ds: TongHopCap[] }) {
   return (
     <Tabs
       items={[
-        { key: 'tong', label: 'Toàn phường', children: <Table size="small" bordered pagination={false} rowKey={(c) => ('soTruong' in c ? c.cap : 'TONG')} dataSource={[{ cap: 'TONG' as const }, ...ds]} columns={bangCap} scroll={{ x: 950 }} /> },
+        { key: 'tong', label: 'Toàn phường', children: <Table size="small" bordered pagination={false} rowKey={(c) => ('soTruong' in c ? c.cap : 'TONG')} dataSource={[{ cap: 'TONG' as const }, ...ds]} columns={bangCap} scroll={{ x: 950 }} className="bang-gon" /> },
         ...ds.map((c) => ({ key: c.cap, label: TEN_CAP[c.cap], children: bangViTri(c) })),
       ]}
     />
   )
 }
+
+/** Tên trường rút gọn cho tiêu đề cột hẹp: bỏ chữ "Trường", viết tắt mầm non, tiểu học; tên đầy đủ xem khi rê chuột */
+const tenGon = (ten: string) => ten.replace(/^Trường\s+/i, '').replace(/^Mầm non\s+/i, 'MN ').replace(/^Tiểu học\s+/i, 'TH ')
 
 const lietKeTruong = (ds: TruongLech[], mau: string) => (ds.length
   ? ds.map((x, i) => <span key={x.ten}>{i > 0 && '; '}{x.ten} <b style={{ color: mau }}>({fmt(x.so)})</b></span>)
@@ -181,9 +184,9 @@ const lietKeTruong = (ds: TruongLech[], mau: string) => (ds.length
  */
 function BangDieuTiet({ ds }: { ds: DieuTietCap[] }) {
   const cotViTri: ColumnsType<ViTriDieuTiet | { key: 'tong' }> = [
-    { title: 'Vị trí, môn', key: 'ten', width: 210, render: (_, v) => ('ten' in v ? v.ten : <b>CỘNG</b>) },
-    { title: 'Định mức TT 100', key: 'dm', width: 90, align: 'center', render: (_, v) => ('ten' in v ? fmt(v.dm) : '') },
-    { title: 'Có mặt', key: 'cm', width: 75, align: 'center', render: (_, v) => ('ten' in v ? fmt(v.cm) : '') },
+    { title: 'Vị trí, môn', key: 'ten', width: 170, render: (_, v) => ('ten' in v ? v.ten : <b>CỘNG</b>) },
+    { title: 'Định mức TT 100', key: 'dm', width: 64, align: 'center', render: (_, v) => ('ten' in v ? fmt(v.dm) : '') },
+    { title: 'Có mặt', key: 'cm', width: 56, align: 'center', render: (_, v) => ('ten' in v ? fmt(v.cm) : '') },
   ]
   return (
     <Tabs
@@ -193,17 +196,17 @@ function BangDieuTiet({ ds }: { ds: DieuTietCap[] }) {
         children: !c.viTri.length ? <Alert type="success" showIcon title="Không có vị trí nào thừa hoặc thiếu từ 0,5 người trở lên." /> : (
           <>
             <Table<ViTriDieuTiet | { key: 'tong' }>
-              size="small" bordered pagination={false} rowKey="key" scroll={{ x: 1150 }} style={{ marginBottom: 12 }}
+              className="bang-gon" size="small" bordered pagination={false} rowKey="key" scroll={{ x: 1002 }} style={{ marginBottom: 12 }}
               rowClassName={(v) => ('ten' in v ? '' : 'rs-tong')}
               dataSource={[{ key: 'tong' as const }, ...c.viTri]}
               columns={[
                 ...cotViTri,
-                { title: 'Thừa', key: 'thua', width: 65, align: 'center', render: (_, v) => { const x = 'ten' in v ? v.tongThua : c.tongThua; return x ? <b style={{ color: MAU_THUA }}>+{fmt(x)}</b> : '' } },
-                { title: 'Trường thừa', key: 'dsThua', width: 230, render: (_, v) => ('ten' in v ? lietKeTruong(v.thua, MAU_THUA) : '') },
-                { title: 'Thiếu', key: 'thieu', width: 65, align: 'center', render: (_, v) => { const x = 'ten' in v ? v.tongThieu : c.tongThieu; return x ? <b style={{ color: MAU_THIEU }}>-{fmt(x)}</b> : '' } },
-                { title: 'Trường thiếu', key: 'dsThieu', width: 230, render: (_, v) => ('ten' in v ? lietKeTruong(v.thieu, MAU_THIEU) : '') },
+                { title: 'Thừa', key: 'thua', width: 56, align: 'center', render: (_, v) => { const x = 'ten' in v ? v.tongThua : c.tongThua; return x ? <b style={{ color: MAU_THUA }}>+{fmt(x)}</b> : '' } },
+                { title: 'Trường thừa', key: 'dsThua', width: 200, render: (_, v) => ('ten' in v ? lietKeTruong(v.thua, MAU_THUA) : '') },
+                { title: 'Thiếu', key: 'thieu', width: 56, align: 'center', render: (_, v) => { const x = 'ten' in v ? v.tongThieu : c.tongThieu; return x ? <b style={{ color: MAU_THIEU }}>-{fmt(x)}</b> : '' } },
+                { title: 'Trường thiếu', key: 'dsThieu', width: 200, render: (_, v) => ('ten' in v ? lietKeTruong(v.thieu, MAU_THIEU) : '') },
                 {
-                  title: 'Sau điều tiết còn thiếu (cần hợp đồng, tuyển)', key: 'hd', width: 230,
+                  title: 'Sau điều tiết còn thiếu (cần hợp đồng, tuyển)', key: 'hd', width: 200,
                   render: (_, v) => ('ten' in v
                     ? (v.canHopDong ? <span><b>{v.canHopDong}</b> người: {lietKeTruong(v.conThieu, MAU_THIEU)}</span> : <Text type="secondary">-</Text>)
                     : <b>{c.canHopDong} người</b>),
@@ -213,14 +216,14 @@ function BangDieuTiet({ ds }: { ds: DieuTietCap[] }) {
             <Typography.Title level={5} style={{ marginTop: 0 }}>Gợi ý phương án điều tiết</Typography.Title>
             {c.buoc.length ? (
               <Table
-                size="small" bordered pagination={false} rowKey={(b) => `${b.viTri}|${b.tu}|${b.den}|${b.hinhThuc}`} scroll={{ x: 900 }} dataSource={c.buoc}
+                size="small" bordered pagination={false} rowKey={(b) => `${b.viTri}|${b.tu}|${b.den}|${b.hinhThuc}`} scroll={{ x: 860 }} dataSource={c.buoc} className="bang-gon"
                 columns={[
-                  { title: 'Vị trí, môn', dataIndex: 'viTri', width: 210 },
+                  { title: 'Vị trí, môn', dataIndex: 'viTri', width: 170 },
                   { title: 'Từ trường (đang thừa)', dataIndex: 'tu', width: 220 },
                   { title: 'Đến trường (đang thiếu)', dataIndex: 'den', width: 220 },
-                  { title: 'Hình thức', dataIndex: 'hinhThuc', width: 160, render: (h: keyof typeof TEN_HINH_THUC) => <Tag color={h === 'DIEU_DONG' ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>{TEN_HINH_THUC[h]}</Tag> },
-                  { title: 'Số người', dataIndex: 'so', width: 85, align: 'center', render: (v: number) => fmt(v) },
-                  { title: 'Tiết/tuần', dataIndex: 'tiet', width: 85, align: 'center', render: (v?: number) => v ?? '' },
+                  { title: 'Hình thức', dataIndex: 'hinhThuc', width: 150, render: (h: keyof typeof TEN_HINH_THUC) => <Tag color={h === 'DIEU_DONG' ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>{TEN_HINH_THUC[h]}</Tag> },
+                  { title: 'Số người', dataIndex: 'so', width: 64, align: 'center', render: (v: number) => fmt(v) },
+                  { title: 'Tiết/tuần', dataIndex: 'tiet', width: 64, align: 'center', render: (v?: number) => v ?? '' },
                 ]}
               />
             ) : <Text type="secondary">Không có vị trí nào vừa có trường thừa vừa có trường thiếu để điều tiết.</Text>}

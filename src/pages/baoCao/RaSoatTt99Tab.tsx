@@ -225,7 +225,7 @@ function BangMon({ mon, cap, tietNgoaiMon, toanCap }: { mon: DongMon[]; cap: Cap
   const o = (v?: number) => (v ? fmt(v) : '')
   return (
     <Table<DongThucDay>
-      className="bang-mon" size="small" bordered pagination={false} rowKey="ma" scroll={{ x: (toanCap ? 1330 : 1018) + (laTh ? 180 : 0) + 340 }}
+      className="bang-mon bang-gon" size="small" bordered pagination={false} rowKey="ma" scroll={{ x: 906 + (laTh ? 176 : 0) + (toanCap ? 220 : 48) }}
       expandable={!toanCap ? {
         rowExpandable: (d) => !!d.nguoiDay?.length,
         expandedRowRender: (d) => (
@@ -247,46 +247,48 @@ function BangMon({ mon, cap, tietNgoaiMon, toanCap }: { mon: DongMon[]; cap: Cap
         </Text>
       )}
       columns={[
-        { title: 'Môn', dataIndex: 'ten', width: 190 },
-        { title: 'Số giáo viên', dataIndex: 'soNguoi', width: 100, align: 'center', render: (v: number | undefined, d) => (v ? <>{v}{d.nghiTs ? <div style={{ fontSize: 12, fontWeight: 400, color: '#8c8c8c' }}>{d.nghiTs} nghỉ thai sản</div> : null}</> : '') },
+        { title: 'Môn', dataIndex: 'ten', width: 150 },
+        { title: <Tooltip title="Số giáo viên của môn, kể cả người nghỉ thai sản"><span>Số GV</span></Tooltip>, dataIndex: 'soNguoi', width: 60, align: 'center', render: (v: number | undefined, d) => (v ? <>{v}{d.nghiTs ? <div style={{ fontSize: 11, fontWeight: 400, color: '#8c8c8c' }}>{d.nghiTs} nghỉ TS</div> : null}</> : '') },
         ...(laTh ? [{
           title: 'Tiết cần dạy', className: 'cm-nhucau cm-dau',
           children: [
-            { title: <>Chương trình theo số lớp<div>(1)</div></>, dataIndex: 'chuongTrinh', className: 'cm-nhucau cm-dau', width: 110, align: 'center' as const, render: o },
-            { title: <>Tiết buổi 2<div>(2)</div></>, dataIndex: 'buoi2', className: 'cm-nhucau', width: 90, align: 'center' as const, render: (v: number | undefined, d: DongThucDay) => (v ? <Tooltip title={d.noiDungB2}>{fmt(v)}</Tooltip> : '') },
-            { title: <>Cộng<div>(A) = 1 + 2</div></>, dataIndex: 'can', className: 'cm-nhucau', width: 90, align: 'center' as const, render: (v?: number) => (v == null ? '' : <b>{fmt(v)}</b>) },
+            { title: <Tooltip title="Tiết chương trình theo số lớp"><span>Chương trình<div>(1)</div></span></Tooltip>, dataIndex: 'chuongTrinh', className: 'cm-nhucau cm-dau', width: 66, align: 'center' as const, render: o },
+            { title: <span>Buổi 2<div>(2)</div></span>, dataIndex: 'buoi2', className: 'cm-nhucau', width: 56, align: 'center' as const, render: (v: number | undefined, d: DongThucDay) => (v ? <Tooltip title={d.noiDungB2}>{fmt(v)}</Tooltip> : '') },
+            { title: <span>Cộng<div>(A)</div></span>, dataIndex: 'can', className: 'cm-nhucau', width: 60, align: 'center' as const, render: (v?: number) => (v == null ? '' : <b>{fmt(v)}</b>) },
           ],
-        }] : [{ title: <>Tiết cần dạy theo số lớp<div>(A)</div></>, dataIndex: 'can', className: 'cm-nhucau cm-dau', width: 110, align: 'center' as const, render: (v?: number) => (v == null ? '' : <b>{fmt(v)}</b>) }]),
+        }] : [{ title: <Tooltip title="Tiết cần dạy theo số lớp"><span>Tiết cần dạy<div>(A)</div></span></Tooltip>, dataIndex: 'can', className: 'cm-nhucau cm-dau', width: 66, align: 'center' as const, render: (v?: number) => (v == null ? '' : <b>{fmt(v)}</b>) }]),
         {
-          title: 'Tiết thực dạy hiện nay', className: 'cm-giao cm-dau',
+          title: 'Tiết thực dạy', className: 'cm-giao cm-dau',
           children: [
-            { title: 'Tiết được phân công', dataIndex: 'tuDay', className: 'cm-giao cm-dau', width: 100, align: 'center', render: (v?: number) => fmt(v ?? 0) },
-            { title: 'Dạy thay người nghỉ', dataIndex: 'dayThay', className: 'cm-giao', width: 100, align: 'center', render: o },
-            { title: <>Cộng<div>(B)</div></>, dataIndex: 'thucDay', className: 'cm-giao', width: 90, align: 'center', render: (v?: number) => <b>{fmt(v ?? 0)}</b> },
+            { title: <Tooltip title="Tiết được phân công của người đang làm việc"><span>Phân công</span></Tooltip>, dataIndex: 'tuDay', className: 'cm-giao cm-dau', width: 66, align: 'center', render: (v?: number) => fmt(v ?? 0) },
+            { title: <Tooltip title="Dạy thay người nghỉ thai sản"><span>Dạy thay</span></Tooltip>, dataIndex: 'dayThay', className: 'cm-giao', width: 60, align: 'center', render: o },
+            { title: <span>Cộng<div>(B)</div></span>, dataIndex: 'thucDay', className: 'cm-giao', width: 60, align: 'center', render: (v?: number) => <b>{fmt(v ?? 0)}</b> },
           ],
         },
         {
           title: 'So sánh', className: 'cm-kq cm-dau',
           children: [
-            { title: <>Chênh<div>(B - A)</div></>, dataIndex: 'chenh', className: 'cm-kq cm-dau', width: 90, align: 'center', render: (v?: number) => (v == null ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v > 0 ? MAU_THIEU : MAU_VUOT }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>) },
-            { title: 'Kết quả', dataIndex: 'ketQua', className: 'cm-kq', width: 190, render: (v: string, d) => (v ? (d.muc ? <Tag color={MAU_MUC[d.muc]} style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{v}</Tag> : <Text type="secondary">{v}</Text>) : '') },
+            { title: <span>Chênh<div>(B-A)</div></span>, dataIndex: 'chenh', className: 'cm-kq cm-dau', width: 60, align: 'center', render: (v?: number) => (v == null ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v > 0 ? MAU_THIEU : MAU_VUOT }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>) },
+            { title: 'Kết quả', dataIndex: 'ketQua', className: 'cm-kq', width: 160, render: (v: string, d) => (v ? (d.muc ? <Tag color={MAU_MUC[d.muc]} style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{v}</Tag> : <Text type="secondary">{v}</Text>) : '') },
           ],
         },
         {
-          title: <>Quy ra số giáo viên (÷ {dmTiet} tiết) so với TT 100</>, className: 'cm-nguoi cm-dau',
+          title: <Tooltip title={`Quy ra số giáo viên: (A + G) ÷ ${dmTiet} tiết, so với định mức TT 100`}><span>Quy ra giáo viên</span></Tooltip>, className: 'cm-nguoi cm-dau',
           children: [
-            { title: <Tooltip title="Chủ nhiệm, kiêm nhiệm, nuôi con nhỏ, quy đổi khác của giáo viên đang làm việc của môn">Tiết giảm<div>(G)</div></Tooltip>, dataIndex: 'giam', className: 'cm-nguoi cm-dau', width: 76, align: 'center', render: o },
-            { title: <>Giáo viên cần<div>(C) = (A + G) ÷ {dmTiet}</div></>, dataIndex: 'canGv', className: 'cm-nguoi', width: 100, align: 'center', render: (v?: number) => (v == null ? '' : <b>{fmt(v)}</b>) },
-            { title: <>Theo TT 100<div>(D)</div></>, dataIndex: 'dm100', className: 'cm-nguoi', width: 80, align: 'center', render: (v?: number) => (v == null ? '' : fmt(v)) },
+            { title: <Tooltip title="Tiết giảm chủ nhiệm, kiêm nhiệm, nuôi con nhỏ, quy đổi khác của giáo viên đang làm việc của môn"><span>Tiết giảm<div>(G)</div></span></Tooltip>, dataIndex: 'giam', className: 'cm-nguoi cm-dau', width: 52, align: 'center', render: o },
+            { title: <Tooltip title={`Giáo viên cần = (A + G) ÷ ${dmTiet}`}><span>Cần<div>(C)</div></span></Tooltip>, dataIndex: 'canGv', className: 'cm-nguoi', width: 60, align: 'center', render: (v?: number) => (v == null ? '' : <b>{fmt(v)}</b>) },
+            { title: <span>TT 100<div>(D)</div></span>, dataIndex: 'dm100', className: 'cm-nguoi', width: 56, align: 'center', render: (v?: number) => (v == null ? '' : fmt(v)) },
             {
-              title: <Tooltip title="Dương: số giáo viên cần theo tiết thực tế nhiều hơn định mức TT 100. Âm: định mức TT 100 còn dư so với tiết cần dạy">C - D</Tooltip>, dataIndex: 'chenhGv', className: 'cm-nguoi', width: 84, align: 'center',
+              title: <Tooltip title="Dương: số giáo viên cần theo tiết thực tế nhiều hơn định mức TT 100. Âm: định mức TT 100 còn dư so với tiết cần dạy"><span>C - D</span></Tooltip>, dataIndex: 'chenhGv', className: 'cm-nguoi', width: 56, align: 'center',
               render: (v?: number) => (v == null ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v > 0 ? MAU_VUOT : MAU_THIEU }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>),
             },
           ],
         },
         ...(toanCap ? [
-          { title: 'Trường có giáo viên dạy chưa đủ định mức (tiết)', key: 'truongDu', width: 180, render: (_: unknown, d: DongThucDay) => goc.get(d.ma)?.truongDu },
-          { title: 'Trường có giáo viên dạy vượt định mức (tiết)', key: 'truongVuot', width: 180, render: (_: unknown, d: DongThucDay) => goc.get(d.ma)?.truongVuot },
+          {
+            title: <Tooltip title="Trường có giáo viên của môn dạy chưa đủ (+) hoặc vượt (-) định mức, số tiết"><span>Trường dạy chưa đủ / vượt định mức (tiết)</span></Tooltip>, key: 'truong', width: 220,
+            render: (_: unknown, d: DongThucDay) => { const g = goc.get(d.ma); return <>{g?.truongDu ? <div>Chưa đủ: {g.truongDu}</div> : null}{g?.truongVuot ? <div>Vượt: {g.truongVuot}</div> : null}</> },
+          },
         ] : []),
       ]}
     />
@@ -361,7 +363,7 @@ function TongTietTheoLop({ t }: { t: TruongTt99 }) {
           children: (
             <>
               <Table<TietKhoi>
-                size="small" bordered pagination={false} rowKey="ten" scroll={{ x: laTh ? 960 : 1280 }} rowClassName={(k) => (k.ten === 'CỘNG' ? 'rs-tong' : '')}
+                className="bang-gon" size="small" bordered pagination={false} rowKey="ten" scroll={{ x: laTh ? 960 : 1280 }} rowClassName={(k) => (k.ten === 'CỘNG' ? 'rs-tong' : '')}
                 dataSource={[tong, ...khoi]}
                 columns={[
                   { title: 'Khối', dataIndex: 'ten', width: 80 }, cot('Số lớp', (k) => k.soLop, 64), cot('Tiết chương trình/lớp', (k) => k.moiLop, 96),
@@ -710,52 +712,61 @@ export default function RaSoatTt99Tab() {
         extra={<Button icon={<FileExcelOutlined />} loading={dangXuat} onClick={() => xuat(ketQua, true)}>Xuất Excel (in A4)</Button>}
       >
         <Table<DongTruong>
-          size="small" bordered pagination={false} rowKey="k" scroll={{ x: 1760 }}
+          className="bang-gon" size="small" bordered pagination={false} rowKey="k" scroll={{ x: 1230 }}
           rowClassName={(t) => (t.tong ? 'rs-tong' : '')}
           dataSource={[{ k: 'tong', tong: true }, ...ketQua.map((t) => ({ ...t, k: t.dv.id }))]}
           columns={[
-            { title: 'Trường', key: 'ten', width: 220, render: (_, t) => (t.tong ? <b>CỘNG ({ketQua.length} trường)</b> : <a onClick={() => setChiTiet(t.dv.id)}>{t.dv.ten}</a>) },
-            { title: 'Tình trạng', key: 'tt', width: 150, render: (_, t) => (t.tong ? '' : nhanTinhTrang(t)) },
-            { title: 'CBQL, giáo viên', key: 'n', width: 80, align: 'center', render: (_, t) => (t.tong ? cong((x) => x.kq.soNguoi) : t.kq.soNguoi) },
-            { title: 'Đã khai tiết dạy', key: 'dk', width: 80, align: 'center', render: (_, t) => (t.tong ? cong((x) => x.kq.daKhai) : t.kq.daKhai) },
+            { title: 'Trường', key: 'ten', width: 180, render: (_, t) => (t.tong ? <b>CỘNG ({ketQua.length} trường)</b> : <a onClick={() => setChiTiet(t.dv.id)}>{t.dv.ten}</a>) },
+            { title: 'Tình trạng', key: 'tt', width: 110, render: (_, t) => (t.tong ? '' : nhanTinhTrang(t)) },
+            { title: <Tooltip title="Số người đã khai tiết dạy / tổng CBQL, giáo viên"><span>Đã khai / tổng</span></Tooltip>, key: 'n', width: 64, align: 'center', render: (_, t) => (t.tong ? `${cong((x) => x.kq.daKhai)}/${cong((x) => x.kq.soNguoi)}` : `${t.kq.daKhai}/${t.kq.soNguoi}`) },
             {
               title: 'Tiết/tuần cả trường', children: [
-                { title: 'Theo quy mô lớp', key: 'tqm', width: 86, align: 'center', render: (_, t) => so(t.tong ? cong((x) => x.kq.tongTietQuyMo) : t.kq.tongTietQuyMo) },
-                { title: 'Đã phân công', key: 'tpc', width: 86, align: 'center', render: (_, t) => so(t.tong ? cong((x) => x.kq.tongPhanCong) : t.kq.tongPhanCong) },
+                { title: 'Theo số lớp', key: 'tqm', width: 64, align: 'center', render: (_, t) => so(t.tong ? cong((x) => x.kq.tongTietQuyMo) : t.kq.tongTietQuyMo) },
+                { title: 'Phân công', key: 'tpc', width: 64, align: 'center', render: (_, t) => so(t.tong ? cong((x) => x.kq.tongPhanCong) : t.kq.tongPhanCong) },
               ],
             },
             {
               title: 'Chưa đủ định mức', children: [
-                { title: 'Người', key: 'st', width: 70, align: 'center', render: (_, t) => (t.tong ? cong((x) => x.kq.soThieu) : t.kq.soThieu || '') },
-                { title: 'Tiết/tuần', key: 'tt2', width: 80, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.tietThieu) : t.kq.tietThieu; return v ? <b style={{ color: MAU_THIEU }}>{fmt(v)}</b> : '' } },
+                { title: 'Người', key: 'st', width: 48, align: 'center', render: (_, t) => (t.tong ? cong((x) => x.kq.soThieu) : t.kq.soThieu || '') },
+                { title: 'Tiết', key: 'tt2', width: 52, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.tietThieu) : t.kq.tietThieu; return v ? <b style={{ color: MAU_THIEU }}>{fmt(v)}</b> : '' } },
               ],
             },
             {
               title: 'Dạy vượt định mức', children: [
-                { title: 'Người', key: 'sv', width: 70, align: 'center', render: (_, t) => (t.tong ? cong((x) => x.kq.soVuot) : t.kq.soVuot || '') },
-                { title: 'Tiết/tuần', key: 'tv', width: 80, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.tietVuot) : t.kq.tietVuot; return v ? <b style={{ color: MAU_VUOT }}>{fmt(v)}</b> : '' } },
+                { title: 'Người', key: 'sv', width: 48, align: 'center', render: (_, t) => (t.tong ? cong((x) => x.kq.soVuot) : t.kq.soVuot || '') },
+                { title: 'Tiết', key: 'tv', width: 52, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.tietVuot) : t.kq.tietVuot; return v ? <b style={{ color: MAU_VUOT }}>{fmt(v)}</b> : '' } },
+                {
+                  title: <Tooltip title="Số người vượt quá 50% định mức / số người kiêm quá 02 nhiệm vụ"><span>Quá 50% / quá 02 KN</span></Tooltip>, key: 'v50', width: 70, align: 'center',
+                  render: (_, t) => {
+                    const a = t.tong ? cong((x) => x.kq.soVuot50) : t.kq.soVuot50, b = t.tong ? cong((x) => x.kq.soQua2) : t.kq.soQua2
+                    return a || b ? <Tag color="error" style={{ marginInlineEnd: 0 }}>{a || 0} / {b || 0}</Tag> : ''
+                  },
+                },
               ],
             },
-            { title: 'Vượt quá 50%', key: 'v50', width: 80, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.soVuot50) : t.kq.soVuot50; return v ? <Tag color="error" style={{ marginInlineEnd: 0 }}>{v}</Tag> : '' } },
-            { title: 'Quá 02 kiêm nhiệm', key: 'q2', width: 90, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.soQua2) : t.kq.soQua2; return v ? <Tag color="error" style={{ marginInlineEnd: 0 }}>{v}</Tag> : '' } },
             {
               title: 'Nghỉ thai sản', children: [
-                { title: 'Người', key: 'nts', width: 70, align: 'center', render: (_, t) => (t.tong ? cong((x) => x.kq.soNghi) : t.kq.soNghi) || '' },
-                { title: 'Tiết cần dạy thay', key: 'nct', width: 80, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.canThay) : t.kq.canThay; return v ? fmt(v) : '' } },
-                { title: 'Chưa có người dạy', key: 'nch', width: 90, align: 'center', render: (_, t) => { const v = t.tong ? cong((x) => x.kq.chuaThay) : t.kq.chuaThay; return v ? <b style={{ color: MAU_VUOT }}>{fmt(v)}</b> : '' } },
+                { title: 'Người', key: 'nts', width: 48, align: 'center', render: (_, t) => (t.tong ? cong((x) => x.kq.soNghi) : t.kq.soNghi) || '' },
+                {
+                  title: <Tooltip title="Tiết chưa có người dạy thay / tiết cần dạy thay"><span>Chưa có người dạy</span></Tooltip>, key: 'nch', width: 70, align: 'center',
+                  render: (_, t) => {
+                    const can = t.tong ? cong((x) => x.kq.canThay) : t.kq.canThay, chua = t.tong ? cong((x) => x.kq.chuaThay) : t.kq.chuaThay
+                    return can ? <>{chua ? <b style={{ color: MAU_VUOT }}>{fmt(chua)}</b> : '0'} / {fmt(can)}</> : ''
+                  },
+                },
               ],
             },
             {
-              title: <Tooltip title="Chỉ tính trường đã khai đủ tiết dạy. Theo quy mô lớp: tiết giáo viên phải dạy sau khi trừ giảm so với nhu cầu theo số lớp. Theo phân công: so với tiết đã giao cho giáo viên. Quy ra người theo định mức 24 tiết (tiểu học), 20 tiết (THCS)">Thừa (+) / thiếu (-) giáo viên (người)</Tooltip>,
+              title: <Tooltip title="Chỉ tính trường đã khai đủ tiết dạy. Theo số lớp: tiết giáo viên phải dạy sau khi trừ giảm so với nhu cầu theo số lớp. Theo phân công: so với tiết đã giao cho giáo viên. Quy ra người theo định mức 24 tiết (tiểu học), 20 tiết (THCS)"><span>Thừa (+) / thiếu (-) người</span></Tooltip>,
               children: [
-                { title: 'Theo quy mô lớp', key: 'cdq', width: 96, align: 'center', render: (_, t) => oNguoi(t.tong ? congCd((c) => c.theoQuyMo / c.dinhMucGv) : t.kq.canDoi.daKhaiDu ? quyNguoi(t.kq.canDoi.theoQuyMo, t.kq.canDoi.dinhMucGv) : null) },
-                { title: 'Theo phân công', key: 'cdp', width: 96, align: 'center', render: (_, t) => oNguoi(t.tong ? congCd((c) => c.theoPhanCong / c.dinhMucGv) : t.kq.canDoi.daKhaiDu ? quyNguoi(t.kq.canDoi.theoPhanCong, t.kq.canDoi.dinhMucGv) : null) },
+                { title: 'Theo số lớp', key: 'cdq', width: 64, align: 'center', render: (_, t) => oNguoi(t.tong ? congCd((c) => c.theoQuyMo / c.dinhMucGv) : t.kq.canDoi.daKhaiDu ? quyNguoi(t.kq.canDoi.theoQuyMo, t.kq.canDoi.dinhMucGv) : null) },
+                { title: 'Phân công', key: 'cdp', width: 64, align: 'center', render: (_, t) => oNguoi(t.tong ? congCd((c) => c.theoPhanCong / c.dinhMucGv) : t.kq.canDoi.daKhaiDu ? quyNguoi(t.kq.canDoi.theoPhanCong, t.kq.canDoi.dinhMucGv) : null) },
               ],
             },
-            { title: 'Văn bản của hiệu trưởng', key: 'vb', width: 170, render: (_, t) => (t.tong ? '' : vanBanCua(t.ban) || <Text type="secondary">chưa khai</Text>) },
+            { title: 'Văn bản của hiệu trưởng', key: 'vb', width: 150, render: (_, t) => (t.tong ? '' : vanBanCua(t.ban) || <Text type="secondary">chưa khai</Text>) },
             {
-              title: '', key: 'tac', width: 150, render: (_, t) => (t.tong ? '' : (
-                <Space size={4}>
+              title: '', key: 'tac', width: 82, render: (_, t) => (t.tong ? '' : (
+                <Space size={4} direction="vertical">
                   <Button size="small" onClick={() => setChiTiet(t.dv.id)}>Chi tiết</Button>
                   {laQuanTri && t.ban?.guiLuc && (
                     <Popconfirm title="Mở lại để trường sửa, gửi lại?" okText="Mở lại" cancelText="Hủy" onConfirm={() => { huyGui(dot.id, t.dv.id); message.success('Đã mở lại') }}>

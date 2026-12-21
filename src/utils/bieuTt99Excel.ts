@@ -3,7 +3,7 @@ import { type O, type TrangA4, type VungGop, ganDongTong, xuatExcelA4 } from './
 import { dauVanBan, khoiKy } from './bieuTt100Excel'
 import { vietHoaDauTu } from './helpers'
 import { khoangThang } from './nghiThaiSanTt99'
-import { type KetQuaTruongTt99, TEN_CANH_BAO, bangThucDay, monKhaiTt99, tenNhiemVu } from './cheDoTt99'
+import { type KetQuaTruongTt99, TEN_CANH_BAO, bangThucDay, giaiThichChenhTong, monKhaiTt99, tenNhiemVu } from './cheDoTt99'
 
 export interface TruongTt99In { ten: string; tenCap: string; tinhTrang: string; vanBan: string; kq: KetQuaTruongTt99 }
 
@@ -102,7 +102,7 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
     i || null, d.ten, d.soNguoi ? (d.nghiTs ? `${d.soNguoi} (${d.nghiTs} nghỉ thai sản)` : d.soNguoi) : null, ...(laTh ? [d.chuongTrinh || null, d.noiDungB2 ?? null, d.buoi2 ?? null] : []), d.can ?? null, d.tuDay ?? null, d.dayThay || null, d.thucDay ?? null, d.chenh ?? null, d.ketQua || null])))
   const e2 = dong.length - 1
   const rDoc = dong.length
-  dong.push([`(A) là số tiết cần dạy tính từ số lớp${laTh ? ', gồm tiết chương trình và tiết buổi 2 trường ghi cho môn' : ''}; (B) là số tiết đang có người dạy, gồm tiết được phân công của người đang làm việc và tiết dạy thay. Người đang nghỉ thai sản không tính tiết.`])
+  dong.push([`${giaiThichChenhTong(dsThucDay, laTh ? 'TIEU_HOC' : 'THCS').map((x) => x + ' ').join('')}(A) là số tiết cần dạy tính từ số lớp${laTh ? ', gồm tiết chương trình và tiết buổi 2 trường ghi cho môn' : ''}; (B) là số tiết đang có người dạy, gồm tiết được phân công của người đang làm việc và tiết dạy thay. Người đang nghỉ thai sản không tính tiết.`])
   const gop2: VungGop[] = [g(rDoc, 0, rDoc, N - 1)]
   for (let r = b2; r <= e2; r++) gop2.push(g(r, 1, r, 2), ...(laTh ? [] : [g(r, 3, r, 4), g(r, 6, r, 7), g(r, 8, r, 9)]))
   for (let r = rTong2; r <= e2; r++) { const v = dong[r][11]; if (typeof v === 'number' && Math.abs(v) >= 0.05) mauChu[`${r}:11`] = v > 0 ? XANH : DO }

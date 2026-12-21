@@ -13,7 +13,7 @@ import { type ChucDanhTra, KHOI, TEN_CAP, fmt, idQuyMo, soSanhTruong, tinhDinhMu
 import { CAN_CU_MAC_DINH, TIET_TT99, phanHieuMacDinh, tinhDinhMucTt100 } from '@/utils/dinhMucTt100'
 import {
   type CapPhoThong, type DongMonTt99, type KetQuaTruongTt99, type NguoiTt99,
-  type DongThucDay, NHIEM_VU_TT99, SO_TUAN_THUC_DAY, TEN_CANH_BAO, bangThucDay, monKhaiTt99, phanCongMacDinh, tenNhiemVu, tietDayThemTheoMon, tietNhiemVuMacDinh, tinhTruongTt99,
+  type DongThucDay, NHIEM_VU_TT99, SO_TUAN_THUC_DAY, TEN_CANH_BAO, bangThucDay, giaiThichChenhTong, monKhaiTt99, phanCongMacDinh, tenNhiemVu, tietDayThemTheoMon, tietNhiemVuMacDinh, tinhTruongTt99,
 } from '@/utils/cheDoTt99'
 import { type DongQuyDinh, hieuTruongQuyetDinh, thongTuAnDinh } from '@/utils/quyDinhTietTt99'
 import { BUOI_2, CBQL_DAY, NOI_DUNG_BUOI_2, type TietKhoi, MON_THEO_LOP, TIET_2_BUOI, TIET_CHUNG, congKhoi, tietMonTheoQuyMo, tietTungKhoi } from '@/utils/tietTheoQuyMo'
@@ -221,6 +221,7 @@ const MAU_MUC = { DU: 'success', THEM: 'blue', THIEU: 'error', KIEM_TRA: 'warnin
 function BangMon({ mon, cap, tietNgoaiMon, toanCap }: { mon: DongMon[]; cap: CapPhoThong; tietNgoaiMon: number; toanCap?: boolean }) {
   const ds = bangThucDay(mon, tietNgoaiMon, cap)
   if (toanCap) ds[0].ten = 'CỘNG CÁC TRƯỜNG'
+  const giaiThich = giaiThichChenhTong(ds, cap, toanCap ? 'cấp' : 'trường')
   const goc = new Map(mon.map((m) => [m.ma, m]))
   const laTh = cap === 'TIEU_HOC'
   const dmTiet = TIET_TT99[cap]
@@ -243,6 +244,7 @@ function BangMon({ mon, cap, tietNgoaiMon, toanCap }: { mon: DongMon[]; cap: Cap
       dataSource={ds}
       footer={() => (
         <Text type="secondary" style={{ fontSize: 12 }}>
+          {giaiThich.length > 0 && <div style={{ color: '#1f2937', fontSize: 13, marginBottom: 6 }}><b>Vì sao chênh lệch: </b>{giaiThich.join(' ')}</div>}
           Quy ra số giáo viên: giáo viên của môn phải dạy đủ số tiết cần dạy (A) và còn được trừ tiết giảm (G) nên số giáo viên cần (C) = (A + G) ÷ {dmTiet} tiết (TT 99).
           {' '}(D) là số giáo viên của môn theo định mức TT 100 ({laTh ? '1,5 giáo viên/lớp 2 buổi, 1,2 giáo viên/lớp 1 buổi' : '1,8 giáo viên/lớp'}, chia cho từng môn như ở thẻ "Rà soát định mức TT 100").
           {' '}C - D dương: theo tiết thực tế cần nhiều giáo viên hơn định mức TT 100; âm: định mức TT 100 còn dư.{laTh ? '' : ' Giáo dục địa phương, Hoạt động trải nghiệm không có định mức riêng: TT 100 đã chia phần dạy kiêm vào các môn nên so ở dòng cộng.'}

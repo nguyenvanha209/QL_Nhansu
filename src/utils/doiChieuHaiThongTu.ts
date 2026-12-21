@@ -97,6 +97,10 @@ function dongCuaTruong(t: TruongVao, cap: CapPhoThong, tiet: number): DongDoiChi
   const tsDung = tongTs > 0 ? trongSo : maMon.map((ma) => cua100(ma)?.dm ?? 0)
   const tongDung = tsDung.reduce((a, b) => a + b, 0)
   const phanChung = (i: number) => (tongDung > 0 ? (tietChung * tsDung[i]) / tongDung : 0)
+  // Tiểu học: cán bộ quản lý, Tổng phụ trách Đội dạy trực tiếp đỡ cho giáo viên Văn hóa phần tiết chương trình (phần họ ghi là buổi 2
+  // đã trừ khỏi tiết buổi 2 chưa ghi người dạy), nên giáo viên Văn hóa cần dạy bớt tương ứng
+  const ngoai = bang.find((d) => d.loai === 'NGOAI_MON')
+  const cbqlDo = cap === 'TIEU_HOC' && ngoai ? r1(Math.max(0, (ngoai.thucDay ?? 0) - (ngoai.can ?? 0))) : 0
 
   const maBiet = new Set(t.kq99.mon.map((m) => m.ma).filter((ma) => ma !== CHUA))
   const chuaKhai = new Set(t.kq99.nguoi.filter((n) => n.vaiTro === 'GV' && n.tietDay == null).map((n) => (n.mon && maBiet.has(n.mon) ? n.mon : CHUA)))
@@ -107,7 +111,8 @@ function dongCuaTruong(t: TruongVao, cap: CapPhoThong, tiet: number): DongDoiChi
     const m = t.kq99.mon.find((x) => x.ma === ma)
     const b = bang.find((x) => x.ma === ma)
     const chung = r1(phanChung(i))
-    const tietCan = r1((b?.can ?? 0) + chung)
+    const tru = ma === 'VAN_HOA' ? Math.min(cbqlDo, r1((b?.can ?? 0) + chung)) : 0
+    const tietCan = r1((b?.can ?? 0) + chung - tru)
     const giam = m?.giam ?? 0
     const cm = d100?.cm ?? m?.soNguoi ?? 0
     const dm = d100?.dm ?? 0
@@ -139,6 +144,7 @@ function dongCuaTruong(t: TruongVao, cap: CapPhoThong, tiet: number): DongDoiChi
       else if (muc === 'CHENH') nhanXet += ': một thông tư cho kết quả đủ - chưa đủ căn cứ kết luận thừa, thiếu'
     }
     if (chung) nhanXet += `${nhanXet ? '. ' : ''}Tiết cần dạy gồm ${so(chung)} tiết ${tenChung} chia về môn`
+    if (tru) nhanXet += `${nhanXet ? '. ' : ''}Đã trừ ${so(tru)} tiết cán bộ quản lý, Tổng phụ trách Đội dạy trực tiếp`
     if (b && (b.muc === 'THIEU' || b.muc === 'KIEM_TRA')) nhanXet += `${nhanXet ? '. ' : ''}Phân công hiện nay: ${b.ketQua}`
     if (m?.nghiTs) nhanXet += `${nhanXet ? '. ' : ''}${m.nghiTs} người nghỉ thai sản, ${m.chuaThay > 0.05 ? `còn ${so(m.chuaThay)} tiết/tuần chưa có người dạy (thiếu tạm thời)` : 'đã bố trí đủ người dạy thay'}`
     return {

@@ -10,7 +10,10 @@ export const BUOI_2 = 'BUOI_2'
 /** Công văn 4567/BGDĐT-GDPT, 5251/SGDĐT-GDMN&GDTH: 2 buổi/ngày tối thiểu 9 buổi/tuần, tương đương 32 tiết/tuần */
 export const TIET_2_BUOI = 32
 
-/** Mã người dạy của nội dung buổi 2 do cán bộ quản lý, Tổng phụ trách Đội dạy */
+/**
+ * Mã người dạy của tiết do cán bộ quản lý, Tổng phụ trách Đội dạy trực tiếp. Đây là người dạy, không phải một nội dung buổi 2:
+ * tiết của họ (chương trình hoặc buổi 2) đỡ cho giáo viên, không đứng thành nội dung riêng trong bảng nội dung buổi 2.
+ */
 export const CBQL_DAY = 'CBQL_DAY'
 /** Nội dung buổi 2 cấp tiểu học (Công văn 4567/BGDĐT-GDPT mục II.1) và môn có giáo viên đảm nhận */
 export const NOI_DUNG_BUOI_2: { ma: string; ten: string; ngan: string; mon: string }[] = [
@@ -23,7 +26,6 @@ export const NOI_DUNG_BUOI_2: { ma: string; ten: string; ngan: string; mon: stri
   { ma: 'NGHE_THUAT', ten: 'Hoạt động văn hóa, nghệ thuật (Âm nhạc, Mĩ thuật)', ngan: 'Văn hóa, nghệ thuật', mon: 'NGHE_THUAT' },
   { ma: 'THE_THAO', ten: 'Thể thao', ngan: 'Thể thao', mon: 'GDTC' },
   { ma: 'NANG_LUC_SO', ten: 'Năng lực số, trí tuệ nhân tạo (AI)', ngan: 'Năng lực số, AI', mon: 'TIN_HOC' },
-  { ma: 'CBQL', ten: 'Nội dung do cán bộ quản lý, Tổng phụ trách Đội trực tiếp dạy', ngan: 'Cán bộ quản lý, Tổng phụ trách Đội dạy', mon: CBQL_DAY },
 ]
 
 /** Phần tiết không có giáo viên riêng, giáo viên các môn cùng dạy (mã → tên dòng) */

@@ -49,20 +49,22 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
   const laCbql = (n: NguoiTt99) => n.vaiTro === 'HT' || n.vaiTro === 'PHT'
   const dsMon = monKhaiTt99(cap)
   const tenMonKhai = (ma: string) => dsMon.find((m) => m.ma === ma)?.ten ?? ma
+  // Độ rộng cột: chế độ nhập cần chỗ cho ô nhập; chế độ chỉ xem (Phòng VHXH bấm Chi tiết) co hẹp cho vừa màn hình
+  const w = (nhap: number, xem: number) => (onDoi ? nhap : xem)
   const columns: ColumnsType<DongNguoi> = [
-    { title: 'STT', key: 'stt', width: 48, align: 'center', render: (_, n, i) => (n.laTong ? '' : i) },
+    { title: 'STT', key: 'stt', width: w(48, 36), align: 'center', render: (_, n, i) => (n.laTong ? '' : i) },
     {
-      title: 'Họ và tên', key: 'ten', width: 190, fixed: 'left',
+      title: 'Họ và tên', key: 'ten', width: w(190, 150), fixed: 'left',
       render: (_, n) => (n.laTong ? <b>CỘNG ({kq.soNguoi} người)</b> : <span>{n.vc.ho} {n.vc.ten}</span>),
     },
-    { title: 'Vị trí, môn dạy', key: 'mon', width: 140, render: (_, n) => (n.laTong ? '' : n.tenMon) },
+    { title: 'Vị trí, môn dạy', key: 'mon', width: w(140, 100), render: (_, n) => (n.laTong ? '' : n.tenMon) },
     {
-      title: 'Định mức', key: 'dm', width: 78, align: 'center',
+      title: 'Định mức', key: 'dm', width: w(78, 52), align: 'center',
       render: (_, n) => (n.laTong ? fmt(tong((x) => x.dinhMuc)) : <Tooltip title={n.canCuDinhMuc}><span>{n.dinhMuc}</span></Tooltip>),
     },
     ...(dsMon.length ? [{
       title: <Tooltip title="Môn chính theo vị trí việc làm giữ nguyên. Ghi số tiết môn chính, dạy thêm môn nào thì chọn thêm môn đó và ghi số tiết - chỉ để tính tiết; cột Số tiết thực dạy tự cộng. Giáo dục địa phương, Hoạt động trải nghiệm, hướng nghiệp (kể cả sinh hoạt lớp, sinh hoạt dưới cờ) khai thành môn riêng">Môn dạy (tiết/tuần)</Tooltip>,
-      key: 'monDay', width: onDoi ? 250 : 200,
+      key: 'monDay', width: w(250, 140),
       render: (_: unknown, n: DongNguoi) => {
         if (n.laTong) return ''
         const ds = n.pc.tietTheoMon ?? []
@@ -111,7 +113,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
       },
     }] : []),
     {
-      title: 'Số tiết thực dạy', key: 'day', width: onDoi ? 88 : 76, align: 'center',
+      title: 'Số tiết thực dạy', key: 'day', width: w(88, 60), align: 'center',
       render: (_, n) => {
         if (n.laTong) return fmt(tong((x) => (x.nghi ? x.nghi.chuaThay : x.tietDay ?? 0))) // người nghỉ: chỉ cộng phần chưa có người dạy thay
         if (!onDoi) return n.tietDay == null ? <Text type="secondary">chưa khai</Text> : fmt(n.tietDay)
@@ -121,7 +123,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
     },
     ...(cap === 'TIEU_HOC' ? [{
       title: <Tooltip title="Trong Số tiết thực dạy có bao nhiêu tiết là buổi 2 (củng cố, nghệ thuật, STEM, kỹ năng sống...). Đã nằm trong Số tiết thực dạy, không cộng thêm vào Tổng">Trong đó buổi 2</Tooltip>,
-      key: 'b2', width: onDoi ? 88 : 72, align: 'center' as const,
+      key: 'b2', width: w(88, 56), align: 'center' as const,
       render: (_: unknown, n: DongNguoi) => {
         if (n.laTong) return so(tong((x) => x.tietBuoi2 ?? 0))
         if (!onDoi) return so(n.tietBuoi2 ?? 0)
@@ -129,7 +131,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
       },
     }] : []),
     {
-      title: 'Kiêm nhiệm (tiết giảm/tuần)', key: 'nv', width: onDoi ? 270 : 230,
+      title: 'Kiêm nhiệm (tiết giảm/tuần)', key: 'nv', width: w(270, 160),
       render: (_, n) => {
         if (n.laTong) return ''
         const nv = n.pc.nhiemVu ?? []
@@ -151,9 +153,9 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
         )
       },
     },
-    { title: 'Giảm kiêm nhiệm', key: 'giam', width: 76, align: 'center', render: (_, n) => (n.laTong ? so(tong((x) => x.giamKiem)) : so(n.giamKiem)) },
+    { title: 'Giảm kiêm nhiệm', key: 'giam', width: w(76, 60), align: 'center', render: (_, n) => (n.laTong ? so(tong((x) => x.giamKiem)) : so(n.giamKiem)) },
     {
-      title: 'Nuôi con dưới 12 tháng', key: 'con', width: 86, align: 'center',
+      title: 'Nuôi con dưới 12 tháng', key: 'con', width: w(86, 56), align: 'center',
       render: (_, n) => {
         if (n.laTong) return so(tong((x) => x.giamConNho))
         if (laCbql(n) || n.vc.gioiTinh !== 'NU' || n.nghi) return ''
@@ -163,7 +165,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
     },
     {
       title: <Tooltip title={`Tiết quy đổi khác tính trung bình/tuần (Điều 13): bồi dưỡng học sinh giỏi, dạy minh họa, báo cáo viên, ${cap === 'TIEU_HOC' ? 'hoạt động trải nghiệm' : 'hoạt động trải nghiệm, hướng nghiệp'} quy mô khối, trường...; tiết dạy liên trường`}>Quy đổi khác</Tooltip>,
-      key: 'khac', width: onDoi ? 88 : 72, align: 'center',
+      key: 'khac', width: w(88, 60), align: 'center',
       render: (_, n) => {
         if (n.laTong) return so(tong((x) => x.tietKhac))
         if (!onDoi) return so(n.tietKhac)
@@ -172,13 +174,13 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
     },
     {
       title: <Tooltip title="Tiết/tuần đang dạy thay người nghỉ thai sản tại thời điểm rà soát, cộng nguyên vào tổng. Khi người nghỉ đi làm lại, hiệu trưởng phân công lại và trường khai lại">Dạy thay</Tooltip>,
-      key: 'thay', width: 76, align: 'center',
+      key: 'thay', width: w(76, 56), align: 'center',
       render: (_, n) => (n.laTong ? so(tong((x) => x.tietThay)) : so(n.tietThay)),
     },
-    { title: 'Tổng', key: 'tong', width: 64, align: 'center', render: (_, n) => (n.laTong ? fmt(tong((x) => x.tong ?? 0)) : n.tong == null ? '' : <b>{fmt(n.tong)}</b>) },
-    { title: 'Vượt (+) / chưa đủ (-)', key: 'chenh', width: 84, align: 'center', render: (_, n) => (n.laTong ? oChenh(tong((x) => x.chenh ?? 0)) : oChenh(n.chenh)) },
+    { title: 'Tổng', key: 'tong', width: w(64, 52), align: 'center', render: (_, n) => (n.laTong ? fmt(tong((x) => x.tong ?? 0)) : n.tong == null ? '' : <b>{fmt(n.tong)}</b>) },
+    { title: 'Vượt (+) / chưa đủ (-)', key: 'chenh', width: w(84, 60), align: 'center', render: (_, n) => (n.laTong ? oChenh(tong((x) => x.chenh ?? 0)) : oChenh(n.chenh)) },
     {
-      title: 'Lưu ý', key: 'cb', width: 240,
+      title: 'Lưu ý', key: 'cb', width: w(240, 160),
       render: (_, n) => {
         if (n.laTong) return ''
         return (
@@ -202,7 +204,7 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
   ]
   return (
     <Table<DongNguoi>
-      size="small" bordered pagination={false} rowKey="k" scroll={{ x: (onDoi ? 1470 : 1380) + (dsMon.length ? (onDoi ? 250 : 200) : onDoi ? 88 : 72), y: onDoi ? 560 : undefined }} sticky={onDoi ? { offsetHeader: 0 } : undefined}
+      className={onDoi ? undefined : 'bang-gon'} size="small" bordered pagination={false} rowKey="k" scroll={{ x: columns.reduce((a, c) => a + (Number(c.width) || 0), 0), y: onDoi ? 560 : undefined }} sticky={onDoi ? { offsetHeader: 0 } : undefined}
       rowClassName={(n) => (n.laTong ? 'rs-tong' : '')}
       dataSource={[{ k: 'tong', laTong: true as const }, ...kq.nguoi.map((n): DongNguoi => ({ ...n, k: n.vc.id }))]}
       columns={columns}
@@ -796,7 +798,7 @@ export default function RaSoatTt99Tab() {
           Chỉ cộng các trường đã khai tiết dạy. Trường còn dư tiết ở một môn có thể cử giáo viên dạy liên trường cho trường đang dạy vượt ở môn đó; phần còn lại là nhu cầu hợp đồng. Bảng này bổ sung cho bảng điều tiết theo định mức ở thẻ "Rà soát định mức TT 100".
         </Text>
       </Card>
-      <Drawer title={tChiTiet ? `${tChiTiet.dv.ten} - chế độ làm việc TT 99` : ''} size="min(1280px, 96vw)" open={!!tChiTiet} onClose={() => setChiTiet(undefined)} destroyOnHidden>
+      <Drawer title={tChiTiet ? `${tChiTiet.dv.ten} - chế độ làm việc TT 99` : ''} size="min(1440px, 96vw)" styles={{ body: { padding: 16 } }} open={!!tChiTiet} onClose={() => setChiTiet(undefined)} destroyOnHidden>
         {tChiTiet && (
           <>
             <Space size={[8, 8]} wrap style={{ marginBottom: 8 }}>

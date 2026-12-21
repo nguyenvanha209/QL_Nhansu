@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, Button, Card, Empty, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Empty, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import { FileExcelOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '@/hooks/useAuth'
@@ -12,8 +12,8 @@ import { type CapHoc, type ChucDanhTra, KHOI, TEN_CAP, fmt, idQuyMo, laCapHoc, s
 import { type KetQuaTt100, CAN_CU_MAC_DINH, phanHieuMacDinh, tinhDinhMucTt100 } from '@/utils/dinhMucTt100'
 import { type CapPhoThong, type KetQuaTruongTt99, phanCongMacDinh, tinhTruongTt99 } from '@/utils/cheDoTt99'
 import { tietMonTheoQuyMo } from '@/utils/tietTheoQuyMo'
-import { type CapDoiChieu, type DongDoiChieu, type SoDoiChieu, type TruongDoiChieu, TEN_MUC_DOI_CHIEU, doiChieuCap } from '@/utils/doiChieuHaiThongTu'
-import { type TruongTongHopIn, xuatExcelTongHopRaSoat } from '@/utils/bieuTongHopRaSoatExcel'
+import { type CapDoiChieu, type DemMuc, type DongDoiChieu, type SoDoiChieu, type TruongDoiChieu, TEN_MUC_DOI_CHIEU, THU_TU_MUC, congDem, congSo, doiChieuCap } from '@/utils/doiChieuHaiThongTu'
+import { xuatExcelTongHopRaSoat } from '@/utils/bieuTongHopRaSoatExcel'
 import { type CanCuTruong, hanTt99Cua, idXacNhan } from '@/types/raSoatTt100'
 import type { PhanCongGv } from '@/types/cheDoTt99'
 import type { DonVi } from '@/types/donVi'
@@ -28,31 +28,42 @@ const oChenh = (v: number) => {
   if (Math.abs(v) < 0.05) return '0'
   return <b style={{ color: v > 0 ? MAU_THUA : MAU_THIEU }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>
 }
+/** Độ lệch giữa hai thông tư: tô đậm khi từ 01 người */
+const oLech = (v: number) => (Math.abs(v) < 0.05 ? '0' : <span style={Math.abs(v) >= 1 ? { fontWeight: 700, color: '#b45309' } : undefined}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</span>)
 const so = (v: number) => (v ? fmt(v) : '')
 
 interface TruongHaiTt { dv: DonVi; cap: CapHoc; kq100: KetQuaTt100; kq99?: KetQuaTruongTt99; guiTt100?: string; guiTt99?: string }
 
-/** Các cột số dùng chung cho bảng theo trường và bảng theo môn */
+/** Tổng độ rộng các cột số của cotSo */
+const RONG_SO = 84 + 70 + 90 + 80 + 72 + 110 + 90 + 96 + 64 + 64 + 84
+
+/** Các cột số (tính bằng người) dùng chung cho bảng theo trường và bảng theo môn */
 function cotSo<T>(lay: (r: T) => SoDoiChieu | undefined): ColumnsType<T> {
   const o = (f: (s: SoDoiChieu) => React.ReactNode) => (_: unknown, r: T) => { const s = lay(r); return s ? f(s) : '' }
   return [
+    { title: <span>Giáo viên hiện có<div>(1)</div></span>, key: 'cm', width: 84, align: 'center', className: 'cm-dau', render: o((s) => fmt(s.cm)) },
     {
-      title: 'Thông tư 100 (người)', children: [
-        { title: 'Giáo viên cần', key: 'dm', width: 80, align: 'center', render: o((s) => so(s.dm)) },
-        { title: 'Có mặt', key: 'cm', width: 70, align: 'center', render: o((s) => so(s.cm)) },
-        { title: 'Thừa (+) / thiếu (-)', key: 'cl', width: 90, align: 'center', render: o((s) => oChenh(s.cl)) },
+      title: 'Theo Thông tư 100', className: 'cm-nhucau cm-dau', children: [
+        { title: <span>Cần<div>(2)</div></span>, key: 'dm', width: 70, align: 'center', className: 'cm-nhucau cm-dau', render: o((s) => fmt(s.dm)) },
+        { title: <span>Thừa (+) / thiếu (-)<div>(1) - (2)</div></span>, key: 'cl100', width: 90, align: 'center', className: 'cm-nhucau', render: o((s) => oChenh(s.cl100)) },
       ],
     },
     {
-      title: 'Thông tư 99 (tiết/tuần)', children: [
-        { title: 'Tiết của môn', key: 'tm', width: 80, align: 'center', render: o((s) => so(s.tietMon)) },
-        { title: 'Tiết phải dạy sau khi trừ giảm', key: 'nl', width: 100, align: 'center', render: o((s) => so(s.nangLuc)) },
-        { title: 'Tiết đã phân công', key: 'pc', width: 90, align: 'center', render: o((s) => so(s.phanCong)) },
-        { title: 'Còn dư (+) / dạy vượt (-)', key: 'du', width: 100, align: 'center', render: o((s) => oChenh(s.du)) },
-        { title: 'Quy ra người', key: 'dn', width: 80, align: 'center', render: o((s) => oChenh(s.duNguoi)) },
-        { title: 'Thiếu tạm thời (nghỉ thai sản)', key: 'tt', width: 110, align: 'center', render: o((s) => (s.tamThieu ? <b style={{ color: MAU_THIEU }}>{fmt(s.tamThieu)}</b> : '')) },
+      title: 'Theo Thông tư 99 (tiết cần dạy theo số lớp)', className: 'cm-giao cm-dau', children: [
+        { title: <Tooltip title="Tiết/tuần cần dạy theo số lớp, kể cả tiết buổi 2 (tiểu học), Giáo dục địa phương, HĐTN-HN (THCS) chia về môn"><span>Tiết cần dạy<div>(A)</div></span></Tooltip>, key: 'a', width: 80, align: 'center', className: 'cm-giao cm-dau', render: o((s) => so(s.tietCan)) },
+        { title: <Tooltip title="Tiết giảm chủ nhiệm, kiêm nhiệm, nuôi con nhỏ, quy đổi khác của giáo viên đang làm việc"><span>Tiết giảm<div>(G)</div></span></Tooltip>, key: 'g', width: 72, align: 'center', className: 'cm-giao', render: o((s) => so(s.giam)) },
+        { title: <span>Cần<div>(3) = (A + G) ÷ định mức tiết</div></span>, key: 'can', width: 110, align: 'center', className: 'cm-giao', render: o((s) => fmt(s.can)) },
+        { title: <span>Thừa (+) / thiếu (-)<div>(1) - (3)</div></span>, key: 'cl99', width: 90, align: 'center', className: 'cm-giao', render: o((s) => oChenh(s.cl99)) },
       ],
     },
+    { title: <Tooltip title="Dương: theo tiết thực tế cần nhiều giáo viên hơn định mức TT 100; âm: định mức TT 100 nhiều hơn"><span>Độ lệch hai thông tư<div>(3) - (2)</div></span></Tooltip>, key: 'lech', width: 96, align: 'center', className: 'cm-kq cm-dau', render: o((s) => oLech(s.lech)) },
+    {
+      title: <Tooltip title="Chỉ chốt khi hai thông tư cùng thừa hoặc cùng thiếu, lấy mức nhỏ hơn; không bù trừ giữa các môn"><span>Kết luận chốt (người)</span></Tooltip>, className: 'cm-nguoi cm-dau', children: [
+        { title: 'Thừa', key: 'thua', width: 64, align: 'center', className: 'cm-nguoi cm-dau', render: o((s) => (s.thua ? <b style={{ color: MAU_THUA }}>{fmt(s.thua)}</b> : '')) },
+        { title: 'Thiếu', key: 'thieu', width: 64, align: 'center', className: 'cm-nguoi', render: o((s) => (s.thieu ? <b style={{ color: MAU_THIEU }}>{fmt(s.thieu)}</b> : '')) },
+      ],
+    },
+    { title: <Tooltip title="Tiết/tuần của người nghỉ thai sản chưa có người dạy thay - không tính vào thừa, thiếu"><span>Thiếu tạm thời (tiết)</span></Tooltip>, key: 'tt', width: 84, align: 'center', render: o((s) => (s.tamThieu ? <b style={{ color: MAU_THIEU }}>{fmt(s.tamThieu)}</b> : '')) },
   ]
 }
 
@@ -60,21 +71,30 @@ function cotSo<T>(lay: (r: T) => SoDoiChieu | undefined): ColumnsType<T> {
 function BangMonDoiChieu({ t, coHuong }: { t: TruongDoiChieu; coHuong: boolean }) {
   type Dong = { k: string; laTong: true } | (DongDoiChieu & { k: string; laTong?: false })
   const cot: ColumnsType<Dong> = [
-    { title: 'Môn', key: 'ten', width: 220, fixed: 'left', render: (_, d) => (d.laTong ? <b>CỘNG</b> : d.ten) },
+    { title: 'Môn', key: 'ten', width: 170, render: (_, d) => (d.laTong ? <b>CỘNG CẢ TRƯỜNG</b> : d.ten) },
     ...cotSo<Dong>((d) => (d.laTong ? t.tong : d)),
-    { title: 'Đối chiếu', key: 'muc', width: 140, align: 'center', render: (_, d) => (d.laTong ? '' : <Tag color={TEN_MUC_DOI_CHIEU[d.muc].mau} style={{ marginInlineEnd: 0 }}>{TEN_MUC_DOI_CHIEU[d.muc].ten}</Tag>) },
-    { title: 'Nhận xét', key: 'nx', width: 320, render: (_, d) => (d.laTong ? '' : d.nhanXet) },
-    ...(coHuong ? [{ title: 'Hướng xử lý', key: 'huong', width: 340, render: (_: unknown, d: Dong) => (d.laTong ? '' : d.huong.map((h) => <div key={h}>{h}</div>)) }] : []),
+    { title: 'Đối chiếu', key: 'muc', width: 120, align: 'center', render: (_, d) => (d.laTong ? '' : <Tag color={TEN_MUC_DOI_CHIEU[d.muc].mau} style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{TEN_MUC_DOI_CHIEU[d.muc].ten}</Tag>) },
+    { title: 'Nhận xét', key: 'nx', width: 330, render: (_, d) => (d.laTong ? '' : <span style={{ fontSize: 13 }}>{d.nhanXet}</span>) },
+    ...(coHuong ? [{ title: 'Hướng xử lý', key: 'huong', width: 300, render: (_: unknown, d: Dong) => (d.laTong ? '' : d.huong.map((h) => <div key={h} style={{ fontSize: 13 }}>{h}</div>)) }] : []),
   ]
   return (
     <Table<Dong>
-      size="small" bordered pagination={false} rowKey="k" scroll={{ x: 'max-content' }}
+      className="bang-mon" size="small" bordered pagination={false} rowKey="k" scroll={{ x: 170 + RONG_SO + 120 + 330 + (coHuong ? 300 : 0) }}
       rowClassName={(d) => (d.laTong ? 'rs-tong' : '')}
       dataSource={[{ k: 'tong', laTong: true }, ...t.dong.map((d) => ({ ...d, k: d.key }))]}
       columns={cot}
     />
   )
 }
+
+/** Giải thích cách đọc: số nào lấy từ đâu, thế nào là khớp, cùng chiều, ngược chiều */
+const CachDoc = ({ tiet }: { tiet: string }) => (
+  <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
+    (1) Giáo viên hiện có theo hồ sơ (kể cả người nghỉ thai sản). (2) Định mức giáo viên của môn theo TT 100. (3) Giáo viên cần để dạy hết số tiết theo số lớp: (tiết cần dạy A + tiết giảm G) ÷ định mức tiết ({tiet}).
+    {' '}<b>Khớp</b>: hai thông tư chênh nhau dưới 01 người và không ngược chiều. <b>Khác mức</b>: không ngược chiều nhưng hai thông tư chênh nhau từ 01 người (cùng thừa, cùng thiếu, hoặc một thông tư đủ). <b>Ngược chiều</b>: một thông tư thừa, một thông tư thiếu - rà lại hồ sơ, phân công trước khi kết luận.
+    {' '}<b>Kết luận chốt</b>: lấy mức nhỏ hơn khi hai thông tư cùng chiều, từ 0,5 người; thừa, thiếu tính riêng từng môn, không bù trừ.
+  </Text>
+)
 
 const nhanGui = (ten: string, luc?: string) => <Tag color={luc ? 'success' : 'warning'} style={{ marginInlineEnd: 0 }}>{ten}: {luc ? `đã gửi ${formatDate(luc)}` : 'chưa gửi'}</Tag>
 
@@ -136,7 +156,8 @@ export default function TongHopRaSoatTab() {
       const ban = phanCongs.find((p) => p.id === idXacNhan(dot.id, dv.id))
       const khai: Record<string, PhanCongGv> = {}
       for (const v of nhanSu) khai[v.id] = ban?.gv?.[v.id] ?? phanCongMacDinh(v)
-      const kq99 = tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, nhanSu, layCd, khai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') })
+      const gv100 = Object.fromEntries(kq100.dong.filter((d) => d.cha === 'GV' && d.key.startsWith('GV__') && !d.dmChung).map((d) => [d.key.slice(4), d.dm]))
+      const kq99 = tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, nhanSu, layCd, khai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') }, ban?.buoi2, gv100)
       return { dv, cap, kq100, kq99, guiTt100: xn?.guiLuc, guiTt99: ban?.guiLuc }
     })
   }, [dot, truongs, quyMos, vienChucs, xacNhans, phanCongs, layCd])
@@ -151,21 +172,14 @@ export default function TongHopRaSoatTab() {
     return <Empty description={capPhuong ? 'Chưa có đợt rà soát. Mở đợt ở thẻ "Rà soát định mức TT 100" - đợt dùng chung cho cả hai thông tư.' : 'Chưa có đợt rà soát nào được mở.'} />
   }
 
+  const guiCua = (id: string) => {
+    const t = ketQua.find((x) => x.dv.id === id)
+    return [t?.guiTt100 ? '' : 'chưa xác nhận TT 100', t?.guiTt99 ? '' : 'chưa gửi TT 99'].filter(Boolean).join(', ') || 'Đã gửi cả hai'
+  }
   const xuat = async () => {
     setDangXuat(true)
     try {
-      const gui = (luc?: string) => (luc ? `Đã gửi ${formatDate(luc)}` : 'Chưa gửi')
-      const tongHop: TruongTongHopIn[] | undefined = capPhuong ? ketQua.map((t) => {
-        const dc = caps.find((c) => c.cap === t.cap)?.truong.find((x) => x.id === t.dv.id)
-        return {
-          ten: t.dv.ten, tenCap: TEN_CAP[t.cap], dm: t.kq100.tong.dm, cm: t.kq100.tong.cm, cl: t.kq100.tong.cl, guiTt100: gui(t.guiTt100),
-          tt99: t.kq99 && dc ? {
-            soNguoi: t.kq99.soNguoi, soThieu: t.kq99.soThieu, tietThieu: t.kq99.tietThieu, soVuot: t.kq99.soVuot, tietVuot: t.kq99.tietVuot, gui: gui(t.guiTt99),
-            soKhop: dc.dong.filter((d) => d.muc === 'KHOP').length, soLech: dc.soLech, soChuaDu: dc.soChuaDu,
-          } : undefined,
-        }
-      }) : undefined
-      await xuatExcelTongHopRaSoat(tongHop, caps.map((c) => ({ ...c, tenCap: TEN_CAP[c.cap] })), dot.namHoc, truongPhongVhxh, coHuong)
+      await xuatExcelTongHopRaSoat(caps.map((c) => ({ ...c, tenCap: TEN_CAP[c.cap] })), guiCua, dot.namHoc, truongPhongVhxh, capPhuong, coHuong)
     } finally {
       setDangXuat(false)
     }
@@ -182,10 +196,10 @@ export default function TongHopRaSoatTab() {
   const gioiThieu = (
     <Alert
       type="info" showIcon style={{ marginBottom: 12 }}
-      title="Đối chiếu kết quả rà soát Thông tư 100 và Thông tư 99 theo từng môn (Công văn 8740/SGDĐT-TCCB)"
+      title="Thừa, thiếu giáo viên qua rà soát Thông tư 100 và Thông tư 99 (Công văn 8740/SGDĐT-TCCB) - mọi số tính bằng người"
       description={<>
-        Thông tư 100 cho biết trường <b>cần</b> bao nhiêu giáo viên của môn (tổng tiết của môn ÷ định mức tiết); Thông tư 99 cho biết giáo viên của môn <b>đang dạy</b> bao nhiêu tiết so với số tiết phải dạy.
-        Hai kết quả cùng chiều thì ghi <b>Khớp</b>. Ghi <b>Lệch</b> khi giáo viên của môn đang dạy nhiều hơn hoặc ít hơn số tiết của môn quá 04 tiết (hoặc 10%), hoặc Thông tư 100 cho kết quả thừa mà thực dạy lại vượt giờ (và ngược lại) - khi đó cần rà lại môn dạy ghi trong hồ sơ và bảng phân công.
+        Mỗi môn có ba con số: giáo viên <b>hiện có</b> (1), giáo viên <b>cần theo TT 100</b> (2) - định mức của môn, và giáo viên <b>cần theo TT 99</b> (3) - số người phải có để dạy hết số tiết theo số lớp, đã cộng tiết giảm chủ nhiệm, kiêm nhiệm.
+        Từ đó có thừa, thiếu theo từng thông tư, <b>độ lệch</b> giữa hai thông tư (3) - (2), và <b>kết luận chốt</b> khi hai thông tư cùng chiều. Môn ngược chiều (một thông tư thừa, một thông tư thiếu) phải rà lại hồ sơ, phân công trước khi kết luận.
         Số liệu lấy theo bản trường đã lưu; trường mầm non không thuộc Thông tư 99 nên chỉ có ở thẻ "Rà soát định mức TT 100".
       </>}
     />
@@ -193,62 +207,86 @@ export default function TongHopRaSoatTab() {
 
   // Tài khoản trường: chỉ bảng đối chiếu của trường mình, không có hướng xử lý
   if (!capPhuong) {
-    const t = caps.flatMap((c) => c.truong).find((x) => x.id === scopeDonViId)
+    const c = caps.find((x) => x.truong.some((y) => y.id === scopeDonViId))
+    const t = c?.truong.find((x) => x.id === scopeDonViId)
     const goc = ketQua.find((x) => x.dv.id === scopeDonViId)
-    if (!t || !goc) return <>{chonDot}<Alert type="warning" showIcon title="Đơn vị của tài khoản không phải trường tiểu học, THCS nên không có phần đối chiếu với Thông tư 99." /></>
+    if (!t || !goc || !c) return <>{chonDot}<Alert type="warning" showIcon title="Đơn vị của tài khoản không phải trường tiểu học, THCS nên không có phần đối chiếu với Thông tư 99." /></>
     return (
       <>
         {chonDot}
         {gioiThieu}
-        <Card size="small" title={`${t.ten} - đối chiếu theo từng môn`} extra={<Space size={4}>{nhanGui('TT 100', goc.guiTt100)}{nhanGui('TT 99', goc.guiTt99)}</Space>}>
+        <Card size="small" title={`${t.ten} - thừa, thiếu giáo viên theo từng môn`} extra={<Space size={4}>{nhanGui('TT 100', goc.guiTt100)}{nhanGui('TT 99', goc.guiTt99)}</Space>}>
+          <TomTat s={t.tong} dem={t.dem} />
           <BangMonDoiChieu t={t} coHuong={false} />
-          <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
-            Môn ghi "Lệch" thì trường kiểm tra môn dạy của từng giáo viên ở thẻ "Phân công môn giảng dạy" và tiết dạy đã khai ở thẻ "Rà soát chế độ làm việc TT 99", sửa cho đúng rồi gửi lại.
+          <CachDoc tiet={`${c.tiet} tiết`} />
+          <Text type="secondary" style={{ display: 'block', marginTop: 4, fontSize: 13 }}>
+            Môn ngược chiều thì trường kiểm tra môn dạy của từng giáo viên ở thẻ "Phân công môn giảng dạy", tiết giảm và tiết dạy đã khai ở thẻ "Rà soát chế độ làm việc TT 99", sửa cho đúng rồi gửi lại.
           </Text>
         </Card>
       </>
     )
   }
 
-  type DongTruong = { k: string; laTong: true } | (TruongDoiChieu & { k: string; laTong?: false })
+  // Tài khoản phường: một bảng - tổng chung, từng cấp, từng trường (bấm + xem từng môn)
+  type DongTruong = { k: string; loai: 'TONG' | 'CAP'; ten: string; s: SoDoiChieu; dem: DemMuc } | (TruongDoiChieu & { k: string; loai: 'TRUONG'; stt: number })
+  const laTruong = (t: DongTruong): t is TruongDoiChieu & { k: string; loai: 'TRUONG'; stt: number } => t.loai === 'TRUONG'
+  const tongPhuong = congSo(caps.map((c) => c.tong))
+  const demPhuong = congDem(caps.map((c) => c.dem))
+  const ds: DongTruong[] = [
+    { k: 'tong', loai: 'TONG', ten: 'CỘNG TOÀN PHƯỜNG', s: tongPhuong, dem: demPhuong },
+    ...caps.flatMap((c, i): DongTruong[] => [
+      { k: c.cap, loai: 'CAP', ten: `${['I', 'II'][i]}. ${TEN_CAP[c.cap].toUpperCase()} (${c.truong.length} trường, ${c.tiet} tiết/tuần)`, s: c.tong, dem: c.dem },
+      ...c.truong.map((t, k) => ({ ...t, k: t.id, loai: 'TRUONG' as const, stt: k + 1 })),
+    ]),
+  ]
+  const demCua = (t: DongTruong) => (laTruong(t) ? t.dem : t.dem)
+  const cot: ColumnsType<DongTruong> = [
+    { title: 'STT', key: 'stt', width: 46, align: 'center', render: (_, t) => (laTruong(t) ? t.stt : '') },
+    { title: 'Trường', key: 'ten', width: 230, render: (_, t) => (laTruong(t) ? t.ten : <b>{t.ten}</b>) },
+    ...cotSo<DongTruong>((t) => (laTruong(t) ? t.tong : t.s)),
+    {
+      title: 'Số môn theo kết quả đối chiếu', children: THU_TU_MUC.map((m) => ({
+        title: TEN_MUC_DOI_CHIEU[m].ngan, key: m, width: m === 'CHENH' ? 80 : 72, align: 'center' as const,
+        render: (_: unknown, t: DongTruong) => { const v = demCua(t)[m]; return v ? (m === 'KHOP' ? v : <Tag color={TEN_MUC_DOI_CHIEU[m].mau} style={{ marginInlineEnd: 0 }}>{v}</Tag>) : '' },
+      })),
+    },
+    { title: 'Tình trạng gửi', key: 'gui', width: 170, render: (_, t) => (laTruong(t) ? <Space direction="vertical" size={2}>{nhanGui('TT 100', ketQua.find((x) => x.dv.id === t.id)?.guiTt100)}{nhanGui('TT 99', ketQua.find((x) => x.dv.id === t.id)?.guiTt99)}</Space> : '') },
+  ]
   return (
     <>
       {chonDot}
       {gioiThieu}
       {!caps.length ? <Empty description="Chưa có trường tiểu học, THCS trong phạm vi." /> : (
-        <Tabs items={caps.map((c) => {
-          const goc = (id: string) => ketQua.find((x) => x.dv.id === id)
-          const cot: ColumnsType<DongTruong> = [
-            { title: 'Trường', key: 'ten', width: 220, fixed: 'left', render: (_, t) => (t.laTong ? <b>CỘNG ({c.truong.length} trường)</b> : t.ten) },
-            { title: 'Tình trạng gửi', key: 'gui', width: 190, render: (_, t) => (t.laTong ? '' : <Space direction="vertical" size={2}>{nhanGui('TT 100', goc(t.id)?.guiTt100)}{nhanGui('TT 99', goc(t.id)?.guiTt99)}</Space>) },
-            ...cotSo<DongTruong>((t) => (t.laTong ? c.tong : t.tong)),
-            {
-              title: 'Đối chiếu theo môn', children: [
-                { title: 'Khớp', key: 'k', width: 70, align: 'center', render: (_, t) => (t.laTong ? c.truong.reduce((s, x) => s + x.dong.filter((d) => d.muc === 'KHOP').length, 0) : t.dong.filter((d) => d.muc === 'KHOP').length) || '' },
-                { title: 'Lệch', key: 'l', width: 70, align: 'center', render: (_, t) => { const v = t.laTong ? c.soLech : t.soLech; return v ? <Tag color="error" style={{ marginInlineEnd: 0 }}>{v}</Tag> : '' } },
-                { title: 'Chưa đủ số liệu', key: 'cd', width: 90, align: 'center', render: (_, t) => { const v = t.laTong ? c.soChuaDu : t.soChuaDu; return v ? <Tag color="warning" style={{ marginInlineEnd: 0 }}>{v}</Tag> : '' } },
-              ],
-            },
-          ]
-          return {
-            key: c.cap, label: `${TEN_CAP[c.cap]} (định mức ${c.tiet} tiết/tuần)`,
-            children: (
-              <>
-                <Table<DongTruong>
-                  size="small" bordered pagination={false} rowKey="k" scroll={{ x: 'max-content' }}
-                  rowClassName={(t) => (t.laTong ? 'rs-tong' : '')}
-                  dataSource={[{ k: 'tong', laTong: true }, ...c.truong.map((t) => ({ ...t, k: t.id }))]}
-                  columns={cot}
-                  expandable={{ rowExpandable: (t) => !t.laTong, expandedRowRender: (t) => (t.laTong ? null : <BangMonDoiChieu t={t} coHuong={coHuong} />) }}
-                />
-                <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
-                  Bấm dấu + đầu dòng để xem từng môn của trường{coHuong ? ' và hướng xử lý. Hướng xử lý là gợi ý số học theo mục 3c Công văn 8740 (điều động, biệt phái, dạy liên trường; còn thiếu thì hợp đồng), chỉ hiện ở tài khoản Phòng Văn hóa - Xã hội; dòng lệch chưa đưa vào phương án điều tiết' : ''}.
-                </Text>
-              </>
-            ),
-          }
-        })} />
+        <>
+          <TomTat s={tongPhuong} dem={demPhuong} />
+          <Table<DongTruong>
+            className="bang-mon" size="small" bordered pagination={false} rowKey="k" scroll={{ x: 48 + 46 + 230 + RONG_SO + 80 + 72 * 3 + 170 }}
+            rowClassName={(t) => (t.loai === 'TONG' ? 'rs-tong' : t.loai === 'CAP' ? 'rs-nhom' : '')}
+            dataSource={ds}
+            columns={cot}
+            expandable={{ rowExpandable: (t) => laTruong(t), expandedRowRender: (t) => (laTruong(t) ? <BangMonDoiChieu t={t} coHuong={coHuong} /> : null) }}
+          />
+          <CachDoc tiet={caps.map((c) => `${TEN_CAP[c.cap].toLowerCase()} ${c.tiet} tiết`).join(', ')} />
+          <Text type="secondary" style={{ display: 'block', marginTop: 4, fontSize: 13 }}>
+            Bấm dấu + đầu dòng trường để xem từng môn{coHuong ? ' và hướng xử lý. Hướng xử lý là gợi ý số học theo mục 3c Công văn 8740 (điều động, biệt phái, dạy liên trường; còn thiếu thì hợp đồng), chỉ tính trên số đã chốt và chỉ hiện ở tài khoản Phòng Văn hóa - Xã hội' : ''}.
+          </Text>
+        </>
       )}
     </>
+  )
+}
+
+/** Dòng tóm tắt bằng chữ: hiện có, cần theo hai thông tư, chốt thừa thiếu, số môn phải rà lại */
+function TomTat({ s, dem }: { s: SoDoiChieu; dem: DemMuc }) {
+  return (
+    <Space size={[8, 8]} wrap style={{ marginBottom: 8 }}>
+      <Tag>Hiện có <b>{fmt(s.cm)}</b> giáo viên</Tag>
+      <Tag color="blue">Theo TT 100 cần {fmt(s.dm)}: {Math.abs(s.cl100) < 0.05 ? 'đủ' : `${s.cl100 > 0 ? 'thừa' : 'thiếu'} ${fmt(Math.abs(s.cl100))}`}</Tag>
+      <Tag color="orange">Theo TT 99 cần {fmt(s.can)}: {Math.abs(s.cl99) < 0.05 ? 'đủ' : `${s.cl99 > 0 ? 'thừa' : 'thiếu'} ${fmt(Math.abs(s.cl99))}`}</Tag>
+      <Tag color={Math.abs(s.lech) >= 1 ? 'gold' : 'default'}>Hai thông tư lệch nhau {fmt(Math.abs(s.lech))} người</Tag>
+      <Tag color="purple">Chốt: thừa <b>{fmt(s.thua)}</b>, thiếu <b>{fmt(s.thieu)}</b> người</Tag>
+      {dem.LECH ? <Tag color="error">{dem.LECH} môn ngược chiều phải rà lại</Tag> : null}
+      {dem.CHUA_DU ? <Tag color="warning">{dem.CHUA_DU} môn chưa đủ số liệu</Tag> : null}
+    </Space>
   )
 }

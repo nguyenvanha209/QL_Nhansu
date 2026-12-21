@@ -7,7 +7,7 @@
 //  - Kết luận chốt: hai thông tư cùng thừa (cùng thiếu) thì lấy mức nhỏ hơn; ngược chiều thì chưa kết luận, phải rà lại.
 // Hướng xử lý chỉ là gợi ý số học cho Phòng Văn hóa - Xã hội, tính trên số chốt; người cụ thể do Phòng và các trường xem xét.
 import { BUOI_2, TIET_CHUNG } from './tietTheoQuyMo'
-import { type CapPhoThong, type KetQuaTruongTt99, bangThucDay } from './cheDoTt99'
+import { type CapPhoThong, type DongThucDay, type KetQuaTruongTt99, bangThucDay } from './cheDoTt99'
 import { type DongTt100, type KetQuaTt100, TIET_TT99 } from './dinhMucTt100'
 import { phuongAnDieuTiet } from './dieuTietTt100'
 
@@ -85,7 +85,9 @@ function dongCuaTruong(t: TruongVao, cap: CapPhoThong, tiet: number): DongDoiChi
   const laChung = (ma: string) => ma === BUOI_2 || TIET_CHUNG.some((x) => x.ma === ma)
   // Phần tiết không có giáo viên riêng (tiểu học: buổi 2 chưa ghi người dạy; THCS: Giáo dục địa phương, HĐTN-HN) chia về các môn
   // theo cách TT 100 đã chia: tiểu học nằm trong định mức giáo viên văn hóa; THCS theo phần dạy kiêm TT 100 chia cho từng môn
-  const tietChung = bang.filter((d) => laChung(d.ma)).reduce((s, d) => s + (d.can ?? 0), 0)
+  // THCS: phần cán bộ quản lý, Tổng phụ trách Đội dạy các nội dung chung (đã ghi rõ môn) không chia cho giáo viên
+  const cbqlCua = (d?: DongThucDay) => (cap === 'TIEU_HOC' ? 0 : r1((d?.nguoiDay ?? []).filter((x) => x.cbql).reduce((s, x) => s + x.tiet, 0)))
+  const tietChung = bang.filter((d) => laChung(d.ma)).reduce((s, d) => s + Math.max(0, (d.can ?? 0) - cbqlCua(d)), 0)
   const monRieng = bang.filter((d) => d.loai === 'MON' && !laChung(d.ma) && d.ma !== CHUA)
   const maMon = [...new Set([...gv100.map((d) => d.key.slice(4)), ...monRieng.map((d) => d.ma)])]
   const trongSo = maMon.map((ma) => {
@@ -111,7 +113,9 @@ function dongCuaTruong(t: TruongVao, cap: CapPhoThong, tiet: number): DongDoiChi
     const m = t.kq99.mon.find((x) => x.ma === ma)
     const b = bang.find((x) => x.ma === ma)
     const chung = r1(phanChung(i))
-    const tru = ma === 'VAN_HOA' ? Math.min(cbqlDo, r1((b?.can ?? 0) + chung)) : 0
+    // THCS: cán bộ quản lý, Tổng phụ trách Đội dạy môn nào (đã ghi rõ môn) thì giáo viên của môn đó dạy bớt tương ứng
+    const cbqlMon = cbqlCua(b)
+    const tru = Math.min(ma === 'VAN_HOA' ? cbqlDo : cbqlMon, r1((b?.can ?? 0) + chung))
     const tietCan = r1((b?.can ?? 0) + chung - tru)
     const giam = m?.giam ?? 0
     const cm = d100?.cm ?? m?.soNguoi ?? 0

@@ -225,7 +225,13 @@ export function tinhNguoiTt99(vc: VienChuc, vaiTro: VaiTroTt99, bc: BoiCanhTruon
   return { vc, vaiTro, mon, tenMon, dinhMuc: dm.tiet, canCuDinhMuc: dm.canCu, tietDay, tietBuoi2, tietTheoMon, soNhiemVu: nv.length, giamKiem, giamConNho, tietKhac, nhanThay, tietThay, tietThayMax, nghi, tong, chenh, canhBao, pc }
 }
 
-export interface NguoiDayMon { ten: string; tiet: number; /** Không phải giáo viên của môn này */ ngoai: boolean; monChinh: string }
+export interface NguoiDayMon {
+  ten: string; tiet: number; /** Không phải giáo viên của môn này */ ngoai: boolean; monChinh: string
+  /** Cán bộ quản lý, Tổng phụ trách Đội dạy (tự dạy hoặc dạy thay) */
+  cbql?: boolean
+  /** Dạy thay chưa ghi môn: đang tạm tính vào môn của người nghỉ */
+  doan?: boolean
+}
 
 export interface DongMonTt99 {
   ma: string
@@ -429,6 +435,8 @@ export function bangThucDay(mon: DongMonTt99[], tietNgoaiMon: number, cap: CapPh
  * Giải thích vì sao cả trường thừa, thiếu bao nhiêu tiết (cột B - A của dòng tổng): tách thành (1) môn dạy chưa đủ tiết cần dạy,
  * (2) phần dạy nhiều hơn tiết cần dạy của từng môn và của cán bộ quản lý, Tổng phụ trách Đội, (3) tiết buổi 2 chưa ghi người dạy.
  * Tiểu học: (2) chính là tiết buổi 2 thực tế, so với (3) để biết buổi 2 đủ hay thiếu; chỗ thiếu thật nằm ở (1).
+ * THCS: chỉ ra tiết dạy thay chưa ghi môn (đang tạm tính vào môn của người nghỉ), tiết cán bộ quản lý chưa ghi môn, tiết cán bộ quản lý
+ * đã tính vào môn nào, Giáo dục địa phương, HĐTN-HN thiếu trong khi môn khác dạy nhiều hơn; phần dạy nhiều hơn cần giải trình.
  */
 export function giaiThichChenhTong(ds: DongThucDay[], cap: CapPhoThong, noi = 'trường'): string[] {
   const tong = ds.find((d) => d.loai === 'TONG')
@@ -448,12 +456,37 @@ export function giaiThichChenhTong(ds: DongThucDay[], cap: CapPhoThong, noi = 't
     conB2 ? `tiết buổi 2 chưa ghi người dạy -${so(conB2)}` : '',
   ].filter(Boolean)
   if (!phan.length) return []
+  // Mới khai được ít (dưới một nửa tiết cần dạy): chưa đủ để tách nguyên nhân
+  if ((tong.thucDay ?? 0) < tong.can * 0.5) return [`Cả ${noi} mới khai ${so(tong.thucDay ?? 0)}/${so(tong.can)} tiết cần dạy: còn giáo viên chưa khai tiết dạy, khai đủ rồi mới tách được vì sao chênh lệch.`]
   const kq = [`Cả ${noi} ${ket}, gồm: ${phan.join('; ')}.`]
   if (cap === 'TIEU_HOC' && conB2) {
     const du = r1(tNhieu - conB2)
     kq.push(`Phần dạy nhiều hơn chương trình (${so(tNhieu)} tiết) chính là tiết buổi 2 đang dạy, so với ${so(conB2)} tiết buổi 2 chưa ghi người dạy: ${Math.abs(du) < 0.05 ? 'vừa đủ' : du > 0 ? `dư ${so(du)} tiết` : `còn thiếu ${so(-du)} tiết buổi 2`}.`)
   }
-  if (thieu.length) kq.push(`Chỗ thiếu thật: ${thieu.map((d) => `${tenNgan(d)} ${so(-d.chenh!)} tiết`).join(', ')} so với tiết cần dạy - kiểm tra ai đang dạy (giáo viên môn khác dạy kiêm thì ghi thêm môn đó ở người dạy), hoặc còn lớp chưa có người dạy.`)
+  if (cap !== 'TIEU_HOC') {
+    // Dạy thay chưa ghi môn: tạm tính vào môn của người nghỉ, môn đó dễ nhiều hơn còn môn thật sự được dạy thay thì thiếu
+    const lech = ds.filter((d) => d.loai === 'MON' && Math.abs(d.chenh ?? 0) > 0.05)
+    const nhom = new Map<string, { mon: string; tiet: number; ai: string[] }>()
+    for (const d of lech) {
+      for (const x of d.nguoiDay ?? []) {
+        if (!x.doan) continue
+        const [ai, nghi] = x.ten.replace(' (chưa ghi môn)', '').split(' dạy thay ')
+        const g = nhom.get(nghi) ?? { mon: tenNgan(d), tiet: 0, ai: [] }
+        g.tiet += x.tiet
+        g.ai.push(`${ai} ${so(x.tiet)}`)
+        nhom.set(nghi, g)
+      }
+    }
+    if (nhom.size) kq.push(`Dạy thay chưa ghi môn, đang tạm tính vào môn chính của người nghỉ: ${[...nhom].map(([nghi, g]) => `${so(g.tiet)} tiết dạy thay ${nghi} (${g.ai.join(', ')}) tính vào ${g.mon}`).join('; ')}. Dạy môn khác thì ghi rõ môn ở phần dạy thay, số tiết sẽ chuyển sang đúng môn.`)
+    const ngoaiMon = ds.find((d) => d.loai === 'NGOAI_MON')
+    if (ngoaiMon?.thucDay) kq.push(`${so(ngoaiMon.thucDay)} tiết của cán bộ quản lý, Tổng phụ trách Đội chưa ghi dạy môn nào: ghi rõ môn để tính vào tiết của môn đó.`)
+    const cbql = ds.filter((d) => d.loai === 'MON').flatMap((d) => (d.nguoiDay ?? []).filter((x) => x.cbql).map((x) => `${x.ten.replace(' (chưa ghi môn)', '')} ${tenNgan(d)} ${so(x.tiet)}`))
+    if (cbql.length) kq.push(`Cán bộ quản lý, Tổng phụ trách Đội dạy trực tiếp đã tính vào môn đã ghi: ${cbql.join(', ')}.`)
+    const chung = thieu.filter((d) => TIET_CHUNG.some((x) => x.ma === d.ma))
+    if (chung.length && nhieu.length) kq.push(`${chung.map(tenNgan).join(', ')} thiếu ${so(-c(chung))} tiết trong khi môn khác dạy nhiều hơn: kiểm tra giáo viên có ghi tiết các nội dung này vào môn chính của mình không, ghi tách sang đúng cột.`)
+    if (nhieu.length) kq.push(`Tiết cần dạy của THCS chỉ tính chương trình theo số lớp, chưa gồm buổi 2, ôn thi, bồi dưỡng: phần dạy nhiều hơn (${dau(tNhieu)} tiết) trường giải trình là tiết tăng cường, ôn thi, bồi dưỡng hay khai trùng.`)
+  }
+  if (thieu.length) kq.push(`${cap === 'TIEU_HOC' ? 'Chỗ thiếu thật' : 'Môn còn thiếu tiết'}: ${thieu.map((d) => `${tenNgan(d)} ${so(-d.chenh!)} tiết`).join(', ')} so với tiết cần dạy - kiểm tra ai đang dạy (giáo viên môn khác dạy kiêm thì ghi thêm môn đó ở người dạy), hoặc còn lớp chưa có người dạy.`)
   return kq
 }
 
@@ -512,7 +545,7 @@ export function tinhTruongTt99(
       const ngoai = !(n.vaiTro === 'GV' && n.mon === x.ma)
       c.tong += x.tiet || 0
       if (ngoai) c.khac += x.tiet || 0
-      if (x.tiet) c.nguoi.push({ ten: vietHoaDauTu(`${n.vc.ho} ${n.vc.ten}`.trim()), tiet: x.tiet, ngoai, monChinh: n.tenMon })
+      if (x.tiet) c.nguoi.push({ ten: vietHoaDauTu(`${n.vc.ho} ${n.vc.ten}`.trim()), tiet: x.tiet, ngoai, monChinh: n.tenMon, ...(n.vaiTro !== 'GV' ? { cbql: true } : {}) })
       daDay.set(x.ma, c)
     }
   }
@@ -528,7 +561,9 @@ export function tinhTruongTt99(
       c.tong += x.tiet
       c.thay += x.tiet
       if (ngoai) c.khac += x.tiet
-      c.nguoi.push({ ten: `${x.ten}${x.vcId ? '' : ' (ngoài trường)'} dạy thay ${vietHoaDauTu(`${n.vc.ho} ${n.vc.ten}`.trim())}`, tiet: x.tiet, ngoai, monChinh: p?.tenMon ?? 'ngoài trường' })
+      // Không ghi môn và người nghỉ không khai đúng một môn: tạm tính vào môn chính của người nghỉ
+      const doan = !x.mon && n.pc.tietTheoMon?.length !== 1
+      c.nguoi.push({ ten: `${x.ten}${x.vcId ? '' : ' (ngoài trường)'} dạy thay ${vietHoaDauTu(`${n.vc.ho} ${n.vc.ten}`.trim())}${doan ? ' (chưa ghi môn)' : ''}`, tiet: x.tiet, ngoai, monChinh: p?.tenMon ?? 'ngoài trường', ...(p && p.vaiTro !== 'GV' ? { cbql: true } : {}), ...(doan ? { doan: true } : {}) })
       daDay.set(ma, c)
     }
   }
@@ -615,6 +650,11 @@ export function tinhTruongTt99(
   const keTen = (ma: MaCanhBao) => nguoi.filter((n) => n.canhBao.includes(ma)).map((n) => `${tenCua(n)} (${n.tenMon}${n.tietDay ? `, ${n.tietDay.toLocaleString('vi-VN')} tiết` : ''})`).join(', ')
   const chuaQuyDoi = keTen('NHAP_QUY_DOI')
   const chuaXacNhan = keTen('XAC_NHAN_DAY')
+  // THCS: cán bộ quản lý, Tổng phụ trách Đội dạy trên lớp phải ghi rõ môn để tính vào tiết của môn đó
+  if (monKhaiTt99(bc.cap).length) {
+    const thieuMon = nguoi.filter((n) => n.vaiTro !== 'GV' && !n.nghi && (n.tietDay ?? 0) - n.tietTheoMon.reduce((s, x) => s + (x.tiet || 0), 0) > 0.05)
+    if (thieuMon.length) luuY.push(`Cán bộ quản lý, Tổng phụ trách Đội có tiết dạy chưa ghi môn: ${thieuMon.map((n) => `${tenCua(n)} (${n.tenMon}, ${r1((n.tietDay ?? 0) - n.tietTheoMon.reduce((s, x) => s + (x.tiet || 0), 0)).toLocaleString('vi-VN')} tiết)`).join(', ')}. Ghi rõ dạy môn nào để tính vào tiết của môn đó.`)
+  }
   if (chuaQuyDoi) luuY.push(`Không có tiết dạy trực tiếp và chưa đủ định mức: ${chuaQuyDoi}. Trường nhập số tiết quy đổi vào cột "Quy đổi khác".`)
   if (chuaXacNhan) luuY.push(`Chưa xác nhận tiết dạy trực tiếp: ${chuaXacNhan}. Có dạy trên lớp thì tích "Có dạy trực tiếp trên lớp"; không dạy thì chuyển số tiết sang cột "Quy đổi khác", để không cộng vào tiết thực dạy của trường.`)
 

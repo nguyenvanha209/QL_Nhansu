@@ -85,7 +85,7 @@ export function ModalNghiThaiSan({ nguoi, banDau, cap, namHoc, onLuu, onClose }:
           </span>
           <span>Đến ngày:<br /><DatePicker format="DD/MM/YYYY" value={den ? dayjs(den) : null} onChange={(d) => { setDen(d?.format('YYYY-MM-DD')); setSoTuan(undefined) }} /></span>
           <span>Số tiết của người nghỉ:<br />
-            <InputNumber min={0} max={40} step={1} precision={0} style={{ width: 150 }} value={can || undefined} onChange={(v) => setCanThay(v ?? 0)} addonAfter="tiết/tuần" disabled={!!tietGiao} title={tietGiao ? 'Lấy từ ô Tiết dạy / Môn dạy của người nghỉ ở bảng phân công' : undefined} />
+            <InputNumber min={0} max={40} step={1} precision={0} style={{ width: 150 }} value={can || undefined} onChange={(v) => setCanThay(v ?? 0)} addonAfter="tiết/tuần" disabled={!!tietGiao} title={tietGiao ? 'Lấy từ ô Số tiết thực dạy / Môn dạy của người nghỉ ở bảng phân công' : undefined} />
           </span>
         </Space>
         <div>

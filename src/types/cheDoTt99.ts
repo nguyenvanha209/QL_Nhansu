@@ -23,6 +23,8 @@ export interface NghiThaiSan {
 export interface PhanCongGv {
   /** Số tiết thực dạy trung bình 01 tuần, không gồm tiết dạy thay người nghỉ thai sản; chưa khai = undefined */
   tietDay?: number
+  /** Tiểu học: trong tietDay có bao nhiêu tiết buổi 2 (đã nằm trong tietDay, không cộng thêm) */
+  tietBuoi2?: number
   /** Các môn người này dạy và số tiết/tuần từng môn (THCS: một giáo viên có thể dạy nhiều môn, cả Giáo dục địa phương, HĐTN-HN). Có khai thì `tietDay` = tổng các môn */
   tietTheoMon?: { ma: string; tiet: number }[]
   /** Nhiệm vụ kiêm nhiệm được giảm định mức (Điều 10, Điều 11, kiêm vị trí hỗ trợ) và số tiết giảm/tuần */

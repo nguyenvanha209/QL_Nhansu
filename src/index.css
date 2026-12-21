@@ -242,8 +242,10 @@ thead.tieu-de-ghim > tr:last-child > th { box-shadow: 0 2px 4px rgba(15, 23, 42,
 .bang-mon .ant-table-thead > tr > th.cm-nhucau { background: #dbeafe !important; }
 .bang-mon .ant-table-thead > tr > th.cm-giao { background: #ffedd5 !important; }
 .bang-mon .ant-table-thead > tr > th.cm-kq { background: #dcfce7 !important; }
+.bang-mon .ant-table-thead > tr > th.cm-nguoi { background: #ede9fe !important; }
 .bang-mon .ant-table-thead > tr > th { color: #1f2937; }
 .bang-mon th.cm-nhucau.cm-dau, .bang-mon td.cm-nhucau.cm-dau { border-inline-start: 2px solid #3b82f6 !important; }
 .bang-mon th.cm-giao.cm-dau, .bang-mon td.cm-giao.cm-dau { border-inline-start: 2px solid #f97316 !important; }
 .bang-mon th.cm-kq.cm-dau, .bang-mon td.cm-kq.cm-dau { border-inline-start: 2px solid #22c55e !important; }
+.bang-mon th.cm-nguoi.cm-dau, .bang-mon td.cm-nguoi.cm-dau { border-inline-start: 2px solid #8b5cf6 !important; }
 .bang-mon .ant-table-tbody > tr:not(.rs-tong) > td.cm-kq { background: #f9fefb; }

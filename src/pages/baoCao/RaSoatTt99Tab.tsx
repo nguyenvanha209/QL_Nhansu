@@ -51,7 +51,10 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
   const tenMonKhai = (ma: string) => dsMon.find((m) => m.ma === ma)?.ten ?? ma
   // Độ rộng cột: chế độ nhập cần chỗ cho ô nhập; chế độ chỉ xem (Phòng VHXH bấm Chi tiết) co hẹp cho vừa màn hình
   const w = (nhap: number, xem: number) => (onDoi ? nhap : xem)
-  const columns: ColumnsType<DongNguoi> = [
+  const laTh = cap === 'TIEU_HOC'
+  // Tiểu học: lưu Tiết dạy = buổi 1 + buổi 2 (giữ cách lưu cũ), màn hình tách hai cột nhập
+  const buoi1 = (tietDay: number | null | undefined, b2: number | undefined) => (tietDay == null ? null : Math.round((tietDay - (b2 ?? 0)) * 10) / 10)
+  const cot: ColumnsType<DongNguoi> = [
     { title: 'STT', key: 'stt', width: w(48, 36), align: 'center', render: (_, n, i) => (n.laTong ? '' : i) },
     {
       title: 'Họ và tên', key: 'ten', width: w(190, 150), fixed: 'left',
@@ -112,7 +115,22 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
         )
       },
     }] : []),
-    {
+    laTh ? {
+      title: <Tooltip title="Số tiết dạy các môn theo chương trình (buổi 1), không gồm tiết buổi 2 và tiết dạy thay">Số tiết dạy theo Chương trình (buổi 1)</Tooltip>,
+      key: 'day', width: w(100, 64), align: 'center',
+      render: (_, n) => {
+        if (n.laTong) return fmt(tong((x) => (x.nghi ? x.nghi.chuaThay : buoi1(x.tietDay, x.tietBuoi2) ?? 0))) // người nghỉ: chỉ cộng phần chưa có người dạy thay
+        const v = buoi1(n.tietDay, n.tietBuoi2)
+        if (!onDoi) return v == null ? <Text type="secondary">chưa khai</Text> : fmt(v)
+        return (
+          <InputNumber
+            size="small" min={0} max={60} step={1} precision={0} style={{ width: 70 }} value={buoi1(n.pc.tietDay, n.pc.tietBuoi2)}
+            onChange={(b1) => onDoi(n.vc.id, { tietDay: b1 == null ? (n.pc.tietBuoi2 || undefined) : b1 + (n.pc.tietBuoi2 ?? 0) })}
+            status={n.tietDay == null ? 'warning' : n.canhBao.includes('BUOI_2_QUA') || !Number.isInteger(n.tietDay) ? 'error' : undefined}
+          />
+        )
+      },
+    } : {
       title: 'Số tiết thực dạy', key: 'day', width: w(88, 60), align: 'center',
       render: (_, n) => {
         if (n.laTong) return fmt(tong((x) => (x.nghi ? x.nghi.chuaThay : x.tietDay ?? 0))) // người nghỉ: chỉ cộng phần chưa có người dạy thay
@@ -122,12 +140,13 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
       },
     },
     ...(cap === 'TIEU_HOC' ? [{
-      title: <Tooltip title="Trong Số tiết thực dạy có bao nhiêu tiết là buổi 2 (củng cố, nghệ thuật, STEM, kỹ năng sống...). Đã nằm trong Số tiết thực dạy, không cộng thêm vào Tổng">Trong đó buổi 2</Tooltip>,
-      key: 'b2', width: w(88, 56), align: 'center' as const,
+      title: <Tooltip title="Tiết dạy tăng cường buổi 2 (củng cố, ngoại ngữ, nghệ thuật, STEM, kỹ năng sống...), cộng thêm vào buổi 1">Số tiết dạy tăng cường (buổi 2)</Tooltip>,
+      key: 'b2', width: w(100, 64), align: 'center' as const,
       render: (_: unknown, n: DongNguoi) => {
-        if (n.laTong) return so(tong((x) => x.tietBuoi2 ?? 0))
+        if (n.laTong) return so(tong((x) => (x.nghi ? 0 : x.tietBuoi2 ?? 0)))
         if (!onDoi) return so(n.tietBuoi2 ?? 0)
-        return <InputNumber size="small" min={0} max={60} step={1} precision={0} style={{ width: 70 }} value={n.pc.tietBuoi2} onChange={(v) => onDoi(n.vc.id, { tietBuoi2: v ?? undefined })} disabled={!n.tietDay && !n.pc.tietBuoi2} status={n.canhBao.includes('BUOI_2_QUA') ? 'error' : undefined} />
+        const b1 = buoi1(n.pc.tietDay, n.pc.tietBuoi2)
+        return <InputNumber size="small" min={0} max={60} step={1} precision={0} style={{ width: 70 }} value={n.pc.tietBuoi2} onChange={(v) => onDoi(n.vc.id, { tietBuoi2: v || undefined, tietDay: b1 == null && !v ? undefined : (b1 ?? 0) + (v ?? 0) })} />
       },
     }] : []),
     {
@@ -177,7 +196,18 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
       key: 'thay', width: w(76, 56), align: 'center',
       render: (_, n) => (n.laTong ? so(tong((x) => x.tietThay)) : so(n.tietThay)),
     },
-    { title: 'Tổng', key: 'tong', width: w(64, 52), align: 'center', render: (_, n) => (n.laTong ? fmt(tong((x) => x.tong ?? 0)) : n.tong == null ? '' : <b>{fmt(n.tong)}</b>) },
+    {
+      title: <Tooltip title="Buổi 1 + buổi 2 + dạy thay">Tổng tiết dạy</Tooltip>, key: 'tongDay', width: w(70, 56), align: 'center',
+      render: (_, n) => {
+        const v = (x: NguoiTt99) => (x.nghi ? x.nghi.chuaThay : x.tietDay == null ? null : x.tietDay + x.tietThay)
+        return n.laTong ? fmt(tong((x) => v(x) ?? 0)) : v(n) == null ? '' : <b>{fmt(v(n)!)}</b>
+      },
+    },
+    {
+      title: <Tooltip title="Giảm kiêm nhiệm + nuôi con dưới 12 tháng + quy đổi khác">Tổng kiêm nhiệm</Tooltip>, key: 'tongKn', width: w(76, 60), align: 'center',
+      render: (_, n) => (n.laTong ? so(tong((x) => x.giamKiem + x.giamConNho + x.tietKhac)) : so(n.giamKiem + n.giamConNho + n.tietKhac)),
+    },
+    { title: laTh ? <Tooltip title="Tổng tiết dạy + Tổng kiêm nhiệm, so với định mức">Tổng</Tooltip> : 'Tổng', key: 'tong', width: w(64, 52), align: 'center', render: (_, n) => (n.laTong ? fmt(tong((x) => x.tong ?? 0)) : n.tong == null ? '' : <b>{fmt(n.tong)}</b>) },
     { title: 'Vượt (+) / chưa đủ (-)', key: 'chenh', width: w(84, 60), align: 'center', render: (_, n) => (n.laTong ? oChenh(tong((x) => x.chenh ?? 0)) : oChenh(n.chenh)) },
     {
       title: 'Lưu ý', key: 'cb', width: w(240, 160),
@@ -202,13 +232,18 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
       },
     },
   ]
+  // Tiểu học: buổi 1, buổi 2, dạy thay → Tổng tiết dạy; kiêm nhiệm → Tổng kiêm nhiệm; Tổng = hai phần cộng lại
+  const theoKey = (k: string) => cot.find((c) => c.key === k)!
+  const columns = laTh
+    ? ['stt', 'ten', 'mon', 'dm', 'day', 'b2', 'thay', 'tongDay', 'nv', 'giam', 'con', 'khac', 'tongKn', 'tong', 'chenh', 'cb'].map(theoKey)
+    : cot.filter((c) => c.key !== 'tongDay' && c.key !== 'tongKn')
   return (
     <Table<DongNguoi>
       className={onDoi ? undefined : 'bang-gon'} size="small" bordered pagination={false} rowKey="k" scroll={{ x: columns.reduce((a, c) => a + (Number(c.width) || 0), 0), y: onDoi ? 560 : undefined }} sticky={onDoi ? { offsetHeader: 0 } : undefined}
       rowClassName={(n) => (n.laTong ? 'rs-tong' : '')}
       dataSource={[{ k: 'tong', laTong: true as const }, ...kq.nguoi.map((n): DongNguoi => ({ ...n, k: n.vc.id }))]}
       columns={columns}
-      footer={() => <Text type="secondary" style={{ fontSize: 12 }}>Số tiết trong 01 tuần tại thời điểm rà soát; định mức năm = định mức tuần × {SO_TUAN_THUC_DAY} tuần thực dạy. Định mức giáo viên {cap === 'THCS' ? 'THCS' : 'tiểu học'}: {cap === 'TIEU_HOC' ? 24 : 20} tiết.</Text>}
+      footer={() => <Text type="secondary" style={{ fontSize: 12 }}>Số tiết trong 01 tuần tại thời điểm rà soát; định mức năm = định mức tuần × {SO_TUAN_THUC_DAY} tuần thực dạy. Định mức giáo viên {cap === 'THCS' ? 'THCS' : 'tiểu học'}: {cap === 'TIEU_HOC' ? 24 : 20} tiết.{laTh ? ' Tổng = Tổng tiết dạy (buổi 1 + buổi 2 + dạy thay) + Tổng kiêm nhiệm (giảm kiêm nhiệm + nuôi con dưới 12 tháng + quy đổi khác), so với định mức.' : ''}</Text>}
     />
   )
 }
@@ -226,9 +261,12 @@ function BangMon({ mon, cap, tietNgoaiMon, toanCap }: { mon: DongMon[]; cap: Cap
   const laTh = cap === 'TIEU_HOC'
   const dmTiet = TIET_TT99[cap]
   const o = (v?: number) => (v ? fmt(v) : '')
+  const oCh = (v?: number) => (v == null ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v > 0 ? MAU_THIEU : MAU_VUOT }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>)
+  // Độ rộng = tổng độ rộng các cột lá; Môn 150, Số GV 60, A, B, so sánh, kết quả 160, quy ra giáo viên 224, cột mở rộng 48
+  const rong = 150 + 60 + (laTh ? 182 : 66) + (laTh ? 182 : 134) + (laTh ? 180 : 60) + 160 + 224 + (toanCap ? 220 : 48)
   return (
     <Table<DongThucDay>
-      className="bang-mon bang-gon" size="small" bordered pagination={false} rowKey="ma" scroll={{ x: 906 + (laTh ? 176 : 0) + (toanCap ? 220 : 48) }}
+      className="bang-mon bang-gon" size="small" bordered pagination={false} rowKey="ma" scroll={{ x: rong }}
       expandable={!toanCap ? {
         rowExpandable: (d) => !!d.nguoiDay?.length,
         expandedRowRender: (d) => (
@@ -245,6 +283,7 @@ function BangMon({ mon, cap, tietNgoaiMon, toanCap }: { mon: DongMon[]; cap: Cap
       footer={() => (
         <Text type="secondary" style={{ fontSize: 12 }}>
           {giaiThich.length > 0 && <div style={{ color: '#1f2937', fontSize: 13, marginBottom: 6 }}><b>Vì sao chênh lệch: </b>{giaiThich.join(' ')}</div>}
+          {laTh ? 'Buổi 1 (3) so với chương trình (1), buổi 2 (4) so với nội dung buổi 2 trường ghi cho môn (2); tiết dạy thay người nghỉ thai sản nằm trong buổi 1, buổi 2 của môn. ' : 'Cột Phân công đã gồm tiết dạy thay người nghỉ thai sản (tiết của người nghỉ không tính ở người nghỉ). '}
           Quy ra số giáo viên: giáo viên của môn phải dạy đủ số tiết cần dạy (A) và còn được trừ tiết giảm (G) nên số giáo viên cần (C) = (A + G) ÷ {dmTiet} tiết (TT 99).
           {' '}(D) là số giáo viên của môn theo định mức TT 100 ({laTh ? '1,5 giáo viên/lớp 2 buổi, 1,2 giáo viên/lớp 1 buổi' : '1,8 giáo viên/lớp'}, chia cho từng môn như ở thẻ "Rà soát định mức TT 100").
           {' '}C - D dương: theo tiết thực tế cần nhiều giáo viên hơn định mức TT 100; âm: định mức TT 100 còn dư.{laTh ? '' : ' Giáo dục địa phương, Hoạt động trải nghiệm không có định mức riêng: TT 100 đã chia phần dạy kiêm vào các môn nên so ở dòng cộng.'}
@@ -257,22 +296,35 @@ function BangMon({ mon, cap, tietNgoaiMon, toanCap }: { mon: DongMon[]; cap: Cap
           title: 'Tiết cần dạy', className: 'cm-nhucau cm-dau',
           children: [
             { title: <Tooltip title="Tiết chương trình theo số lớp"><span>Chương trình<div>(1)</div></span></Tooltip>, dataIndex: 'chuongTrinh', className: 'cm-nhucau cm-dau', width: 66, align: 'center' as const, render: o },
-            { title: <span>Buổi 2<div>(2)</div></span>, dataIndex: 'buoi2', className: 'cm-nhucau', width: 56, align: 'center' as const, render: (v: number | undefined, d: DongThucDay) => (v ? <Tooltip title={d.noiDungB2}>{fmt(v)}</Tooltip> : '') },
+            { title: <Tooltip title={'Tiết buổi 2 bảng "Nội dung tiết buổi 2" ghi cho môn; phần tối thiểu chưa chia nội dung đứng dòng riêng'}><span>Buổi 2<div>(2)</div></span></Tooltip>, dataIndex: 'buoi2', className: 'cm-nhucau', width: 56, align: 'center' as const, render: (v: number | undefined, d: DongThucDay) => (v ? <Tooltip title={d.noiDungB2}>{fmt(v)}</Tooltip> : '') },
             { title: <span>Cộng<div>(A)</div></span>, dataIndex: 'can', className: 'cm-nhucau', width: 60, align: 'center' as const, render: (v?: number) => (v == null ? '' : <b>{fmt(v)}</b>) },
           ],
         }] : [{ title: <Tooltip title="Tiết cần dạy theo số lớp"><span>Tiết cần dạy<div>(A)</div></span></Tooltip>, dataIndex: 'can', className: 'cm-nhucau cm-dau', width: 66, align: 'center' as const, render: (v?: number) => (v == null ? '' : <b>{fmt(v)}</b>) }]),
         {
-          title: 'Tiết thực dạy', className: 'cm-giao cm-dau',
-          children: [
-            { title: <Tooltip title="Tiết được phân công của người đang làm việc"><span>Phân công</span></Tooltip>, dataIndex: 'tuDay', className: 'cm-giao cm-dau', width: 66, align: 'center', render: (v?: number) => fmt(v ?? 0) },
-            { title: <Tooltip title="Dạy thay người nghỉ thai sản"><span>Dạy thay</span></Tooltip>, dataIndex: 'dayThay', className: 'cm-giao', width: 60, align: 'center', render: o },
-            { title: <span>Cộng<div>(B)</div></span>, dataIndex: 'thucDay', className: 'cm-giao', width: 60, align: 'center', render: (v?: number) => <b>{fmt(v ?? 0)}</b> },
+          title: <Tooltip title="Tiết đang có người dạy: người đang làm việc và người dạy thay người nghỉ thai sản (dạy thay nằm trong phân công của môn)"><span>Tiết thực dạy</span></Tooltip>, className: 'cm-giao cm-dau',
+          children: laTh ? [
+            {
+              title: <Tooltip title="Tiết buổi 1 (chương trình), gồm tiết dạy thay người nghỉ thai sản"><span>Buổi 1<div>(3)</div></span></Tooltip>, key: 'b1', className: 'cm-giao cm-dau', width: 66, align: 'center' as const,
+              render: (_: unknown, d: DongThucDay) => (
+                <>{d.b1 == null ? <Tooltip title="Trường chưa ghi tiết buổi 2 của từng người nên chưa tách được buổi 1, buổi 2">{fmt(d.thucDay ?? 0)}</Tooltip> : fmt(d.b1)}
+                  {d.dayThay ? <div style={{ fontSize: 11, color: '#8c8c8c' }}>dạy thay {fmt(d.dayThay)}</div> : null}</>
+              ),
+            },
+            { title: <Tooltip title="Tiết dạy tăng cường buổi 2 từng người đã ghi"><span>Buổi 2<div>(4)</div></span></Tooltip>, dataIndex: 'b2', className: 'cm-giao', width: 56, align: 'center' as const, render: o },
+            { title: <span>Cộng<div>(B)</div></span>, dataIndex: 'thucDay', className: 'cm-giao', width: 60, align: 'center' as const, render: (v?: number) => <b>{fmt(v ?? 0)}</b> },
+          ] : [
+            { title: <Tooltip title="Tiết được phân công, gồm cả tiết dạy thay người nghỉ thai sản"><span>Phân công<div>(B)</div></span></Tooltip>, dataIndex: 'thucDay', className: 'cm-giao cm-dau', width: 70, align: 'center' as const, render: (v?: number) => <b>{fmt(v ?? 0)}</b> },
+            { title: <Tooltip title="Phần dạy thay người nghỉ thai sản, đã nằm trong cột Phân công"><span>Trong đó dạy thay</span></Tooltip>, dataIndex: 'dayThay', className: 'cm-giao', width: 64, align: 'center' as const, render: o },
           ],
         },
         {
           title: 'So sánh', className: 'cm-kq cm-dau',
           children: [
-            { title: <span>Chênh<div>(B-A)</div></span>, dataIndex: 'chenh', className: 'cm-kq cm-dau', width: 60, align: 'center', render: (v?: number) => (v == null ? '' : Math.abs(v) < 0.05 ? '0' : <b style={{ color: v > 0 ? MAU_THIEU : MAU_VUOT }}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</b>) },
+            ...(laTh ? [
+              { title: <span>Buổi 1<div>(3)-(1)</div></span>, dataIndex: 'chenh1', className: 'cm-kq cm-dau', width: 60, align: 'center' as const, render: oCh },
+              { title: <span>Buổi 2<div>(4)-(2)</div></span>, dataIndex: 'chenh2', className: 'cm-kq', width: 60, align: 'center' as const, render: oCh },
+            ] : []),
+            { title: <span>{laTh ? 'Cộng' : 'Chênh'}<div>(B-A)</div></span>, dataIndex: 'chenh', className: laTh ? 'cm-kq' : 'cm-kq cm-dau', width: 60, align: 'center' as const, render: oCh },
             { title: 'Kết quả', dataIndex: 'ketQua', className: 'cm-kq', width: 160, render: (v: string, d) => (v ? (d.muc ? <Tag color={MAU_MUC[d.muc]} style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{v}</Tag> : <Text type="secondary">{v}</Text>) : '') },
           ],
         },
@@ -427,9 +479,9 @@ function BangBuoi2({ t, onDoi }: { t: TruongTt99; onDoi?: (ds: TietBuoi2[]) => v
           { title: 'Nội dung buổi 2', dataIndex: 'ten', width: 440 },
           { title: 'Số tiết/tuần cả trường', key: 'tiet', width: 110, align: 'center', render: (_, d) => (d.ma === 'tong' ? <b>{fmt(tong)}</b> : onDoi ? <InputNumber size="small" min={0} max={999} step={1} precision={0} style={{ width: 76 }} value={ghi(d.ma)} onChange={(v) => doi(d.ma, v)} /> : so(ghi(d.ma) ?? 0)) },
           { title: 'Người dạy', key: 'mon', width: 200, onCell: (d) => ({ rowSpan: d.span }), render: (_, d) => (d.mon ? tenMon(d.mon) : '') },
-          { title: theoNguoi ? 'Đã phân công (cột Trong đó buổi 2)' : 'Đang dạy nhiều hơn chương trình', key: 'them', width: 130, align: 'center', onCell: (d) => ({ rowSpan: d.span }), render: (_, d) => (d.ma === 'tong' ? <b>{fmt(tongThem)}</b> : theoNguoi && tong && Math.abs(ghiNhom(d.mon) - dangThem(d.mon)) > 0.05 ? <Tag color="error" style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{fmt(dangThem(d.mon))} - nội dung ghi {fmt(ghiNhom(d.mon))}</Tag> : so(dangThem(d.mon))) },
+          { title: theoNguoi ? 'Đã phân công (cột buổi 2)' : 'Đang dạy nhiều hơn chương trình', key: 'them', width: 130, align: 'center', onCell: (d) => ({ rowSpan: d.span }), render: (_, d) => (d.ma === 'tong' ? <b>{fmt(tongThem)}</b> : theoNguoi && tong && Math.abs(ghiNhom(d.mon) - dangThem(d.mon)) > 0.05 ? <Tag color="error" style={{ marginInlineEnd: 0, whiteSpace: 'normal' }}>{fmt(dangThem(d.mon))} - nội dung ghi {fmt(ghiNhom(d.mon))}</Tag> : so(dangThem(d.mon))) },
         ]}
-        footer={() => <Text type="secondary" style={{ fontSize: 12 }}>Nội dung buổi 2 theo Công văn 4567/BGDĐT-GDPT ngày 05/8/2025, mục II.1. {theoNguoi ? 'Tiết buổi 2 của từng môn ở bảng đối chiếu bên dưới lấy theo cột "Trong đó buổi 2" của bảng phân công; bảng này chia số đó theo nội dung, hai bên phải khớp.' : 'Chưa ghi cột "Trong đó buổi 2" ở bảng phân công nên bảng đối chiếu bên dưới tạm lấy số tiết ghi ở đây. Cột cuối là gợi ý: môn trường không có giáo viên riêng (GDTC, Tin học...) coi như giáo viên Văn hóa dạy kiêm, đã trừ khỏi phần của giáo viên Văn hóa.'}</Text>}
+        footer={() => <Text type="secondary" style={{ fontSize: 12 }}>Nội dung buổi 2 theo Công văn 4567/BGDĐT-GDPT ngày 05/8/2025, mục II.1. {theoNguoi ? 'Bảng này là tiết buổi 2 cần dạy (2) của từng môn ở bảng đối chiếu bên dưới; cột "Số tiết dạy tăng cường (buổi 2)" của bảng phân công là tiết buổi 2 đang dạy (4), hai bên so với nhau.' : 'Chưa ghi cột "Số tiết dạy tăng cường (buổi 2)" ở bảng phân công nên bảng đối chiếu bên dưới chưa tách được buổi 1, buổi 2. Cột cuối là gợi ý: môn trường không có giáo viên riêng (GDTC, Tin học...) coi như giáo viên Văn hóa dạy kiêm, đã trừ khỏi phần của giáo viên Văn hóa.'}</Text>}
       />
     </>
   )
@@ -695,7 +747,7 @@ export default function RaSoatTt99Tab() {
     for (const t of ketQua.filter((x) => x.cap === cap && x.kq.daKhai > 0)) {
       for (const d of t.kq.mon) {
         const c = m.get(d.ma) ?? { ma: d.ma, ten: d.ten, soNguoi: 0, dm100: undefined, tietMon: undefined, dayMon: undefined, monKhac: undefined, nangLuc: 0, giam: 0, phanCong: 0, dayThem: 0, du: 0, tuDay: 0, dayThay: 0, nghiTs: 0, canThay: 0, chuaThay: 0, du_: [], vuot_: [] }
-        c.soNguoi += d.soNguoi; c.nangLuc += d.nangLuc; c.giam += d.giam; if (d.dm100 != null) c.dm100 = (c.dm100 ?? 0) + d.dm100; c.phanCong += d.phanCong; c.dayThem += d.dayThem; c.du += d.du; c.tuDay += d.tuDay; c.dayThay += d.dayThay; if (d.buoi2) c.buoi2 = (c.buoi2 ?? 0) + d.buoi2; if (d.kiem) c.kiem = (c.kiem ?? 0) + d.kiem; c.nghiTs += d.nghiTs; c.canThay += d.canThay; c.chuaThay += d.chuaThay
+        c.soNguoi += d.soNguoi; c.nangLuc += d.nangLuc; c.giam += d.giam; if (d.dm100 != null) c.dm100 = (c.dm100 ?? 0) + d.dm100; c.phanCong += d.phanCong; c.dayThem += d.dayThem; c.du += d.du; c.tuDay += d.tuDay; c.dayThay += d.dayThay; if (d.buoi2) c.buoi2 = (c.buoi2 ?? 0) + d.buoi2; if (d.b2Ghi != null) c.b2Ghi = (c.b2Ghi ?? 0) + d.b2Ghi; if (d.b2Day != null) c.b2Day = (c.b2Day ?? 0) + d.b2Day; if (d.kiem) c.kiem = (c.kiem ?? 0) + d.kiem; c.nghiTs += d.nghiTs; c.canThay += d.canThay; c.chuaThay += d.chuaThay
         if (d.tietMon != null) c.tietMon = (c.tietMon ?? 0) + d.tietMon
         if (d.dayMon != null) { c.dayMon = (c.dayMon ?? 0) + d.dayMon; c.monKhac = (c.monKhac ?? 0) + (d.monKhac ?? 0) }
         if (d.du >= 0.5) c.du_.push(`${t.dv.ten} (+${fmt(d.du)})`)

@@ -80,6 +80,17 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
   const rTong = bd + 1
   if (than.length) ganDongTong(dong, rTong, than.map((_, i) => rTong + 1 + i), cotCong)
   const rHet = dong.length - 1
+  // Tô nền nhóm cột bảng phân công như trên màn hình: tiết dạy (cam), kiêm nhiệm (tím), tổng và vượt (xanh lá)
+  const nenO: Record<string, string> = {}
+  const nhomCot: [number[], string, string][] = laTh
+    ? [[[3, 4, 5, 6], 'FFFFEDD5', 'FFFFEFDB'], [[7, 8], 'FFEDE9FE', 'FFEFEAFE'], [[9, 11], 'FFDCFCE7', 'FFE6F9EC']]
+    : [[[4, 9], 'FFFFEDD5', 'FFFFEFDB'], [[5, 6, 7, 8], 'FFEDE9FE', 'FFEFEAFE'], [[10, 11], 'FFDCFCE7', 'FFE6F9EC']]
+  for (const [cs, dau, than_] of nhomCot) {
+    for (const c of cs) {
+      nenO[`${bd}:${c}`] = dau
+      for (let r = rTong + 1; r <= rHet; r++) nenO[`${r}:${c}`] = than_
+    }
+  }
   const mauChu: Record<string, string> = {}
   for (let r = rTong + 1; r <= rHet; r++) { const v = dong[r][11]; if (typeof v === 'number' && Math.abs(v) >= 0.05) mauChu[`${r}:11`] = v > 0 ? DO : XANH }
   // Tổng hợp cân đối tiết dạy và giáo viên
@@ -186,7 +197,7 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
     rongCot: [5, 23, 18, 8, 8, 26, 8, 8, 8, 8, 8, 10, 26],
     bang: [{ tu: bd, den: rHet, soDongTieuDe: 1, soCot: N }, { tu: b0, den: e0, soDongTieuDe: 1, soCot: N }, { tu: b2, den: e2, soDongTieuDe: 1, soCot: N }, { tu: bGv, den: eGv, soDongTieuDe: 1, soCot: N }, ...(e3 > 0 ? [{ tu: b3, den: e3, soDongTieuDe: 1, soCot: N }] : [])],
     tieuDe: [0, 1, 3, 4], dam: [rTong, rMuc0, r5, r7, rMuc, rTong2, rMucGv, rTongGv, ...(e3 > 0 ? [b3 - 1, b3 + 1] : []), ...ky.dam], nghieng: [...ky.nghieng, rDoc, rDocGv, ...luuY.map((_, k) => luuYR + k)], giua: ky.giua,
-    cotGiua: [0, 3, 4, 6, 7, 8, 9, 10, 11], nen: { [rTong]: NEN_TONG, [rTong2]: NEN_TONG, [rTongGv]: NEN_TONG, ...(e3 > 0 ? { [b3 + 1]: NEN_TONG } : {}) }, mauChu, soLe: 1, huong: 'ngang', coChu: 11,
+    cotGiua: [0, 3, 4, 6, 7, 8, 9, 10, 11], nen: { [rTong]: NEN_TONG, [rTong2]: NEN_TONG, [rTongGv]: NEN_TONG, ...(e3 > 0 ? { [b3 + 1]: NEN_TONG } : {}) }, mauChu, nenO, soLe: 1, huong: 'ngang', coChu: 11,
   }
 }
 

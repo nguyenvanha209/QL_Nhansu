@@ -164,6 +164,8 @@ export interface TrangA4 {
   nen?: Record<number, string>
   /** Nền màu theo cột cho thân bảng (ARGB) - dòng có nền riêng thì ưu tiên nền dòng */
   nenCot?: Record<number, string>
+  /** Nền màu từng ô 'dòng:cột' (ARGB), ưu tiên hơn nền dòng và nền cột */
+  nenO?: Record<string, string>
   /** Cột bắt đầu một nhóm cột: kẻ vạch trái đậm */
   cotDauNhom?: number[]
   /** Chữ màu cho từng ô 'dòng:cột' (ARGB) */
@@ -289,6 +291,7 @@ function dungTrang(wb: Workbook, t0: TrangA4): Worksheet {
       }
       if (t.nen?.[r]) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: t.nen[r] } }
       else if (b && !laTieuDeBang && t.nenCot?.[c]) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: t.nenCot[c] } }
+      if (t.nenO?.[`${r}:${c}`]) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: t.nenO[`${r}:${c}`] } }
       if (b && t.cotDauNhom?.includes(c)) cell.border = { ...VIEN, left: { style: 'medium', color: { argb: 'FF475569' } } }
       if (typeof v === 'number') {
         if (t.dinhDangO?.[`${r}:${c}`]) cell.numFmt = t.dinhDangO[`${r}:${c}`]

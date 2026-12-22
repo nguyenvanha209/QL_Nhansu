@@ -234,12 +234,21 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
   ]
   // Tiểu học: buổi 1, buổi 2, dạy thay → Tổng tiết dạy; kiêm nhiệm → Tổng kiêm nhiệm; Tổng = hai phần cộng lại
   const theoKey = (k: string) => cot.find((c) => c.key === k)!
-  const columns = laTh
-    ? ['stt', 'ten', 'mon', 'dm', 'day', 'b2', 'thay', 'tongDay', 'nv', 'giam', 'con', 'khac', 'tongKn', 'tong', 'chenh', 'cb'].map(theoKey)
-    : cot.filter((c) => c.key !== 'tongDay' && c.key !== 'tongKn')
+  const thuTu = laTh
+    ? ['stt', 'ten', 'mon', 'dm', 'day', 'b2', 'thay', 'tongDay', 'nv', 'giam', 'con', 'khac', 'tongKn', 'tong', 'chenh', 'cb']
+    : cot.map((c) => String(c.key)).filter((k) => k !== 'tongDay' && k !== 'tongKn')
+  // Tô nền nhóm cột: tiết dạy (cam), kiêm nhiệm (tím), tổng và vượt (xanh lá); cột đầu mỗi nhóm có vạch kẻ
+  const NHOM: Record<string, string> = { monDay: 'cn-day', day: 'cn-day', b2: 'cn-day', thay: 'cn-day', tongDay: 'cn-day', nv: 'cn-kn', giam: 'cn-kn', con: 'cn-kn', khac: 'cn-kn', tongKn: 'cn-kn', tong: 'cn-tong', chenh: 'cn-tong' }
+  const columns = thuTu.map((k, i) => {
+    const c = theoKey(k)
+    const nhom = NHOM[k]
+    if (!nhom) return c
+    const dau = NHOM[thuTu[i - 1]] !== nhom
+    return { ...c, className: dau ? `${nhom} cn-dau` : nhom }
+  })
   return (
     <Table<DongNguoi>
-      className={onDoi ? undefined : 'bang-gon'} size="small" bordered pagination={false} rowKey="k" scroll={{ x: columns.reduce((a, c) => a + (Number(c.width) || 0), 0), y: onDoi ? 560 : undefined }} sticky={onDoi ? { offsetHeader: 0 } : undefined}
+      className={onDoi ? 'bang-nguoi' : 'bang-nguoi bang-gon'} size="small" bordered pagination={false} rowKey="k" scroll={{ x: columns.reduce((a, c) => a + (Number(c.width) || 0), 0), y: onDoi ? 560 : undefined }} sticky={onDoi ? { offsetHeader: 0 } : undefined}
       rowClassName={(n) => (n.laTong ? 'rs-tong' : '')}
       dataSource={[{ k: 'tong', laTong: true as const }, ...kq.nguoi.map((n): DongNguoi => ({ ...n, k: n.vc.id }))]}
       columns={columns}

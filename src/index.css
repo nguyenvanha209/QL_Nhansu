@@ -255,3 +255,12 @@ thead.tieu-de-ghim > tr:last-child > th { box-shadow: 0 2px 4px rgba(15, 23, 42,
 .bang-gon .ant-table-thead > tr > th, .bang-gon .ant-table-tbody > tr > td, .bang-gon .ant-table-summary td { padding: 4px 6px !important; line-height: 1.35; }
 .bang-gon .ant-table-thead > tr > th { font-size: 12.5px; }
 .bang-gon .ant-tag { font-size: 12px; line-height: 18px; padding-inline: 5px; }
+
+/* Bảng phân công TT 99: nhóm cột tiết dạy (cam), kiêm nhiệm (tím), tổng (xanh lá) - mọi tài khoản cùng màu */
+.bang-nguoi .ant-table-thead > tr > th.cn-day { background: #ffedd5 !important; }
+.bang-nguoi .ant-table-thead > tr > th.cn-kn { background: #ede9fe !important; }
+.bang-nguoi .ant-table-thead > tr > th.cn-tong { background: #dcfce7 !important; }
+.bang-nguoi .ant-table-tbody > tr:not(.rs-tong) > td.cn-day { background: #ffefdb; }
+.bang-nguoi .ant-table-tbody > tr:not(.rs-tong) > td.cn-kn { background: #efeafe; }
+.bang-nguoi .ant-table-tbody > tr:not(.rs-tong) > td.cn-tong { background: #e6f9ec; }
+.bang-nguoi th.cn-dau, .bang-nguoi td.cn-dau { border-inline-start: 2px solid #94a3b8 !important; }

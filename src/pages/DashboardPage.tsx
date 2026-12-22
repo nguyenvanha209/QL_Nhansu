@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Row, Col, Card, Statistic, Table, Tag, Select, Typography, Space, Badge, Segmented } from 'antd'
 import { TeamOutlined, FileTextOutlined, ClockCircleOutlined, WarningOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
@@ -21,8 +21,8 @@ import { useBoNhiem } from '@/hooks/useBoNhiem'
 import { moTaConLai } from '@/utils/boNhiem'
 import type { TinhTrangBoNhiem } from '@/utils/boNhiem'
 import { TagKeoDai, TagMucBoNhiem } from '@/components/BoNhiemTags'
-import { NHOM_VI_TRI, nhomViTri, nhomLoaiHinh, nhomViTriTheoKhoi, nhomLoaiHinhTheoKhoi } from '@/utils/nhomViTri'
-import type { NhomViTri, NhomLoaiHinh } from '@/utils/nhomViTri'
+import { NHOM_VI_TRI, NGUON_BIEN_CHE, nguonBienChe, nhomViTri, nhomLoaiHinh, nhomViTriTheoKhoi, nhomLoaiHinhTheoKhoi } from '@/utils/nhomViTri'
+import type { NguonBienChe, NhomViTri, NhomLoaiHinh } from '@/utils/nhomViTri'
 
 const { Title, Text } = Typography
 const LOAI_ORDER: Record<string, number> = { MAM_NON: 1, TIEU_HOC: 2, THCS: 3, OTHER: 4 }
@@ -78,14 +78,24 @@ export default function DashboardPage() {
     for (const x of nhanSu) dem[x.nhom][x.loaiHinh]++
     return dem
   }, [nhanSu])
+  // Biên chế tách theo nguồn trả lương: ngân sách, nguồn thu sự nghiệp (chưa ghi nguồn đứng riêng để kế toán bổ sung)
+  const theoNguon = useMemo(() => {
+    const dem = {} as Record<NhomViTri, Record<NguonBienChe, number>>
+    for (const n of NHOM_VI_TRI) dem[n.key] = { NGAN_SACH: 0, SU_NGHIEP: 0, CHUA: 0 }
+    for (const x of nhanSu) if (x.loaiHinh === 'BIEN_CHE') dem[x.nhom][nguonBienChe(x.v)]++
+    return dem
+  }, [nhanSu])
+  const tongNguon = (g: NguonBienChe) => dsNhom.reduce((s, n) => s + theoNguon[n.key][g], 0)
+  const dsNguon = NGUON_BIEN_CHE.filter((g) => g.key !== 'CHUA' || tongNguon('CHUA') > 0)
   const tongNhom = (n: NhomViTri) => dsLoaiHinh.reduce((s, l) => s + coCau[n][l.key], 0)
   const tongLoaiHinh = (l: NhomLoaiHinh) => dsNhom.reduce((s, n) => s + coCau[n.key][l], 0)
 
   // Mở danh sách hồ sơ đúng ô vừa bấm
-  const moDanhSach = (nhom?: NhomViTri, loaiHinh?: NhomLoaiHinh) => {
+  const moDanhSach = (nhom?: NhomViTri, loaiHinh?: NhomLoaiHinh, nguon?: NguonBienChe) => {
     const q = new URLSearchParams()
     if (nhom) q.set('nhom', nhom)
     if (loaiHinh) q.set('loaiHinh', loaiHinh)
+    if (nguon) q.set('nguon', nguon)
     if (capHoc !== 'ALL' && !scopeDonViId) q.set('capHoc', capHoc)
     navigate(`/vien-chuc?${q.toString()}`)
   }
@@ -220,6 +230,12 @@ export default function DashboardPage() {
                 <div style={{ fontSize: 13, color: '#64748b', marginBottom: 4 }}>{n.ten}</div>
                 <div style={{ fontSize: 24, fontWeight: 700, color: n.mau, fontVariantNumeric: 'tabular-nums' }}>{tong}</div>
                 <div style={{ fontSize: 12.5, color: '#64748b' }}>Biên chế {bienChe} · Hợp đồng {tong - bienChe}</div>
+                {bienChe > 0 && (
+                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                    Ngân sách {theoNguon[n.key].NGAN_SACH} · Nguồn thu SN {theoNguon[n.key].SU_NGHIEP}
+                    {theoNguon[n.key].CHUA > 0 && <span style={{ color: '#d97706' }}> · Chưa ghi nguồn {theoNguon[n.key].CHUA}</span>}
+                  </div>
+                )}
                 <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{n.moTa}</div>
               </Card>
             </Col>
@@ -245,14 +261,29 @@ export default function DashboardPage() {
                     ? <b>{v}</b>
                     : <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: r.mau, marginRight: 6 }} />{v}</span>,
                 },
-                ...dsLoaiHinh.map((l) => ({
-                  title: <span title={l.ten} style={{ whiteSpace: 'nowrap' }}>{l.tenNgan}</span>, key: l.key, align: 'right' as const,
-                  render: (_: unknown, r: { key: string }) => {
-                    const so = r.key === 'TONG' ? tongLoaiHinh(l.key) : coCau[r.key as NhomViTri][l.key]
-                    if (!so) return <Text type="secondary">-</Text>
-                    return <a onClick={() => moDanhSach(r.key === 'TONG' ? undefined : (r.key as NhomViTri), l.key)}>{so}</a>
-                  },
-                })),
+                ...dsLoaiHinh.map((l) => {
+                  const cot = (key: string, tieuDe: ReactNode, ten: string, dem: (r: { key: string }) => number, nguon?: NguonBienChe) => ({
+                    title: <span title={ten} style={{ whiteSpace: 'nowrap' }}>{tieuDe}</span>, key, align: 'right' as const,
+                    render: (_: unknown, r: { key: string }) => {
+                      const so = dem(r)
+                      if (!so) return <Text type="secondary">-</Text>
+                      const a = <a onClick={() => moDanhSach(r.key === 'TONG' ? undefined : (r.key as NhomViTri), l.key, nguon)}>{so}</a>
+                      return nguon ? a : <b>{a}</b>
+                    },
+                  })
+                  const demLh = (r: { key: string }) => (r.key === 'TONG' ? tongLoaiHinh(l.key) : coCau[r.key as NhomViTri][l.key])
+                  // Biên chế: tách theo nguồn trả lương, thêm cột cộng
+                  if (l.key === 'BIEN_CHE') {
+                    return {
+                      title: l.tenNgan, key: l.key, align: 'center' as const,
+                      children: [
+                        ...dsNguon.map((g) => cot(`BC_${g.key}`, g.tenNgan, g.ten, (r) => (r.key === 'TONG' ? tongNguon(g.key) : theoNguon[r.key as NhomViTri][g.key]), g.key)),
+                        cot(l.key, 'Cộng', 'Tổng biên chế', demLh),
+                      ],
+                    }
+                  }
+                  return { ...cot(l.key, l.tenNgan, l.ten, demLh), render: (_: unknown, r: { key: string }) => { const so = demLh(r); return so ? <a onClick={() => moDanhSach(r.key === 'TONG' ? undefined : (r.key as NhomViTri), l.key)}>{so}</a> : <Text type="secondary">-</Text> } }
+                }),
                 {
                   title: 'Tổng', key: 'tong', align: 'right' as const,
                   render: (_: unknown, r: { key: string }) => {

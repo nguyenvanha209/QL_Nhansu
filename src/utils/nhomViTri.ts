@@ -130,6 +130,16 @@ export function chuanHoaChucVu(text?: string): 'HT' | 'P.HT' | 'TTCM' | 'TPCM' |
   return undefined
 }
 
+/** Nguồn trả lương của người biên chế: công chức luôn ngân sách; viên chức theo hồ sơ, chưa ghi = 'CHUA' */
+export type NguonBienChe = 'NGAN_SACH' | 'SU_NGHIEP' | 'CHUA'
+export const NGUON_BIEN_CHE: { key: NguonBienChe; ten: string; tenNgan: string }[] = [
+  { key: 'NGAN_SACH', ten: 'Biên chế hưởng lương ngân sách', tenNgan: 'Ngân sách' },
+  { key: 'SU_NGHIEP', ten: 'Biên chế hưởng lương nguồn thu sự nghiệp', tenNgan: 'Nguồn thu SN' },
+  { key: 'CHUA', ten: 'Biên chế chưa ghi nguồn kinh phí', tenNgan: 'Chưa ghi nguồn' },
+]
+export const nguonBienChe = (v: Pick<VienChuc, 'loaiLaoDong' | 'nguonKinhPhi'>): NguonBienChe =>
+  v.loaiLaoDong === 'CONG_CHUC' ? 'NGAN_SACH' : v.nguonKinhPhi ?? 'CHUA'
+
 export function nhomLoaiHinh(loai: LoaiLaoDong): NhomLoaiHinh {
   return NHOM_LOAI_HINH.find((n) => n.loai.includes(loai))?.key ?? 'HD_KHAC'
 }

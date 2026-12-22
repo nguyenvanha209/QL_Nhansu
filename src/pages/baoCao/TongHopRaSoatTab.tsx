@@ -10,7 +10,7 @@ import { useVienChucStore } from '@/store/vienChucStore'
 import { useRaSoatTt100Store, dotDangMo } from '@/store/raSoatTt100Store'
 import { type CapHoc, type ChucDanhTra, KHOI, TEN_CAP, fmt, idQuyMo, laCapHoc, soSanhTruong, tinhDinhMuc } from '@/utils/dinhMuc'
 import { type KetQuaTt100, CAN_CU_MAC_DINH, phanHieuMacDinh, tinhDinhMucTt100 } from '@/utils/dinhMucTt100'
-import { type CapPhoThong, type KetQuaTruongTt99, phanCongMacDinh, tinhTruongTt99 } from '@/utils/cheDoTt99'
+import { type CapPhoThong, type KetQuaTruongTt99, nhanSuTt99, phanCongMacDinh, tinhTruongTt99 } from '@/utils/cheDoTt99'
 import { tietMonTheoQuyMo } from '@/utils/tietTheoQuyMo'
 import { type CapDoiChieu, type DemMuc, type DongDoiChieu, type SoDoiChieu, type TruongDoiChieu, TEN_MUC_DOI_CHIEU, THU_TU_MUC, congDem, congSo, doiChieuCap } from '@/utils/doiChieuHaiThongTu'
 import { xuatExcelTongHopRaSoat } from '@/utils/bieuTongHopRaSoatExcel'
@@ -169,10 +169,11 @@ export default function TongHopRaSoatTab() {
       const tietMon = tietMonTheoQuyMo(cap, qm, kq100)
       const coMat = (ma: string) => kqCu.dong.find((d) => d.ma === ma)?.coMat ?? 0
       const ban = phanCongs.find((p) => p.id === idXacNhan(dot.id, dv.id))
+      const ns99 = nhanSuTt99(nhanSu, dv.id, ban?.hopDong)
       const khai: Record<string, PhanCongGv> = {}
-      for (const v of nhanSu) khai[v.id] = ban?.gv?.[v.id] ?? phanCongMacDinh(v)
+      for (const v of ns99) khai[v.id] = ban?.gv?.[v.id] ?? phanCongMacDinh(v)
       const gv100 = Object.fromEntries(kq100.dong.filter((d) => d.cha === 'GV' && d.key.startsWith('GV__') && !d.dmChung).map((d) => [d.key.slice(4), d.dm]))
-      const kq99 = tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, nhanSu, layCd, khai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') }, ban?.buoi2, gv100)
+      const kq99 = tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, ns99, layCd, khai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') }, ban?.buoi2, gv100)
       return { dv, cap, kq100, kq99, guiTt100: xn?.guiLuc, guiTt99: ban?.guiLuc }
     })
   }, [dot, truongs, quyMos, vienChucs, xacNhans, phanCongs, layCd])

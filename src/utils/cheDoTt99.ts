@@ -2,7 +2,8 @@
 // Mọi số là tiết trung bình trong 01 tuần. Định mức năm = định mức tuần × số tuần giảng dạy (35 tuần thực dạy, không tính 02 tuần dự phòng).
 import type { VienChuc } from '@/types/vienChuc'
 import { duocTinhSoLieu } from '@/types/vienChuc'
-import type { NghiThaiSan, PhanCongGv, TietBuoi2 } from '@/types/cheDoTt99'
+import type { GvHopDongTt99, NghiThaiSan, PhanCongGv, TietBuoi2 } from '@/types/cheDoTt99'
+import { LOAI_HOP_DONG_TT99 } from '@/types/cheDoTt99'
 import { type CapHoc, type ChucDanhTra, MON_GIANG_DAY, nhomNguoi } from './dinhMuc'
 import { BUOI_2, CBQL_DAY, NOI_DUNG_BUOI_2, TIET_CHUNG } from './tietTheoQuyMo'
 import { vietHoaDauTu } from './helpers'
@@ -64,6 +65,35 @@ const TEN_NGOAI_CT = 'Buổi 2, ôn thi, bồi dưỡng, nội dung khác'
 export function monKhaiTt99(cap: CapPhoThong): { ma: string; ten: string }[] {
   if (cap !== 'THCS') return []
   return [...MON_GIANG_DAY.THCS.filter((m) => m.ma !== 'TONG_PHU_TRACH'), ...TIET_CHUNG.filter((m) => m.ma !== 'BUOI_2').map((m) => ({ ma: m.ma, ten: m.ten.split(' - ')[0] })), { ma: MON_NGOAI_CT, ten: TEN_NGOAI_CT }]
+}
+
+/** Tiền tố id của giáo viên hợp đồng ngoài hồ sơ (thêm ở bản khai TT 99) */
+export const TIEN_TO_HD = 'hd_'
+const LOAI_HOP_DONG_HO_SO = new Set(['HOP_DONG_111', 'HOP_DONG_235', 'HOP_DONG_TRUONG', 'THINH_GIANG'])
+/** Ghi chú hợp đồng của một người: giáo viên ngoài hồ sơ theo loại trường ghi; người trong hồ sơ theo loại lao động. Biên chế = undefined */
+export function ghiChuHopDong(vc: VienChuc, ds?: GvHopDongTt99[]): string | undefined {
+  if (vc.id.startsWith(TIEN_TO_HD)) {
+    const x = ds?.find((h) => TIEN_TO_HD + h.id === vc.id)
+    return x ? [LOAI_HOP_DONG_TT99[x.loai], x.ghiChu?.trim()].filter(Boolean).join(' - ') : 'Hợp đồng'
+  }
+  if (!LOAI_HOP_DONG_HO_SO.has(vc.loaiLaoDong)) return undefined
+  return vc.loaiLaoDong === 'THINH_GIANG' ? 'Thỉnh giảng' : vc.loaiLaoDong === 'HOP_DONG_TRUONG' ? 'Hợp đồng trường tự ký' : 'Hợp đồng NĐ 235/2026'
+}
+export const laHopDongTt99 = (vc: VienChuc) => vc.id.startsWith(TIEN_TO_HD) || LOAI_HOP_DONG_HO_SO.has(vc.loaiLaoDong)
+
+/** Danh sách rà soát TT 99 của một trường: người trong hồ sơ và giáo viên hợp đồng ngoài hồ sơ trường thêm ở bản khai */
+export function nhanSuTt99(nhanSu: VienChuc[], donViId: string, hopDong?: GvHopDongTt99[]): VienChuc[] {
+  if (!hopDong?.length) return nhanSu
+  const t = ''
+  const them = hopDong.map((h): VienChuc => {
+    const p = h.hoTen.trim().split(/\s+/)
+    return {
+      id: TIEN_TO_HD + h.id, ma: t, ho: p.slice(0, -1).join(' '), ten: p[p.length - 1] ?? t, ngaySinh: t, gioiTinh: 'NU', donViId,
+      loaiLaoDong: h.loai === 'THINH_GIANG' ? 'THINH_GIANG' : h.loai === 'HOP_DONG_235' ? 'HOP_DONG_235' : 'HOP_DONG_TRUONG',
+      chucDanhId: t, vtvl: 'GIAO_VIEN', monDay: h.mon, active: true, trangThai: 'DANG_LAM_VIEC', createdAt: t, updatedAt: t,
+    } as VienChuc
+  })
+  return [...nhanSu, ...them]
 }
 
 export interface NguoiTt99 {
@@ -264,6 +294,11 @@ export interface DongMonTt99 {
   monKhac?: number
   /** Những người dạy môn này và số tiết (kể cả dạy thay) - để dò chỗ nhập sai */
   nguoiDay?: NguoiDayMon[]
+  /** Giáo viên hợp đồng dạy môn này: số người, tên, số tiết (kể cả dạy thay); tiểu học: phần buổi 2 trong đó */
+  hdSo?: number
+  hdTen?: string[]
+  hdTiet?: number
+  hdB2?: number
   /** Tiết thực dạy của môn tại thời điểm rà soát: tiết được phân công của người đang làm việc, và tiết dạy thay người nghỉ thai sản */
   tuDay: number
   dayThay: number
@@ -348,7 +383,8 @@ export interface CanDoiTt99 {
 export interface DongThucDay {
   ma: string
   ten: string
-  loai: 'TONG' | 'MON' | 'BUOI_2' | 'NGOAI_MON'
+  /** HOP_DONG: dòng ghi chú "Trong đó giáo viên hợp đồng" dưới môn (chỉ để hiển thị, không cộng vào tổng) */
+  loai: 'TONG' | 'MON' | 'BUOI_2' | 'NGOAI_MON' | 'HOP_DONG'
   soNguoi?: number
   nghiTs?: number
   /** (1) tiết chương trình theo số lớp; (2) tiết buổi 2 trường ghi cho môn */
@@ -378,6 +414,11 @@ export interface DongThucDay {
   muc: 'DU' | 'THEM' | 'THIEU' | 'KIEM_TRA' | ''
   nguoiDay?: NguoiDayMon[]
   kiem?: number
+  /** Giáo viên hợp đồng dạy môn: số người, tên, tiết (trong thucDay), phần buổi 2 */
+  hdSo?: number
+  hdTen?: string[]
+  hdTiet?: number
+  hdB2?: number
 }
 
 /**
@@ -427,7 +468,7 @@ export function bangThucDay(mon: DongMonTt99[], tietNgoaiMon: number, cap: CapPh
     const chenh1 = day1 == null || m.tietMon == null ? undefined : r1(day1 - m.tietMon)
     const chenh2 = day2 == null ? undefined : r1(day2 - (can2 ?? 0))
     const [ketQua, muc]: [string, DongThucDay['muc']] = chenh == null ? [thucDay ? 'Ngoài chương trình' : '', ''] : chenh2 != null ? xetTach(chenh1, chenh2, can2 != null) : xet(chenh)
-    dong.push({ ma: m.ma, ten: m.ten, loai: 'MON', soNguoi: m.soNguoi || undefined, nghiTs: m.nghiTs || undefined, chuongTrinh: m.tietMon, buoi2: can2, noiDungB2: m.noiDungB2, can, tuDay: r1(m.tuDay), dayThay: r1(m.dayThay), thucDay, chenh, b1: day1, b2: day2, chenh1, chenh2, ketQua: ketQua + nghiThieu(m.chuaThay), muc, nguoiDay: m.nguoiDay, kiem: m.kiem, ...quyNguoi(can, m.giam, m.dm100) })
+    dong.push({ ma: m.ma, ten: m.ten, loai: 'MON', soNguoi: m.soNguoi || undefined, nghiTs: m.nghiTs || undefined, chuongTrinh: m.tietMon, buoi2: can2, noiDungB2: m.noiDungB2, can, tuDay: r1(m.tuDay), dayThay: r1(m.dayThay), thucDay, chenh, b1: day1, b2: day2, chenh1, chenh2, ketQua: ketQua + nghiThieu(m.chuaThay), muc, nguoiDay: m.nguoiDay, kiem: m.kiem, ...quyNguoi(can, m.giam, m.dm100), hdSo: m.hdSo, hdTen: m.hdTen, hdTiet: m.hdTiet, hdB2: tach && m.hdTiet ? r1(m.hdB2 ?? 0) : undefined })
   }
   if (tietNgoaiMon) {
     // Tiểu học: cán bộ quản lý, Tổng phụ trách Đội dạy trực tiếp là người dạy, không phải nội dung riêng; không có tiết cần dạy riêng,
@@ -459,12 +500,32 @@ export function bangThucDay(mon: DongMonTt99[], tietNgoaiMon: number, cap: CapPh
     chenh: can ? chenh : undefined,
     ...(tach ? { b1: t((d) => d.b1), b2: t((d) => d.b2), chenh1: r1(t((d) => d.b1) - t((d) => d.chuongTrinh)), chenh2: r1(t((d) => d.b2) - t((d) => d.buoi2)) } : {}),
     giam: t((d) => d.giam) || undefined, canGv: canGv || undefined, dm100: dm100 || undefined, chenhGv: canGv && dm100 ? r1(canGv - dm100) : undefined,
+    hdSo: t((d) => d.hdSo) || undefined, hdTen: dong.flatMap((d) => d.hdTen ?? []).filter((x, i, a) => a.indexOf(x) === i), hdTiet: t((d) => d.hdTiet) || undefined, hdB2: tach ? t((d) => d.hdB2) || undefined : undefined,
     ketQua: !can ? '' : Math.abs(chenh) < 0.05 ? 'Đủ' : chenh > 0 ? `Nhiều hơn ${so(chenh)} tiết` : `Thiếu ${so(-chenh)} tiết`,
     muc: !can ? '' : Math.abs(chenh) < 0.05 ? 'DU' : chenh > 0 ? 'THEM' : 'THIEU',
   }
   // Ghi rõ tiết dạy kiêm là tạm tính
   for (const d of dong) if (d.kiem) d.ketQua += d.kiem > 0 ? ` (${so(d.kiem)} tiết do giáo viên Văn hóa dạy kiêm, tạm tính)` : ` (đã chuyển ${so(-d.kiem)} tiết dạy kiêm sang môn không có giáo viên riêng)`
   return [tong, ...dong]
+}
+
+/**
+ * Chèn dòng ghi chú "Trong đó giáo viên hợp đồng" ngay dưới dòng tổng và dưới mỗi môn có giáo viên hợp đồng dạy (màn hình, Excel).
+ * Dòng ghi chú cho biết bỏ phần giáo viên hợp đồng ra thì môn thiếu bao nhiêu tiết; không cộng vào tổng.
+ */
+export function chenDongHopDong(ds: DongThucDay[]): DongThucDay[] {
+  const so = (v: number) => r1(v).toLocaleString('vi-VN')
+  return ds.flatMap((d) => {
+    if (!d.hdTiet || (d.loai !== 'MON' && d.loai !== 'TONG')) return [d]
+    const khong = d.chenh == null ? undefined : r1(d.chenh - d.hdTiet)
+    const ketQua = khong == null ? '' : khong < -0.05 ? `Không có giáo viên hợp đồng thì thiếu ${so(-khong)} tiết` : 'Không có giáo viên hợp đồng vẫn đủ'
+    const b2 = d.b2 == null ? undefined : r1(d.hdB2 ?? 0)
+    const hd: DongThucDay = {
+      ma: `HD__${d.ma}`, ten: d.loai === 'TONG' ? `Trong đó giáo viên hợp đồng (${d.hdSo} người)` : `Trong đó giáo viên hợp đồng: ${(d.hdTen ?? []).join(', ')}`,
+      loai: 'HOP_DONG', soNguoi: d.hdSo, thucDay: d.hdTiet, b1: b2 == null ? undefined : r1(d.hdTiet - b2), b2, ketQua, muc: '',
+    }
+    return [d, hd]
+  })
 }
 
 /**
@@ -603,10 +664,16 @@ export function tinhTruongTt99(
   const theoMon = (n: NguoiTt99) => (n.nghi ? [] : n.tietTheoMon.length ? n.tietTheoMon : n.vaiTro === 'GV' && n.mon && n.tietDay ? [{ ma: n.mon, tiet: n.tietDay }] : [])
   // Cấp có khai theo môn (THCS): luôn cộng tiết từng môn của mọi người để so với tiết của môn theo số lớp - phát hiện nhập sai
   const tinhTheoMon = coKhaiMon || monKhaiTt99(bc.cap).length > 0
-  const daDay = new Map<string, { tong: number; thay: number; khac: number; nguoi: NguoiDayMon[] }>()
+  const daDay = new Map<string, { tong: number; thay: number; khac: number; nguoi: NguoiDayMon[]; hd: number; hdTen: Set<string> }>()
+  const ghiHd = (c: { hd: number; hdTen: Set<string> }, vc: VienChuc | undefined, tiet: number) => {
+    if (!vc || !laHopDongTt99(vc) || !tiet) return
+    c.hd += tiet
+    c.hdTen.add(vietHoaDauTu(`${vc.ho} ${vc.ten}`.trim()))
+  }
   for (const n of nguoi) {
     for (const x of theoMon(n)) {
-      const c = daDay.get(x.ma) ?? { tong: 0, thay: 0, khac: 0, nguoi: [] }
+      const c = daDay.get(x.ma) ?? { tong: 0, thay: 0, khac: 0, nguoi: [], hd: 0, hdTen: new Set() }
+      ghiHd(c, n.vc, x.tiet || 0)
       const ngoai = !(n.vaiTro === 'GV' && n.mon === x.ma)
       c.tong += x.tiet || 0
       if (ngoai) c.khac += x.tiet || 0
@@ -622,7 +689,8 @@ export function tinhTruongTt99(
       if (!ma || !x.tiet) continue
       const p = x.vcId ? nguoi.find((y) => y.vc.id === x.vcId) : undefined
       const ngoai = !(p && p.vaiTro === 'GV' && p.mon === ma)
-      const c = daDay.get(ma) ?? { tong: 0, thay: 0, khac: 0, nguoi: [] }
+      const c = daDay.get(ma) ?? { tong: 0, thay: 0, khac: 0, nguoi: [], hd: 0, hdTen: new Set() }
+      ghiHd(c, p?.vc, x.tiet)
       c.tong += x.tiet
       c.thay += x.tiet
       if (ngoai) c.khac += x.tiet
@@ -636,6 +704,7 @@ export function tinhTruongTt99(
     const d = daDay.get(ma)
     return {
       nguoiDay: d?.nguoi ?? [], tuDay: r1((d?.tong ?? 0) - (d?.thay ?? 0)), dayThay: r1(d?.thay ?? 0),
+      ...(d?.hd ? { hdSo: d.hdTen.size, hdTen: [...d.hdTen], hdTiet: r1(d.hd) } : {}),
       ...(tinhTheoMon ? { dayMon: r1(d?.tong ?? 0), monKhac: r1(d?.khac ?? 0) } : {}),
     }
   }
@@ -666,6 +735,7 @@ export function tinhTruongTt99(
     if (coNguoiB2) {
       m.b2Day = r1(nguoi.filter((n) => (n.vaiTro !== 'GV' ? BUOI_2 : thuTuMon.includes(n.mon ?? '') ? n.mon : 'CHUA') === m.ma).reduce((s, n) => s + (n.tietBuoi2 ?? 0), 0))
       m.buoi2 = m.b2Day || undefined
+      if (m.hdTiet) m.hdB2 = r1(nguoi.filter((n) => n.vaiTro === 'GV' && n.mon === m.ma && laHopDongTt99(n.vc)).reduce((s, n) => s + (n.tietBuoi2 ?? 0), 0))
     }
     const ds = ghiB2.flatMap((x) => NOI_DUNG_BUOI_2.filter((n) => n.ma === x.ma && n.mon === (m.ma === BUOI_2 ? CBQL_DAY : m.ma)).map((n) => ({ ...n, tiet: x.tiet })))
     if (!ds.length) continue

@@ -25,7 +25,7 @@ interface RaSoatState {
   /** Quản trị mở lại để trường rà soát, gửi lại */
   huyXacNhan: (dotId: string, donViId: string) => void
   /** Trường lưu (gui = false) hoặc xác nhận gửi (gui = true) bản khai chế độ làm việc TT 99 */
-  luuPhanCongTt99: (b: Pick<PhanCongTt99, 'dotId' | 'donViId' | 'gv' | 'buoi2' | 'soVanBan' | 'ngayVanBan' | 'ghiChu'>, gui: boolean) => void
+  luuPhanCongTt99: (b: Pick<PhanCongTt99, 'dotId' | 'donViId' | 'gv' | 'buoi2' | 'hopDong' | 'soVanBan' | 'ngayVanBan' | 'ghiChu'>, gui: boolean) => void
   /** Mở lại để trường sửa, gửi lại bản khai TT 99 */
   huyGuiTt99: (dotId: string, donViId: string) => void
 }

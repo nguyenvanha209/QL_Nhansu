@@ -43,6 +43,25 @@ export interface PhanCongGv {
 
 export interface TietBuoi2 { ma: string; tiet: number }
 
+/** Loại hợp đồng của giáo viên ngoài hồ sơ nhân sự */
+export type LoaiHopDongTt99 = 'HOP_DONG_TRUONG' | 'HOP_DONG_235' | 'THINH_GIANG' | 'LIEN_KET'
+export const LOAI_HOP_DONG_TT99: Record<LoaiHopDongTt99, string> = {
+  HOP_DONG_TRUONG: 'Hợp đồng trường tự ký',
+  HOP_DONG_235: 'Hợp đồng NĐ 235/2026',
+  THINH_GIANG: 'Thỉnh giảng',
+  LIEN_KET: 'Liên kết (trung tâm, đơn vị ngoài)',
+}
+
+/** Giáo viên hợp đồng chưa có trong hồ sơ nhân sự, trường thêm thẳng vào bản khai TT 99. Phân công lưu ở `gv` theo id `hd_...` */
+export interface GvHopDongTt99 {
+  id: string
+  hoTen: string
+  /** Mã môn dạy chính (MON_GIANG_DAY) */
+  mon?: string
+  loai: LoaiHopDongTt99
+  ghiChu?: string
+}
+
 /** Bản khai của một trường trong một đợt: vừa là bản đang nhập (lưu), vừa là bản đã gửi (có guiLuc) */
 export interface PhanCongTt99 {
   /** `${dotId}__${donViId}` */
@@ -53,6 +72,8 @@ export interface PhanCongTt99 {
   gv: Record<string, PhanCongGv>
   /** Tiểu học: tiết buổi 2 của cả trường dạy những nội dung nào (mã ở NOI_DUNG_BUOI_2) và số tiết/tuần */
   buoi2?: TietBuoi2[]
+  /** Giáo viên hợp đồng ngoài hồ sơ nhân sự (thỉnh giảng, liên kết, hợp đồng trường chưa nhập hồ sơ) */
+  hopDong?: GvHopDongTt99[]
   /** Văn bản của hiệu trưởng quy định tiết giảm, tiết quy đổi (Điều 4 khoản 7 - phải gửi cơ quan quản lý trực tiếp) */
   soVanBan?: string
   ngayVanBan?: string

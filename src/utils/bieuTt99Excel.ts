@@ -3,9 +3,10 @@ import { type O, type TrangA4, type VungGop, ganDongTong, xuatExcelA4 } from './
 import { dauVanBan, khoiKy } from './bieuTt100Excel'
 import { vietHoaDauTu } from './helpers'
 import { khoangThang } from './nghiThaiSanTt99'
-import { type KetQuaTruongTt99, TEN_CANH_BAO, bangThucDay, giaiThichChenhTong, monKhaiTt99, tenNhiemVu } from './cheDoTt99'
+import type { GvHopDongTt99 } from '@/types/cheDoTt99'
+import { type KetQuaTruongTt99, TEN_CANH_BAO, bangThucDay, chenDongHopDong, ghiChuHopDong, giaiThichChenhTong, monKhaiTt99, tenNhiemVu } from './cheDoTt99'
 
-export interface TruongTt99In { ten: string; tenCap: string; tinhTrang: string; vanBan: string; kq: KetQuaTruongTt99 }
+export interface TruongTt99In { ten: string; tenCap: string; tinhTrang: string; vanBan: string; kq: KetQuaTruongTt99; hopDong?: GvHopDongTt99[] }
 
 const NEN_TONG = 'FFEEF4FD'
 const DO = 'FFC00000'
@@ -55,8 +56,10 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
     ...n.canhBao.map((c) => TEN_CANH_BAO[c].ten + (c === 'NGHI_TS' ? ` ${khoangThang(n.pc.nghiThaiSan!)}` : '')),
     ...n.nhanThay.map((x) => `Dạy thay ${x.nguoiNghi} ${String(x.tiet).replace('.', ',')} tiết/tuần ${khoangThang(x)}`), n.pc.ghiChu,
   ].filter(Boolean).join('; ')
+  // Giáo viên hợp đồng: ghi loại hợp đồng sau họ tên
+  const tenNguoi = (n: KetQuaTruongTt99['nguoi'][number]) => { const hd = ghiChuHopDong(n.vc, t.hopDong); return `${n.vc.ho} ${n.vc.ten}`.trim() + (hd ? ` (${hd})` : '') }
   const thanTh = (): O[][] => t.kq.nguoi.map((n, i): O[] => [
-    i + 1, `${n.vc.ho} ${n.vc.ten}`.trim(), n.tenMon + (n.nghi ? `. Nghỉ thai sản: được phân công ${String(n.nghi.canThay).replace('.', ',')} tiết, đã chuyển cho người dạy thay ${String(n.nghi.daThay).replace('.', ',')} tiết` : ''),
+    i + 1, tenNguoi(n), n.tenMon + (n.nghi ? `. Nghỉ thai sản: được phân công ${String(n.nghi.canThay).replace('.', ',')} tiết, đã chuyển cho người dạy thay ${String(n.nghi.daThay).replace('.', ',')} tiết` : ''),
     // Người nghỉ: chỉ tính phần chưa có người dạy thay
     n.nghi ? n.nghi.chuaThay || null : n.tietDay == null ? null : r1(n.tietDay - (n.tietBuoi2 ?? 0)), n.nghi ? null : n.tietBuoi2 || null, n.tietThay || null,
     n.nghi ? n.nghi.chuaThay || null : n.tietDay == null ? null : r1(n.tietDay + n.tietThay),
@@ -64,7 +67,7 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
     r1(n.giamKiem + n.giamConNho + n.tietKhac) || null, n.tong, n.dinhMuc, n.chenh, luuYNguoi(n),
   ])
   const than = laTh ? thanTh() : t.kq.nguoi.map((n, i): O[] => [
-    i + 1, `${n.vc.ho} ${n.vc.ten}`.trim(), n.tenMon + (n.tietTheoMon.length ? `. Dạy: ${n.tietTheoMon.map((x) => `${tenMonKhai(x.ma)} ${String(x.tiet).replace('.', ',')}`).join('; ')}` : '') + (n.nghi ? `. Nghỉ thai sản: được phân công ${String(n.nghi.canThay).replace('.', ',')} tiết, đã chuyển cho người dạy thay ${String(n.nghi.daThay).replace('.', ',')} tiết` : ''), ...(laTh ? [] : [n.dinhMuc]), n.nghi ? n.nghi.chuaThay || null : n.tietDay, ...(laTh ? [n.tietBuoi2 || null] : []),
+    i + 1, tenNguoi(n), n.tenMon + (n.tietTheoMon.length ? `. Dạy: ${n.tietTheoMon.map((x) => `${tenMonKhai(x.ma)} ${String(x.tiet).replace('.', ',')}`).join('; ')}` : '') + (n.nghi ? `. Nghỉ thai sản: được phân công ${String(n.nghi.canThay).replace('.', ',')} tiết, đã chuyển cho người dạy thay ${String(n.nghi.daThay).replace('.', ',')} tiết` : ''), ...(laTh ? [] : [n.dinhMuc]), n.nghi ? n.nghi.chuaThay || null : n.tietDay, ...(laTh ? [n.tietBuoi2 || null] : []),
     [...(n.pc.nhiemVu ?? []).map((x) => `${tenNhiemVu(x.ma)} (${String(x.tiet).replace('.', ',')})`), laTh && n.giamConNho ? `Nuôi con dưới 12 tháng (${n.giamConNho})` : ''].filter(Boolean).join('; '),
     ...(laTh ? [n.giamKiem + n.giamConNho || null] : [n.giamKiem || null, n.giamConNho || null]), n.tietKhac || null, n.tietThay || null, n.tong, ...(laTh ? [n.dinhMuc] : []), n.chenh,
     [
@@ -129,12 +132,14 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
     : ['STT', 'Môn', 'Số giáo viên', 'Tiết cần dạy theo số lớp (A)', 'Tiết được phân công, gồm dạy thay (B)', 'Trong đó dạy thay người nghỉ thai sản', 'Chênh (B - A)', 'Kết quả']))
   const rTong2 = dong.length
   const dsThucDay = bangThucDay(t.kq.mon, t.kq.tietNgoaiMon, laTh ? 'TIEU_HOC' : 'THCS')
-  dsThucDay.forEach((d, i) => dong.push(h2([
-    i || null, laTh && d.noiDungB2 ? `${d.ten} (buổi 2: ${d.noiDungB2})` : d.ten, d.soNguoi ? (d.nghiTs ? `${d.soNguoi} (${d.nghiTs} nghỉ TS)` : d.soNguoi) : null,
+  let stt2 = 0
+  const rHd: number[] = []
+  chenDongHopDong(dsThucDay).forEach((d) => (d.loai === 'HOP_DONG' && rHd.push(dong.length), dong.push(h2([
+    d.loai === 'TONG' || d.loai === 'HOP_DONG' ? null : ++stt2, laTh && d.noiDungB2 ? `${d.ten} (buổi 2: ${d.noiDungB2})` : d.ten, d.soNguoi ? (d.nghiTs ? `${d.soNguoi} (${d.nghiTs} nghỉ TS)` : d.soNguoi) : null,
     ...(laTh
       ? [d.chuongTrinh || null, d.buoi2 ?? null, d.can ?? null, d.b1 ?? d.thucDay ?? null, d.b2 ?? null, d.thucDay ?? null, d.chenh1 ?? null, d.chenh2 ?? null]
       : [d.can ?? null, d.thucDay ?? null, d.dayThay || null]),
-    d.chenh ?? null, d.ketQua || null])))
+    d.chenh ?? null, d.ketQua || null]))))
   const e2 = dong.length - 1
   const rDoc = dong.length
   dong.push([`${giaiThichChenhTong(dsThucDay, laTh ? 'TIEU_HOC' : 'THCS').map((x) => x + ' ').join('')}(A) là số tiết cần dạy tính từ số lớp${laTh ? ', gồm tiết chương trình (1) và tiết buổi 2 bảng nội dung buổi 2 ghi cho môn (2)' : ''}; (B) là số tiết đang có người dạy, đã gồm tiết dạy thay người nghỉ thai sản${laTh ? '; buổi 1 (3) so với chương trình (1), buổi 2 (4) so với (2)' : ''}. Người đang nghỉ thai sản không tính tiết.`])
@@ -196,7 +201,7 @@ function trangTruong(t: TruongTt99In, namHoc: string, truongPhong: string | unde
     gop: [...dau.gop, ...gop0, g(rMuc, 0, rMuc, N - 1), ...gop2, ...ky.gop],
     rongCot: [5, 23, 18, 8, 8, 26, 8, 8, 8, 8, 8, 10, 26],
     bang: [{ tu: bd, den: rHet, soDongTieuDe: 1, soCot: N }, { tu: b0, den: e0, soDongTieuDe: 1, soCot: N }, { tu: b2, den: e2, soDongTieuDe: 1, soCot: N }, { tu: bGv, den: eGv, soDongTieuDe: 1, soCot: N }, ...(e3 > 0 ? [{ tu: b3, den: e3, soDongTieuDe: 1, soCot: N }] : [])],
-    tieuDe: [0, 1, 3, 4], dam: [rTong, rMuc0, r5, r7, rMuc, rTong2, rMucGv, rTongGv, ...(e3 > 0 ? [b3 - 1, b3 + 1] : []), ...ky.dam], nghieng: [...ky.nghieng, rDoc, rDocGv, ...luuY.map((_, k) => luuYR + k)], giua: ky.giua,
+    tieuDe: [0, 1, 3, 4], dam: [rTong, rMuc0, r5, r7, rMuc, rTong2, rMucGv, rTongGv, ...(e3 > 0 ? [b3 - 1, b3 + 1] : []), ...ky.dam], nghieng: [...ky.nghieng, rDoc, rDocGv, ...rHd, ...luuY.map((_, k) => luuYR + k)], giua: ky.giua,
     cotGiua: [0, 3, 4, 6, 7, 8, 9, 10, 11], nen: { [rTong]: NEN_TONG, [rTong2]: NEN_TONG, [rTongGv]: NEN_TONG, ...(e3 > 0 ? { [b3 + 1]: NEN_TONG } : {}) }, mauChu, nenO, soLe: 1, huong: 'ngang', coChu: 11,
   }
 }

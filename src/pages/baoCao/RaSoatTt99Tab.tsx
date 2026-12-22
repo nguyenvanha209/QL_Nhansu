@@ -9,11 +9,11 @@ import { soNgayDenHan } from '@/hooks/useRaSoatCanLam'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
 import { useRaSoatTt100Store, dotDangMo } from '@/store/raSoatTt100Store'
-import { type ChucDanhTra, KHOI, TEN_CAP, fmt, idQuyMo, soSanhTruong, tinhDinhMuc } from '@/utils/dinhMuc'
+import { type ChucDanhTra, KHOI, MON_GIANG_DAY, TEN_CAP, fmt, idQuyMo, soSanhTruong, tinhDinhMuc } from '@/utils/dinhMuc'
 import { CAN_CU_MAC_DINH, TIET_TT99, phanHieuMacDinh, tinhDinhMucTt100 } from '@/utils/dinhMucTt100'
 import {
   type CapPhoThong, type DongMonTt99, type KetQuaTruongTt99, type NguoiTt99,
-  type DongThucDay, NHIEM_VU_TT99, SO_TUAN_THUC_DAY, TEN_CANH_BAO, bangThucDay, giaiThichChenhTong, monKhaiTt99, phanCongMacDinh, tenNhiemVu, tietDayThemTheoMon, tietNhiemVuMacDinh, tinhTruongTt99,
+  type DongThucDay, NHIEM_VU_TT99, SO_TUAN_THUC_DAY, TEN_CANH_BAO, TIEN_TO_HD, bangThucDay, chenDongHopDong, ghiChuHopDong, giaiThichChenhTong, nhanSuTt99, monKhaiTt99, phanCongMacDinh, tenNhiemVu, tietDayThemTheoMon, tietNhiemVuMacDinh, tinhTruongTt99,
 } from '@/utils/cheDoTt99'
 import { type DongQuyDinh, hieuTruongQuyetDinh, thongTuAnDinh } from '@/utils/quyDinhTietTt99'
 import { BUOI_2, CBQL_DAY, NOI_DUNG_BUOI_2, type TietKhoi, MON_THEO_LOP, TIET_2_BUOI, TIET_CHUNG, congKhoi, tietMonTheoQuyMo, tietTungKhoi } from '@/utils/tietTheoQuyMo'
@@ -21,7 +21,7 @@ import { khoangThang } from '@/utils/nghiThaiSanTt99'
 import { BangNghiThaiSan, type DongNghi, ModalNghiThaiSan } from '@/components/NghiThaiSanTt99'
 import { xuatExcelTt99 } from '@/utils/bieuTt99Excel'
 import { hanTt99Cua, idXacNhan } from '@/types/raSoatTt100'
-import type { PhanCongGv, PhanCongTt99, TietBuoi2 } from '@/types/cheDoTt99'
+import { type GvHopDongTt99, type LoaiHopDongTt99, type PhanCongGv, type PhanCongTt99, type TietBuoi2, LOAI_HOP_DONG_TT99 } from '@/types/cheDoTt99'
 import type { DonVi } from '@/types/donVi'
 import type { QuyMoTruong } from '@/types/quyMo'
 import { formatDate } from '@/utils/helpers'
@@ -44,7 +44,35 @@ interface TruongTt99 { dv: DonVi; cap: CapPhoThong; tongLop: number; soPhanHieu:
 type DongNguoi = { k: string; laTong: true } | (NguoiTt99 & { k: string; laTong?: false })
 
 /** Bảng từng người: định mức, tiết dạy, kiêm nhiệm, tiết giảm, tổng, vượt / chưa đủ. `onDoi` có thì cho nhập. */
-function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: CapPhoThong; soPhanHieu: number; onDoi?: (id: string, patch: Partial<PhanCongGv>) => void }) {
+/** Thêm giáo viên hợp đồng chưa có trong hồ sơ nhân sự (thỉnh giảng, liên kết, hợp đồng trường) vào danh sách rà soát */
+function ThemHopDong({ cap, onThem }: { cap: CapPhoThong; onThem: (x: GvHopDongTt99) => void }) {
+  const [hoTen, setHoTen] = useState('')
+  const [mon, setMon] = useState<string | undefined>()
+  const [loai, setLoai] = useState<LoaiHopDongTt99>('HOP_DONG_TRUONG')
+  const [ghiChu, setGhiChu] = useState('')
+  const dsMon = MON_GIANG_DAY[cap].filter((m) => m.ma !== 'TONG_PHU_TRACH')
+  const them = () => {
+    if (!hoTen.trim() || !mon) return
+    onThem({ id: Date.now().toString(36), hoTen: hoTen.trim(), mon, loai, ghiChu: ghiChu.trim() || undefined })
+    setHoTen(''); setGhiChu('')
+  }
+  return (
+    <Space wrap size={6} style={{ marginBottom: 8 }}>
+      <Text strong>Giáo viên hợp đồng chưa có trong hồ sơ:</Text>
+      <Input size="small" style={{ width: 190 }} placeholder="Họ và tên" value={hoTen} onChange={(e) => setHoTen(e.target.value)} />
+      <Select size="small" style={{ width: 150 }} placeholder="Môn dạy" value={mon} onChange={setMon} options={dsMon.map((m) => ({ value: m.ma, label: m.ten }))} />
+      <Select size="small" style={{ width: 230 }} value={loai} onChange={setLoai} options={Object.entries(LOAI_HOP_DONG_TT99).map(([value, label]) => ({ value, label }))} />
+      <Input size="small" style={{ width: 220 }} placeholder="Ghi chú (đơn vị ký, thời hạn...)" value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} />
+      <Button size="small" type="primary" ghost disabled={!hoTen.trim() || !mon} onClick={them}>Thêm vào danh sách</Button>
+    </Space>
+  )
+}
+
+function BangNguoi({ kq, cap, soPhanHieu, onDoi, hopDong, onXoaHd }: {
+  kq: KetQuaTruongTt99; cap: CapPhoThong; soPhanHieu: number; onDoi?: (id: string, patch: Partial<PhanCongGv>) => void
+  /** Giáo viên hợp đồng ngoài hồ sơ trong bản khai - để ghi chú loại hợp đồng; onXoaHd có thì cho xóa */
+  hopDong?: GvHopDongTt99[]; onXoaHd?: (id: string) => void
+}) {
   const tong = (f: (n: NguoiTt99) => number) => Math.round(kq.nguoi.reduce((s, n) => s + f(n), 0) * 10) / 10
   const laCbql = (n: NguoiTt99) => n.vaiTro === 'HT' || n.vaiTro === 'PHT'
   const dsMon = monKhaiTt99(cap)
@@ -58,7 +86,28 @@ function BangNguoi({ kq, cap, soPhanHieu, onDoi }: { kq: KetQuaTruongTt99; cap: 
     { title: 'STT', key: 'stt', width: w(48, 36), align: 'center', render: (_, n, i) => (n.laTong ? '' : i) },
     {
       title: 'Họ và tên', key: 'ten', width: w(190, 150), fixed: 'left',
-      render: (_, n) => (n.laTong ? <b>CỘNG ({kq.soNguoi} người)</b> : <span>{n.vc.ho} {n.vc.ten}</span>),
+      render: (_, n) => {
+        if (n.laTong) return <b>CỘNG ({kq.soNguoi} người)</b>
+        const hd = ghiChuHopDong(n.vc, hopDong)
+        const ngoai = n.vc.id.startsWith(TIEN_TO_HD)
+        return (
+          <>
+            <span>{n.vc.ho} {n.vc.ten}</span>
+            {hd && (
+              <div style={{ lineHeight: '18px' }}>
+                <Tooltip title={ngoai ? 'Giáo viên hợp đồng trường thêm ở bản khai, chưa có trong hồ sơ nhân sự' : 'Loại lao động theo hồ sơ nhân sự'}>
+                  <Tag color="purple" style={{ fontSize: 11, lineHeight: '16px', marginInlineEnd: 4, whiteSpace: 'normal' }}>{hd}</Tag>
+                </Tooltip>
+                {ngoai && onXoaHd && (
+                  <Popconfirm title="Bỏ giáo viên này khỏi danh sách rà soát?" onConfirm={() => onXoaHd(n.vc.id.slice(TIEN_TO_HD.length))}>
+                    <Button size="small" type="link" danger style={{ padding: 0, height: 18 }}>Bỏ</Button>
+                  </Popconfirm>
+                )}
+              </div>
+            )}
+          </>
+        )
+      },
     },
     { title: 'Vị trí, môn dạy', key: 'mon', width: w(140, 100), render: (_, n) => (n.laTong ? '' : n.tenMon) },
     {
@@ -287,8 +336,8 @@ function BangMon({ mon, cap, tietNgoaiMon, toanCap }: { mon: DongMon[]; cap: Cap
           </div>
         ),
       } : undefined}
-      rowClassName={(d) => (d.loai === 'TONG' ? 'rs-tong' : '')}
-      dataSource={ds}
+      rowClassName={(d) => (d.loai === 'TONG' ? 'rs-tong' : d.loai === 'HOP_DONG' ? 'rs-hd' : '')}
+      dataSource={chenDongHopDong(ds)}
       footer={() => (
         <Text type="secondary" style={{ fontSize: 12 }}>
           {giaiThich.length > 0 && <div style={{ color: '#1f2937', fontSize: 13, marginBottom: 6 }}><b>Vì sao chênh lệch: </b>{giaiThich.join(' ')}</div>}
@@ -524,7 +573,7 @@ function QuyDinhTiet({ cap, quyTuVan, soPhanHieu }: { cap: CapPhoThong; quyTuVan
 const tinhTrangGui = (t: TruongTt99) => (t.ban?.guiLuc ? `Đã gửi ${formatDate(t.ban.guiLuc)}` : t.ban ? 'Đang khai, chưa gửi' : 'Chưa khai')
 const vanBanCua = (b?: Pick<PhanCongTt99, 'soVanBan' | 'ngayVanBan'>) => [b?.soVanBan ? `số ${b.soVanBan}` : '', b?.ngayVanBan ? `ngày ${dayjs(b.ngayVanBan).format('DD/MM/YYYY')}` : ''].filter(Boolean).join(' ')
 
-interface BanNhap { khoa: string; gv: Record<string, PhanCongGv>; buoi2?: TietBuoi2[]; soVanBan?: string; ngayVanBan?: string; ghiChu?: string; daDoi: boolean }
+interface BanNhap { khoa: string; gv: Record<string, PhanCongGv>; buoi2?: TietBuoi2[]; hopDong?: GvHopDongTt99[]; soVanBan?: string; ngayVanBan?: string; ghiChu?: string; daDoi: boolean }
 
 /**
  * Rà soát chế độ làm việc theo Thông tư 99/2026/TT-BGDĐT (Công văn 8740/SGDĐT-TCCB, mục 2) - dùng chung đợt với rà soát định mức TT 100.
@@ -569,7 +618,7 @@ export default function RaSoatTt99Tab() {
   const banLuuCuaToi = phanCongs.find((p) => p.id === khoaNhap)
   /** Bản đang nhập của trường mình: chưa sửa gì thì lấy bản đã lưu */
   const nhapHien: BanNhap | undefined = !khoaNhap ? undefined : nhap?.khoa === khoaNhap ? nhap
-    : { khoa: khoaNhap, gv: banLuuCuaToi?.gv ?? {}, buoi2: banLuuCuaToi?.buoi2, soVanBan: banLuuCuaToi?.soVanBan, ngayVanBan: banLuuCuaToi?.ngayVanBan, ghiChu: banLuuCuaToi?.ghiChu, daDoi: false }
+    : { khoa: khoaNhap, gv: banLuuCuaToi?.gv ?? {}, buoi2: banLuuCuaToi?.buoi2, hopDong: banLuuCuaToi?.hopDong, soVanBan: banLuuCuaToi?.soVanBan, ngayVanBan: banLuuCuaToi?.ngayVanBan, ghiChu: banLuuCuaToi?.ghiChu, daDoi: false }
 
   const ketQua = useMemo<TruongTt99[]>(() => {
     if (!dot) return []
@@ -589,10 +638,12 @@ export default function RaSoatTt99Tab() {
       const coMat = (ma: string) => kqCu.dong.find((d) => d.ma === ma)?.coMat ?? 0
       const ban = phanCongs.find((p) => p.id === idXacNhan(dot.id, dv.id))
       const khai = dv.id === scopeDonViId && nhapHien ? nhapHien.gv : ban?.gv
+      // Thêm giáo viên hợp đồng ngoài hồ sơ trường ghi ở bản khai
+      const ns99 = nhanSuTt99(nhanSu, dv.id, dv.id === scopeDonViId && nhapHien ? nhapHien.hopDong : ban?.hopDong)
       // Người chưa có trong bản khai (mới về trường) lấy mặc định theo hồ sơ
       const daKhai: Record<string, PhanCongGv> = {}
-      for (const v of nhanSu) daKhai[v.id] = khai?.[v.id] ?? phanCongMacDinh(v)
-      return { dv, cap, tongLop, soPhanHieu, daKhaiQuyMo: !!qmLuu, ban, qm, kq: tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, nhanSu, layCd, daKhai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') }, dv.id === scopeDonViId && nhapHien ? nhapHien.buoi2 : ban?.buoi2, gv100) }
+      for (const v of ns99) daKhai[v.id] = khai?.[v.id] ?? phanCongMacDinh(v)
+      return { dv, cap, tongLop, soPhanHieu, daKhaiQuyMo: !!qmLuu, ban, qm, kq: tinhTruongTt99({ cap, tongLop, soPhanHieu, namHoc: dot.namHoc }, ns99, layCd, daKhai, tietMon, { thietBi: coMat('THIET_BI'), cntt: coMat('CNTT_CDS') }, dv.id === scopeDonViId && nhapHien ? nhapHien.buoi2 : ban?.buoi2, gv100) }
     })
   }, [dot, truongs, quyMos, vienChucs, phanCongs, layCd, nhapHien, scopeDonViId])
 
@@ -635,7 +686,7 @@ export default function RaSoatTt99Tab() {
   const xuat = async (ds: TruongTt99[], coTongHop: boolean) => {
     setDangXuat(true)
     try {
-      await xuatExcelTt99(ds.map((t) => ({ ten: t.dv.ten, tenCap: TEN_CAP[t.cap], tinhTrang: tinhTrangGui(t), vanBan: vanBanCua(t.dv.id === scopeDonViId ? nhapHien : t.ban), kq: t.kq })), dot.namHoc, truongPhongVhxh, coTongHop)
+      await xuatExcelTt99(ds.map((t) => ({ ten: t.dv.ten, tenCap: TEN_CAP[t.cap], tinhTrang: tinhTrangGui(t), vanBan: vanBanCua(t.dv.id === scopeDonViId ? nhapHien : t.ban), kq: t.kq, hopDong: t.dv.id === scopeDonViId ? nhapHien?.hopDong : t.ban?.hopDong })), dot.namHoc, truongPhongVhxh, coTongHop)
     } catch (e) {
       message.error(`Không xuất được Excel: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -657,7 +708,7 @@ export default function RaSoatTt99Tab() {
       // Chỉ lưu người đang thuộc diện rà soát, lấy cả giá trị mặc định đang hiển thị
       const gv: Record<string, PhanCongGv> = {}
       for (const n of t.kq.nguoi) gv[n.vc.id] = n.pc
-      luuPhanCong({ dotId: dot.id, donViId: scopeDonViId, gv, buoi2: nhapHien.buoi2?.length ? nhapHien.buoi2 : undefined, soVanBan: nhapHien.soVanBan?.trim() || undefined, ngayVanBan: nhapHien.ngayVanBan, ghiChu: nhapHien.ghiChu?.trim() || undefined }, gui)
+      luuPhanCong({ dotId: dot.id, donViId: scopeDonViId, gv, buoi2: nhapHien.buoi2?.length ? nhapHien.buoi2 : undefined, hopDong: nhapHien.hopDong?.length ? nhapHien.hopDong : undefined, soVanBan: nhapHien.soVanBan?.trim() || undefined, ngayVanBan: nhapHien.ngayVanBan, ghiChu: nhapHien.ghiChu?.trim() || undefined }, gui)
       setNhap(undefined)
       message.success(gui ? 'Đã gửi bản khai về Phòng Văn hóa - Xã hội' : 'Đã lưu bản khai')
     }
@@ -711,9 +762,17 @@ export default function RaSoatTt99Tab() {
           {moNghi !== undefined && (
             <ModalNghiThaiSan nguoi={t.kq.nguoi} banDau={moNghi || undefined} cap={t.cap} namHoc={dot.namHoc} onClose={() => setMoNghi(undefined)} onLuu={(id, n) => doi(id, { nghiThaiSan: n })} />
           )}
-          <BangNguoi kq={t.kq} cap={t.cap} soPhanHieu={t.soPhanHieu} onDoi={khoa ? undefined : doi} />
+          {!khoa && <ThemHopDong cap={t.cap} onThem={(x) => doiChung({ hopDong: [...(nhapHien.hopDong ?? []), x] })} />}
+          <BangNguoi
+            kq={t.kq} cap={t.cap} soPhanHieu={t.soPhanHieu} onDoi={khoa ? undefined : doi} hopDong={nhapHien.hopDong}
+            onXoaHd={khoa ? undefined : (id) => {
+              const gv = { ...nhapHien.gv }
+              delete gv[TIEN_TO_HD + id]
+              doiChung({ hopDong: (nhapHien.hopDong ?? []).filter((x) => x.id !== id), gv })
+            }}
+          />
           <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>
-            Danh sách lấy từ hồ sơ nhân sự (cán bộ quản lý, giáo viên đang công tác); tổ trưởng, tổ phó chuyên môn điền sẵn theo chức vụ. Môn dạy sửa ở thẻ "Phân công môn giảng dạy". Tiết giảm của nhiệm vụ điền sẵn theo thông tư, sửa được theo văn bản của hiệu trưởng.
+            Danh sách lấy từ hồ sơ nhân sự (cán bộ quản lý, giáo viên đang công tác, kể cả giáo viên hợp đồng có trong hồ sơ - ghi chú loại hợp đồng dưới tên); giáo viên hợp đồng chưa có trong hồ sơ (thỉnh giảng, liên kết, hợp đồng trường) thêm ở dòng trên để tính vào tiết thực dạy của môn; tổ trưởng, tổ phó chuyên môn điền sẵn theo chức vụ. Môn dạy sửa ở thẻ "Phân công môn giảng dạy". Tiết giảm của nhiệm vụ điền sẵn theo thông tư, sửa được theo văn bản của hiệu trưởng.
           </Text>
         </Card>
         <Card size="small" title="Tổng hợp cân đối tiết dạy và giáo viên" style={{ marginBottom: 12 }}>
@@ -756,7 +815,7 @@ export default function RaSoatTt99Tab() {
     for (const t of ketQua.filter((x) => x.cap === cap && x.kq.daKhai > 0)) {
       for (const d of t.kq.mon) {
         const c = m.get(d.ma) ?? { ma: d.ma, ten: d.ten, soNguoi: 0, dm100: undefined, tietMon: undefined, dayMon: undefined, monKhac: undefined, nangLuc: 0, giam: 0, phanCong: 0, dayThem: 0, du: 0, tuDay: 0, dayThay: 0, nghiTs: 0, canThay: 0, chuaThay: 0, du_: [], vuot_: [] }
-        c.soNguoi += d.soNguoi; c.nangLuc += d.nangLuc; c.giam += d.giam; if (d.dm100 != null) c.dm100 = (c.dm100 ?? 0) + d.dm100; c.phanCong += d.phanCong; c.dayThem += d.dayThem; c.du += d.du; c.tuDay += d.tuDay; c.dayThay += d.dayThay; if (d.buoi2) c.buoi2 = (c.buoi2 ?? 0) + d.buoi2; if (d.b2Ghi != null) c.b2Ghi = (c.b2Ghi ?? 0) + d.b2Ghi; if (d.b2Day != null) c.b2Day = (c.b2Day ?? 0) + d.b2Day; if (d.kiem) c.kiem = (c.kiem ?? 0) + d.kiem; c.nghiTs += d.nghiTs; c.canThay += d.canThay; c.chuaThay += d.chuaThay
+        c.soNguoi += d.soNguoi; c.nangLuc += d.nangLuc; c.giam += d.giam; if (d.dm100 != null) c.dm100 = (c.dm100 ?? 0) + d.dm100; c.phanCong += d.phanCong; c.dayThem += d.dayThem; c.du += d.du; c.tuDay += d.tuDay; c.dayThay += d.dayThay; if (d.buoi2) c.buoi2 = (c.buoi2 ?? 0) + d.buoi2; if (d.b2Ghi != null) c.b2Ghi = (c.b2Ghi ?? 0) + d.b2Ghi; if (d.b2Day != null) c.b2Day = (c.b2Day ?? 0) + d.b2Day; if (d.kiem) c.kiem = (c.kiem ?? 0) + d.kiem; if (d.hdTiet) { c.hdSo = (c.hdSo ?? 0) + (d.hdSo ?? 0); c.hdTiet = (c.hdTiet ?? 0) + d.hdTiet; c.hdB2 = (c.hdB2 ?? 0) + (d.hdB2 ?? 0); c.hdTen = [...(c.hdTen ?? []), `${t.dv.ten} (${d.hdSo} người)`] } c.nghiTs += d.nghiTs; c.canThay += d.canThay; c.chuaThay += d.chuaThay
         if (d.tietMon != null) c.tietMon = (c.tietMon ?? 0) + d.tietMon
         if (d.dayMon != null) { c.dayMon = (c.dayMon ?? 0) + d.dayMon; c.monKhac = (c.monKhac ?? 0) + (d.monKhac ?? 0) }
         if (d.du >= 0.5) c.du_.push(`${t.dv.ten} (+${fmt(d.du)})`)
@@ -875,7 +934,7 @@ export default function RaSoatTt99Tab() {
             {tChiTiet.ban?.ghiChu && <Alert type="info" showIcon style={{ marginBottom: 8 }} title={`Ý kiến của đơn vị: ${tChiTiet.ban.ghiChu}`} />}
             {tChiTiet.kq.luuY.map((x) => <Alert key={x} type="warning" showIcon style={{ marginBottom: 8 }} title={x} />)}
             <div style={{ marginBottom: 8 }}><QuyDinhTiet cap={tChiTiet.cap} quyTuVan={tChiTiet.kq.quyTuVan} soPhanHieu={tChiTiet.soPhanHieu} /></div>
-            <BangNguoi kq={tChiTiet.kq} cap={tChiTiet.cap} soPhanHieu={tChiTiet.soPhanHieu} />
+            <BangNguoi kq={tChiTiet.kq} cap={tChiTiet.cap} soPhanHieu={tChiTiet.soPhanHieu} hopDong={tChiTiet.ban?.hopDong} />
             {dsNghi(tChiTiet).length > 0 && <><Typography.Title level={5}>Nghỉ thai sản và người dạy thay</Typography.Title><BangNghiThaiSan ds={dsNghi(tChiTiet)} namHoc={dot.namHoc} /></>}
             <Typography.Title level={5}>Tổng hợp cân đối tiết dạy và giáo viên</Typography.Title>
             <TongTietTheoLop t={tChiTiet} />

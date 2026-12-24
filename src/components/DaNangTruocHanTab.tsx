@@ -161,7 +161,7 @@ export default function DaNangTruocHanTab() {
         </Space>
       </Space>
       <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>{duocSua ? 'Dữ liệu lưu trong hồ sơ từng người; đây là bảng gộp để tra cứu, nhập Excel.' : 'Danh sách do Phòng VHXH cập nhật; đơn vị xem để soát, nếu sai báo Phòng VHXH.'}</Text>
-      <Table<Dong> {...BANG_CHUAN} rowKey="key" dataSource={ds} columns={columns} pagination={phanTrang('lượt')} />
+      <Table<Dong> {...BANG_CHUAN} tableLayout="fixed" scroll={{ x: columns.reduce((t, c) => t + (Number(c.width) || 0), 0) }} rowKey="key" dataSource={ds} columns={columns} pagination={phanTrang('lượt')} />
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
         Căn cứ không nâng bậc lương trước thời hạn hai lần liên tiếp (Thông tư 03/2021/TT-BNV) và ưu tiên người chưa được nâng (Điều 4 Quy định của phường). Phiếu được phê duyệt tự ghi vào danh sách này.
       </Text>

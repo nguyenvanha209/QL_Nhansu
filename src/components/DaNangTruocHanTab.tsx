@@ -121,7 +121,7 @@ export default function DaNangTruocHanTab() {
     cotGiua<Dong>('Số tháng', 'st', 64, (r) => r.lan.soThang ?? ''),
     cotGiua<Dong>('Bậc mới', 'bm', 80, (r) => (r.lan.bacMoi ? `${r.lan.bacMoi} - ${hs2(r.lan.heSoMoi)}` : '')),
     cotGiua<Dong>('Hưởng từ', 'hg', 92, (r) => formatDate(r.lan.ngayHuong ?? '')),
-    cotChu<Dong>('Thành tích', (r) => r.lan.thanhTich ?? '', 240),
+    cotChu<Dong>('Thành tích', (r) => r.lan.thanhTich ?? '', 150),
     {
       title: 'Căn cứ', key: 'cc', width: 190, ellipsis: { showTitle: false },
       render: (_, r) => { const n = canCuNgan(r.lan); return n ? <Tooltip title={canCuLanNang(r.lan) || r.lan.nguon} placement="topLeft"><span>{n}</span></Tooltip> : <Text type="secondary">-</Text> },

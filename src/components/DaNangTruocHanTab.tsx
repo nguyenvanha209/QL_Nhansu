@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, App, Button, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, Upload } from 'antd'
+import { Alert, App, Button, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Table, Tag, Tooltip, Typography, Upload } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { DeleteOutlined, DownloadOutlined, EditOutlined, FileExcelOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
@@ -22,11 +22,17 @@ const { Text } = Typography
 interface Dong { key: string; vc: VienChuc; lan: LanNangTruocHan }
 interface GiaTriForm { vcId: string; nam: number; ngayHuong?: dayjs.Dayjs; soThang?: number; bacMoi?: number; heSoMoi?: number; thanhTich?: string; soQd?: string; ngayQd?: dayjs.Dayjs }
 const hs2 = (n?: number) => (n == null ? '' : n.toFixed(2).replace('.', ','))
+/** Căn cứ rút gọn cho bảng: "QĐ 12/QĐ-UBND, 05/01/2025", "TB 45/TB-UBND, 12/03/2024"; đầy đủ ở chú thích khi rê chuột */
+const canCuNgan = (l: LanNangTruocHan) => {
+  const day = canCuLanNang(l) || l.nguon || ''
+  const m = day.match(/^(Quyết định|Thông báo) số (\S+)(?: ngày (\d{2}\/\d{2}\/\d{4}))?/)
+  return m ? `${m[1] === 'Quyết định' ? 'QĐ' : 'TB'} ${m[2]}${m[3] ? `, ${m[3]}` : ''}` : day
+}
 
 /** Danh sách viên chức đã được nâng lương trước thời hạn các năm: Phòng VHXH nhập Excel, thêm, sửa; đơn vị xem */
 export default function DaNangTruocHanTab() {
   const { message } = App.useApp()
-  const { currentUser, scopeDonViId, isScopedToDonVi, hasPermission } = useAuth()
+  const { currentUser, scopeDonViId, isScopedToDonVi, hasPermission, isAdmin } = useAuth()
   const { trongPhamVi } = usePhamVi()
   const vienChucs = useVienChucStore((s) => s.vienChucs)
   const donVis = useDanhMucStore((s) => s.donVis)
@@ -38,14 +44,16 @@ export default function DaNangTruocHanTab() {
   const [namNhap, setNamNhap] = useState<number>(dayjs().year() - 1)
   const [suaDong, setSuaDong] = useState<Dong | 'MOI' | null>(null)
   const [form] = Form.useForm<GiaTriForm>()
-  // Đơn vị (kế toán, thủ trưởng) chỉ xem; Phòng VHXH và Quản trị mới nhập, sửa
-  const duocSua = !isScopedToDonVi && hasPermission('vienChuc', 'write')
+  // Đơn vị (kế toán, thủ trưởng) chỉ xem; Phòng VHXH và Quản trị mới nhập, sửa, xóa (Admin luôn được - anh Hạ chốt 24/12/2026)
+  const duocSua = isAdmin || (!isScopedToDonVi && hasPermission('vienChuc', 'write'))
 
   const trongPv = useMemo(() => vienChucs.filter((v) => v.active && trongPhamVi(v.donViId) && (!scopeDonViId || v.donViId === scopeDonViId)), [vienChucs, trongPhamVi, scopeDonViId])
   const tenDv = useMemo(() => new Map(donVis.map((d) => [d.id, d.ten])), [donVis])
   const tatCa = useMemo<Dong[]>(() => trongPv.flatMap((vc) => (vc.nangTruocHans ?? []).map((lan) => ({ key: `${vc.id}|${lan.nam}`, vc, lan })))
     .sort((a, b) => b.lan.nam - a.lan.nam || (tenDv.get(a.vc.donViId) ?? '').localeCompare(tenDv.get(b.vc.donViId) ?? '', 'vi') || a.vc.ten.localeCompare(b.vc.ten, 'vi')), [trongPv, tenDv])
   const cacNam = [...new Set(tatCa.map((d) => d.lan.nam))].sort((a, b) => b - a)
+  const demNam = new Map<number, number>()
+  tatCa.forEach((d) => demNam.set(d.lan.nam, (demNam.get(d.lan.nam) ?? 0) + 1))
   const ds = tatCa.filter((d) => (nam === 'ALL' || d.lan.nam === nam) && (!tim || normalize(`${d.vc.ho} ${d.vc.ten} ${tenDv.get(d.vc.donViId) ?? ''}`).includes(normalize(tim))))
 
   const docFile = async (file: File) => {
@@ -106,17 +114,20 @@ export default function DaNangTruocHanTab() {
 
   const columns: ColumnsType<Dong> = [
     cotSTT<Dong>(),
-    cotGiua<Dong>('Năm', 'nam', 70, (r) => <b>{r.lan.nam}</b>),
-    { title: 'Họ và tên', key: 'ten', width: 200, fixed: 'left', render: (_, r) => `${r.vc.ho} ${r.vc.ten}` },
-    cotGiua<Dong>('Ngày sinh', 'ns', 105, (r) => formatDate(r.vc.ngaySinh)),
-    cotChu<Dong>('Đơn vị hiện nay', (r) => tenDv.get(r.vc.donViId) ?? '', 190),
-    cotGiua<Dong>('Số tháng', 'st', 80, (r) => r.lan.soThang ?? ''),
-    cotGiua<Dong>('Bậc mới', 'bm', 110, (r) => (r.lan.bacMoi ? `${r.lan.bacMoi} - ${hs2(r.lan.heSoMoi)}` : '')),
-    cotGiua<Dong>('Hưởng từ', 'hg', 105, (r) => formatDate(r.lan.ngayHuong ?? '')),
-    cotChu<Dong>('Thành tích', (r) => r.lan.thanhTich ?? '', 300),
-    cotChu<Dong>('Căn cứ', (r) => canCuLanNang(r.lan) || r.lan.nguon || '', 300),
+    cotGiua<Dong>('Năm', 'nam', 58, (r) => <b>{r.lan.nam}</b>),
+    { title: 'Họ và tên', key: 'ten', width: 180, fixed: 'left', render: (_, r) => `${r.vc.ho} ${r.vc.ten}` },
+    cotGiua<Dong>('Ngày sinh', 'ns', 92, (r) => formatDate(r.vc.ngaySinh)),
+    cotChu<Dong>('Đơn vị hiện nay', (r) => tenDv.get(r.vc.donViId) ?? '', 170),
+    cotGiua<Dong>('Số tháng', 'st', 64, (r) => r.lan.soThang ?? ''),
+    cotGiua<Dong>('Bậc mới', 'bm', 80, (r) => (r.lan.bacMoi ? `${r.lan.bacMoi} - ${hs2(r.lan.heSoMoi)}` : '')),
+    cotGiua<Dong>('Hưởng từ', 'hg', 92, (r) => formatDate(r.lan.ngayHuong ?? '')),
+    cotChu<Dong>('Thành tích', (r) => r.lan.thanhTich ?? '', 240),
+    {
+      title: 'Căn cứ', key: 'cc', width: 190, ellipsis: { showTitle: false },
+      render: (_, r) => { const n = canCuNgan(r.lan); return n ? <Tooltip title={canCuLanNang(r.lan) || r.lan.nguon} placement="topLeft"><span>{n}</span></Tooltip> : <Text type="secondary">-</Text> },
+    },
     ...(duocSua ? [{
-      title: '', key: 'sua', width: 80, align: 'center' as const,
+      title: '', key: 'sua', width: 64, align: 'center' as const,
       render: (_: unknown, r: Dong) => (
         <Space size={0}>
           <Button type="text" size="small" icon={<EditOutlined />} onClick={() => moForm(r)} aria-label="Sửa" />
@@ -134,7 +145,7 @@ export default function DaNangTruocHanTab() {
     <>
       <Space wrap style={{ marginBottom: 12, width: '100%', justifyContent: 'space-between' }}>
         <Space wrap>
-          <Select value={nam} onChange={setNam} style={{ width: 130 }} options={[{ value: 'ALL' as const, label: 'Tất cả các năm' }, ...cacNam.map((n) => ({ value: n, label: `Năm ${n}` }))]} />
+          <Segmented<number | 'ALL'> value={nam} onChange={setNam} options={[{ value: 'ALL', label: `Tất cả (${tatCa.length})` }, ...cacNam.map((n) => ({ value: n, label: `${n} (${demNam.get(n)})` }))]} />
           <Input.Search allowClear placeholder="Tìm họ tên, đơn vị" style={{ width: 220 }} onChange={(e) => setTim(e.target.value)} />
         </Space>
         <Space wrap>

@@ -25,6 +25,34 @@ export function danhSachTraLuong(vienChucs: VienChuc[], heSoLuongs: HeSoLuong[],
   return vienChucs.filter((v) => v.donViId === donViId && duocTinhSoLieu(v) && !nhanLuongTheoTien(v) && coHeSo.has(v.id))
 }
 
+/**
+ * Số liệu kỳ xét của đơn vị: người trong danh sách trả lương, chưa bậc cuối, đến hạn nâng bậc thường xuyên trong kỳ xét;
+ * trong đó người có bậc đang hưởng do nâng trước thời hạn (đã được nâng trong kỳ, không xét lần nữa)
+ */
+export function soLieuKyXet(vienChucs: VienChuc[], heSoLuongs: HeSoLuong[], bacLuongs: BacLuong[], donViId: string, nam: number): { tong: number; daNang: number; theoNam: Record<number, number> } {
+  let tong = 0
+  let daNang = 0
+  const theoNam: Record<number, number> = {}
+  for (const vc of danhSachTraLuong(vienChucs, heSoLuongs, donViId)) {
+    const hs = heSoDangHuong(vc, heSoLuongs)
+    if (!hs || !trongDienXet(hs.ngayNangLuongTiepTheo, nam) || !bacKeTiep(bacLuongs.filter((b) => b.chucDanhId === hs.chucDanhId), hs.bac)) continue
+    tong++
+    const lan = lanLienTiep(vc, hs)
+    if (!lan) continue
+    daNang++
+    // Năm của lần nâng (thường 2 năm gần nhất; trường hợp hưởng bậc từ đầu năm sau thì rơi vào năm thứ ba); 0 = chỉ thấy trên bản lương
+    const n = lan === 'BAN_LUONG' ? 0 : lan.nam
+    theoNam[n] = (theoNam[n] ?? 0) + 1
+  }
+  return { tong, daNang, theoNam }
+}
+
+/** Số liệu kỳ xét báo cáo của đơn vị: số trường đã lưu trong hồ sơ, hồ sơ cũ chưa có thì phần mềm đếm lại; không có thành tích do trường nhập */
+export function kyXetCuaHoSo(hs: { soTrongKyXet?: number; soDaNangTthTrongKy?: number; soKhongThanhTich?: number } | undefined, demLai: () => { tong: number; daNang: number }) {
+  const dem = hs?.soTrongKyXet == null || hs.soDaNangTthTrongKy == null ? demLai() : undefined
+  return { tong: hs?.soTrongKyXet ?? dem!.tong, daNang: hs?.soDaNangTthTrongKy ?? dem!.daNang, khong: hs?.soKhongThanhTich }
+}
+
 /** Số suất tối đa: cứ 10 người 1 suất, phần dư dưới 10 người không tính */
 export const soSuatToiDa = (soNguoi: number) => Math.floor(soNguoi / 10)
 
@@ -272,8 +300,13 @@ export function kiemTraDong(
   }
   if (denHan && ct.ngayHieuLuc && ct.ngayHieuLuc < mocMoiTruocHan(denHan, SO_THANG_TOI_DA)) loi.push('mốc hưởng mới sớm hơn ngày đến hạn quá 12 tháng')
   const lt = lanLienTiep(ctx.vc, hs)
-  // Báo động nhưng không chặn: Hiệu trưởng, Phòng VHXH, Lãnh đạo xem và quyết (anh Hạ chốt 07/12/2026)
-  if (lt) canhBao.push(`BÁO ĐỘNG: lần nâng bậc gần nhất là nâng trước thời hạn${lt === 'BAN_LUONG' ? '' : ` năm ${lt.nam}`} (kể cả đã xếp lại lương sau đó) - không nâng hai lần liên tiếp (TT 03/2021)`)
+  // Hai lần liên tiếp: chặn trình trừ khi trường ghi lý do (VD đã có quyết định nâng thường xuyên chưa nhập) - anh Hạ chốt 23/12/2026;
+  // có lý do thì vẫn báo động để Hiệu trưởng, Phòng VHXH, Lãnh đạo xem và quyết
+  if (lt) {
+    const bd = `BÁO ĐỘNG: lần nâng bậc gần nhất là nâng trước thời hạn${lt === 'BAN_LUONG' ? '' : ` năm ${lt.nam}`} (kể cả đã xếp lại lương sau đó) - không nâng hai lần liên tiếp (TT 03/2021)`
+    if (ct.lyDoLienTiep?.trim()) canhBao.push(`${bd}. Trường giải trình: ${ct.lyDoLienTiep.trim()}`)
+    else loi.push(`${bd} - ghi lý do giải trình mới trình được`)
+  }
   const chua = chuaThayNangThuongXuyen(ctx.vc, hs, ctx.luongs ?? [], cd?.ma)
   if (chua) canhBao.push(`đã nâng trước thời hạn năm ${chua.nam}, sau đó chưa thấy lần nâng bậc thường xuyên nào - Phòng VHXH xem có phải hai lần liên tiếp`)
   return { loi, canhBao }

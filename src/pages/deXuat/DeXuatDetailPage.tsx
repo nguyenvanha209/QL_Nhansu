@@ -426,6 +426,9 @@ export default function DeXuatDetailPage() {
                 return <span>Danh sách trả lương {n} người → tối đa <b>{toiDa}</b> suất; đề nghị <Text strong type={dx.chiTiet.length > toiDa ? 'danger' : undefined}>{dx.chiTiet.length}</Text>{dongY ? <>; VHXH đồng ý <b>{dongY}</b></> : null}{duPhong ? <>; dự phòng chỉ tiêu <b>{duPhong}</b></> : null}</span>
               })()}
             </Descriptions.Item>
+            {dx.hoSoTruocHan?.soTrongKyXet != null && <Descriptions.Item label="Viên chức trong kỳ xét" span={2}>
+              Tổng số <b>{dx.hoSoTruocHan.soTrongKyXet}</b> người; trong đó đã được nâng lương trước thời hạn trong kỳ <b>{dx.hoSoTruocHan.soDaNangTthTrongKy ?? 0}</b>, không có thành tích {dx.hoSoTruocHan.soKhongThanhTich != null ? <b>{dx.hoSoTruocHan.soKhongThanhTich}</b> : <Text type="warning">chưa nhập</Text>}
+            </Descriptions.Item>}
             {dx.hoSoTruocHan?.lyDoThuTu && <Descriptions.Item label="Lý do xếp khác thứ tự ưu tiên" span={2}>{dx.hoSoTruocHan.lyDoThuTu}</Descriptions.Item>}
             <Descriptions.Item label="Tờ trình"><DanhSachMinhChung value={dx.hoSoTruocHan?.toTrinh} /></Descriptions.Item>
             <Descriptions.Item label="Biên bản họp xét của đơn vị"><DanhSachMinhChung value={dx.hoSoTruocHan?.bienBan} /></Descriptions.Item>

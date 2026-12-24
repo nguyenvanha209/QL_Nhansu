@@ -29,6 +29,35 @@ export interface DoanVan {
   nen?: number
 }
 
+/** Ô bảng: null = bị ô bên trái gộp ngang che; `doc: 'tiep'` = phần dưới của ô gộp dọc */
+export type OWord = string | number | null | {
+  t?: string | number
+  /** Gộp ngang số cột */
+  span?: number
+  /** Gộp dọc: 'dau' ô trên cùng, 'tiep' các ô dưới */
+  doc?: 'dau' | 'tiep'
+  can?: 'left' | 'center' | 'right'
+  dam?: boolean
+  nghieng?: boolean
+}
+/** Bảng có viền trong phần nội dung (báo cáo) */
+export interface BangWord {
+  /** Độ rộng các cột (twip); tổng có thể rộng hơn khổ chữ một chút, bảng căn giữa trang */
+  cot: number[]
+  dong: OWord[][]
+  /** Số dòng tiêu đề (đậm, lặp lại đầu mỗi trang) */
+  tieuDe?: number
+  /** Cỡ chữ (mặc định 12), tiêu đề (mặc định bằng cỡ chữ) */
+  co?: number
+  coTieuDe?: number
+  /** Cột căn trái (còn lại căn giữa) */
+  canTrai?: number[]
+  /** Dòng in đậm (chỉ số trong `dong`) */
+  dongDam?: number[]
+  /** Màu nền dòng (hex, VD 'F1F5F9') */
+  nen?: Record<number, string>
+}
+
 export interface VanBanWord {
   /** Tên cơ quan chủ quản (in hoa, không đậm) - VD 'UBND PHƯỜNG GIA VIÊN' trên văn bản của Phòng, của trường */
   coQuanChuQuan?: string
@@ -41,7 +70,7 @@ export interface VanBanWord {
   /** Tên loại văn bản - VD 'THÔNG BÁO' */
   tenLoai: string
   trichYeu: string
-  doan: (string | DoanVan)[]
+  doan: (string | DoanVan | { bang: BangWord })[]
   noiNhan: string[]
   /** Các dòng quyền hạn, chức vụ người ký (in hoa đậm) - VD ['TM. ỦY BAN NHÂN DÂN', 'CHỦ TỊCH'] */
   ky: string[]
@@ -54,6 +83,8 @@ export interface VanBanWord {
   coNoiDung?: number
   /** Cỡ chữ dòng địa danh, ngày tháng và họ tên người ký, mặc định 13 - quyết định chốt QĐ 3027/QĐ-UBND dùng 14 */
   coNgayKy?: number
+  /** Cỡ chữ tên cơ quan ban hành (NĐ 30: 12 - 13), mặc định 13 - tên dài như "PHÒNG VĂN HÓA - XÃ HỘI" dùng 12 cho khỏi xuống dòng */
+  coCoQuan?: number
 }
 
 // ── Kích thước (twip: 1/1440 inch; EMU: 1/914400 inch; 1 twip = 635 EMU) ──
@@ -78,7 +109,7 @@ const rPr = ({ co = 14, dam, nghieng, nen }: KieuChu) =>
 const run = (text: string, k: KieuChu) => `<w:r>${rPr(k)}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>`
 
 interface KieuDoan extends KieuChu {
-  can?: 'center' | 'both' | 'left'
+  can?: 'center' | 'both' | 'left' | 'right'
   truoc?: number // pt
   sau?: number // pt
   dong?: number // giãn dòng (1 = đơn)
@@ -118,6 +149,37 @@ const bang2Cot = (rong: [number, number], trai: string, phai: string) =>
   `<w:tbl><w:tblPr><w:tblW w:w="${RONG_CHU}" w:type="dxa"/><w:tblBorders>${KHONG_VIEN}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr>`
   + `<w:tblGrid><w:gridCol w:w="${rong[0]}"/><w:gridCol w:w="${rong[1]}"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${o(rong[0], trai)}${o(rong[1], phai)}</w:tr></w:tbl>`
 
+const VIEN = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((c) => `<w:${c} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')
+function bangCoVien(b: BangWord): string {
+  const co = b.co ?? 12
+  const soTd = b.tieuDe ?? 0
+  const tong = b.cot.reduce((s, x) => s + x, 0)
+  const hang = b.dong.map((r, ri) => {
+    const laTd = ri < soTd
+    const dam = laTd || !!b.dongDam?.includes(ri)
+    const nen = b.nen?.[ri]
+    let o = ''
+    for (let c = 0; c < b.cot.length; c++) {
+      const v = r[c]
+      if (v === null && c > 0) continue
+      const x = v !== null && typeof v === 'object' ? v : { t: v ?? '' }
+      const span = Math.max(1, x.span ?? 1)
+      const rong = b.cot.slice(c, c + span).reduce((s, w) => s + w, 0)
+      const can = x.can ?? (laTd ? 'center' : b.canTrai?.includes(c) ? 'left' : 'center')
+      const text = x.doc === 'tiep' ? '' : String(x.t ?? '')
+      const kc = { co: laTd ? (b.coTieuDe ?? co) : co, dam: x.dam ?? dam, nghieng: x.nghieng }
+      o += `<w:tc><w:tcPr><w:tcW w:w="${rong}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}${x.doc === 'dau' ? '<w:vMerge w:val="restart"/>' : x.doc === 'tiep' ? '<w:vMerge/>' : ''}`
+        + `${nen ? `<w:shd w:val="clear" w:color="auto" w:fill="${nen}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>`
+        + text.split('\n').map((d) => doan(d ? run(d, kc) : '', { can, co: kc.co, truoc: 2, sau: 2 })).join('') + '</w:tc>'
+    }
+    return `<w:tr><w:trPr><w:cantSplit/>${laTd ? '<w:tblHeader/>' : ''}<w:jc w:val="center"/></w:trPr>${o}</w:tr>`
+  }).join('')
+  return `<w:tbl><w:tblPr><w:tblW w:w="${tong}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>${VIEN}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="57" w:type="dxa"/><w:right w:w="57" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr>`
+    + `<w:tblGrid>${b.cot.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${hang}</w:tbl>`
+    // Đoạn ngắn tách bảng với đoạn sau
+    + doan('', { co: 6, sau: 4 })
+}
+
 function noiDungVanBan(vb: VanBanWord): string {
   soHinh = 0
   const giua = (text: string, k: KieuChu, them: KieuDoan = {}) => doan(run(text, k), { can: 'center', co: k.co, ...them })
@@ -126,7 +188,7 @@ function noiDungVanBan(vb: VanBanWord): string {
   // ── Phần đầu: cơ quan ban hành, số ký hiệu | quốc hiệu, tiêu ngữ, địa danh ngày tháng ──
   const trai = [
     ...(vb.coQuanChuQuan ? [giua(vb.coQuanChuQuan, { co: 13 })] : []),
-    ...vb.coQuan.map((d) => giua(d, { co: 13, dam: true })),
+    ...vb.coQuan.map((d) => giua(d, { co: vb.coCoQuan ?? 13, dam: true })),
     doanKe(rongTrai, DAI_KE.coQuan, { can: 'center', co: 13 }),
     giua(vb.so, { co: 13 }),
   ].join('')
@@ -144,6 +206,7 @@ function noiDungVanBan(vb: VanBanWord): string {
   // ── Nội dung ──
   const coNd = vb.coNoiDung ?? 14
   const than = vb.doan.map((d0) => {
+    if (typeof d0 === 'object' && 'bang' in d0) return bangCoVien(d0.bang)
     const d: DoanVan = typeof d0 === 'string' ? { text: d0 } : d0
     const noiDung = d.phan?.length ? d.phan.map((p) => run(p.text, { co: coNd, dam: p.dam ?? d.dam, nghieng: p.nghieng ?? d.nghieng, nen: d.nen })).join('') : run(d.text, { co: coNd, dam: d.dam, nghieng: d.nghieng, nen: d.nen })
     return doan(noiDung, {

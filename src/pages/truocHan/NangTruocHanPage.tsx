@@ -15,7 +15,7 @@ import { TRANG_THAI_COLORS, TRANG_THAI_LABELS, mucTheoQuyDinh } from '@/types/de
 import type { DeXuatLuong, LoaiDeXuat, MucNangTruocHan } from '@/types/deXuat'
 import { formatDate } from '@/utils/helpers'
 import { BANG_CHUAN, cotSTT, cotChu, cotGiua } from '@/utils/cotBang'
-import { danhSachTraLuong, soSuatToiDa } from '@/utils/nangTruocHan'
+import { danhSachTraLuong, kyXetCuaHoSo, soLieuKyXet, soSuatToiDa } from '@/utils/nangTruocHan'
 import { logAction } from '@/utils/auditLogger'
 import ChiTieuBoSungTab from '@/components/ChiTieuBoSungTab'
 import DaNangTruocHanTab from '@/components/DaNangTruocHanTab'
@@ -39,6 +39,7 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
   const donVis = useDanhMucStore((s) => s.donVis)
   const vienChucs = useVienChucStore((s) => s.vienChucs)
   const heSoLuongs = useLuongStore((s) => s.heSoLuongs)
+  const bacLuongs = useDanhMucStore((s) => s.bacLuongs)
   const [nam, setNam] = useState(dayjs().year())
   const [the, setThe] = useState(['muc', 'da-nang', 'bo-sung'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'ho-so')
 
@@ -46,12 +47,13 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
   const hoSoNam = useMemo(() => deXuats.filter((d) => d.loai === 'NANG_TRUOC_HAN' && (d.namXet ?? Number(d.ngayDeXuat?.slice(0, 4))) === nam && (!scopeDonViId || d.donViId === scopeDonViId)), [deXuats, nam, scopeDonViId])
 
   // Mỗi trường một dòng: hồ sơ (nếu có), số người đề nghị, tỷ lệ
-  type Dong = { key: string; ten: string; dx?: DeXuatLuong; soTraLuong: number; toiDa: number }
+  type Dong = { key: string; ten: string; dx?: DeXuatLuong; soTraLuong: number; toiDa: number; kx: { tong: number; daNang: number; khong?: number } }
   const dongs = useMemo<Dong[]>(() => truongs.map((t) => {
     const n = danhSachTraLuong(vienChucs, heSoLuongs, t.id).length
     const dx = hoSoNam.filter((d) => d.donViId === t.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
-    return { key: t.id, ten: t.ten, dx, soTraLuong: n, toiDa: soSuatToiDa(n) }
-  }), [truongs, hoSoNam, vienChucs, heSoLuongs])
+    const kx = kyXetCuaHoSo(dx?.hoSoTruocHan, () => soLieuKyXet(vienChucs, heSoLuongs, bacLuongs, t.id, nam))
+    return { key: t.id, ten: t.ten, dx, soTraLuong: n, toiDa: soSuatToiDa(n), kx }
+  }), [truongs, hoSoNam, vienChucs, heSoLuongs, bacLuongs, nam])
 
   // Trường lập hồ sơ của mình; quản trị lập thay được cho trường bất kỳ
   const coLap = (hasPermission('deXuat', 'write') && !!scopeDonViId) || laQuanTri
@@ -60,6 +62,13 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
     cotChu<Dong>('Đơn vị', (r) => r.ten, 200),
     cotGiua<Dong>('Danh sách trả lương', 'tl', 110, (r) => r.soTraLuong),
     cotGiua<Dong>('Tối đa (10%)', 'td', 95, (r) => r.toiDa),
+    {
+      title: 'Viên chức trong kỳ xét', key: 'kx', children: [
+        cotGiua<Dong>('Tổng số', 'kxt', 70, (r) => r.kx.tong),
+        cotGiua<Dong>('Đã nâng TTH trong kỳ', 'kxd', 90, (r) => r.kx.daNang || '-'),
+        cotGiua<Dong>('Không có thành tích', 'kxk', 90, (r) => (r.kx.khong ?? (r.dx ? <Text type="warning">Chưa nhập</Text> : '-'))),
+      ],
+    },
     cotGiua<Dong>('Đề nghị', 'dn', 80, (r) => (r.dx ? <Text strong type={r.dx.chiTiet.length > r.toiDa ? 'danger' : undefined}>{r.dx.chiTiet.length}</Text> : '-')),
     cotGiua<Dong>('VHXH đồng ý', 'dy', 95, (r) => (r.dx ? r.dx.chiTiet.filter((c) => c.thamDinh === 'DONG_Y').length || '-' : '-')),
     cotGiua<Dong>('Trạng thái', 'tt', 170, (r) => (r.dx ? <Tag color={TRANG_THAI_COLORS[r.dx.trangThai]} style={{ marginInlineEnd: 0 }}>{TRANG_THAI_LABELS[r.dx.trangThai]}</Tag> : <Tag style={{ marginInlineEnd: 0 }}>Chưa lập</Tag>)),
@@ -92,9 +101,12 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
                 <Table.Summary.Cell index={0} colSpan={2}>Tổng cộng ({co.length}/{dongs.length} đơn vị có hồ sơ)</Table.Summary.Cell>
                 <Table.Summary.Cell index={2} align="center">{sum((r) => r.soTraLuong)}</Table.Summary.Cell>
                 <Table.Summary.Cell index={3} align="center">{sum((r) => r.toiDa)}</Table.Summary.Cell>
-                <Table.Summary.Cell index={4} align="center">{sum((r) => r.dx?.chiTiet.length ?? 0)}</Table.Summary.Cell>
-                <Table.Summary.Cell index={5} align="center">{sum((r) => r.dx?.chiTiet.filter((c) => c.thamDinh === 'DONG_Y').length ?? 0)}</Table.Summary.Cell>
-                <Table.Summary.Cell index={6} colSpan={4}>
+                <Table.Summary.Cell index={4} align="center">{sum((r) => r.kx.tong)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={5} align="center">{sum((r) => r.kx.daNang)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={6} align="center">{sum((r) => r.kx.khong ?? 0)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={7} align="center">{sum((r) => r.dx?.chiTiet.length ?? 0)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={8} align="center">{sum((r) => r.dx?.chiTiet.filter((c) => c.thamDinh === 'DONG_Y').length ?? 0)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={9} colSpan={4}>
                   <span style={{ fontWeight: 400, fontSize: 12 }}>
                     {giaiDoan.map(([tt, n]) => <span key={tt} style={{ marginRight: 12, whiteSpace: 'nowrap' }}>{TRANG_THAI_LABELS[tt as keyof typeof TRANG_THAI_LABELS]}: <b>{n}</b> hồ sơ</span>)}
                   </span>

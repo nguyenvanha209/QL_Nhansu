@@ -26,7 +26,7 @@ import { soSanhTruong } from '@/utils/dinhMuc'
 import { ghiChuVuotTyLe, xuatExcelDanhSachTruong } from '@/utils/danhSachTruocHan'
 import { BANG_CHUAN } from '@/utils/cotBang'
 import {
-  bacKeTiep, cacNamSoat, namCoDuLieu, danhSachTraLuong, heSoDangHuong, khoangDenHan, kiemTraDong, lanLienTiep, loiTapThe, mocMoiTruocHan, soSuatToiDa, trongDienXet, xepTheoQuyDinh,
+  bacKeTiep, cacNamSoat, namCoDuLieu, danhSachTraLuong, heSoDangHuong, khoangDenHan, kiemTraDong, lanLienTiep, loiTapThe, mocMoiTruocHan, soLieuKyXet, soSuatToiDa, trongDienXet, xepTheoQuyDinh,
 } from '@/utils/nangTruocHan'
 
 const { Title, Text } = Typography
@@ -79,6 +79,8 @@ export default function HoSoTruocHanPage() {
   // Danh sách trả lương (căn cứ tỷ lệ 10%) và gợi ý người đủ điều kiện
   const dsTraLuong = useMemo(() => (donViId ? danhSachTraLuong(vienChucs, heSoLuongs, donViId) : []), [vienChucs, heSoLuongs, donViId])
   const toiDa = soSuatToiDa(dsTraLuong.length)
+  // Số liệu kỳ xét (báo cáo Phòng VHXH): tổng số trong kỳ, đã nâng trước thời hạn trong kỳ - phần mềm đếm; không có thành tích - trường nhập
+  const kyXet = useMemo(() => (donViId ? soLieuKyXet(vienChucs, heSoLuongs, bacLuongs, donViId, nam) : { tong: 0, daNang: 0, theoNam: {} as Record<number, number> }), [vienChucs, heSoLuongs, bacLuongs, donViId, nam])
   const daChon = new Set(chiTiet.map((c) => c.vienChucId))
   // Năm đã có danh sách nâng trước thời hạn; kết quả của đơn vị các năm gần nhất (tóm tắt đưa vào biên bản - Điều 10)
   const namDaNhap = useDanhMucStore((s) => s.namDaNhapTruocHan)
@@ -296,6 +298,11 @@ export default function HoSoTruocHanPage() {
           <Space orientation="vertical" size={2}>
             {k.loi.map((l) => <Text key={l} type="danger" style={{ fontSize: 12.5 }}>• {l}</Text>)}
             {k.canhBao.map((l) => <Text key={l} type={l.startsWith('BÁO ĐỘNG') ? 'danger' : 'warning'} strong={l.startsWith('BÁO ĐỘNG')} style={{ fontSize: 12.5 }}>• {l}</Text>)}
+            {idBaoDong.has(c.vienChucId) && (
+              <Input.TextArea size="small" status={c.lyDoLienTiep?.trim() ? undefined : 'error'} autoSize={{ minRows: 2, maxRows: 4 }} value={c.lyDoLienTiep}
+                onChange={(e) => sua(c.vienChucId, { lyDoLienTiep: e.target.value || undefined })}
+                placeholder="Lý do vẫn đề nghị (VD: đã có QĐ nâng bậc thường xuyên số..., ngày... chưa nhập phần mềm)" />
+            )}
           </Space>
         )
       },
@@ -325,6 +332,8 @@ export default function HoSoTruocHanPage() {
       if (!hoSo.toTrinh?.length) loi.push('Chưa đính kèm Tờ trình của đơn vị')
       if (!hoSo.bienBan?.length) loi.push('Chưa đính kèm Biên bản họp Hội đồng xét nâng lương trước thời hạn')
       for (const c of chiTiet) for (const l of kiemTra(c).loi) loi.push(`${tenNguoi(c)}: ${l}`)
+      if (hoSo.soKhongThanhTich == null) loi.push('Chưa nhập số viên chức trong kỳ xét không có thành tích (nhập 0 nếu không có)')
+      else if (kyXet.daNang + hoSo.soKhongThanhTich > kyXet.tong) loi.push(`Số đã nâng trước thời hạn trong kỳ (${kyXet.daNang}) và số không có thành tích (${hoSo.soKhongThanhTich}) vượt tổng số trong kỳ xét (${kyXet.tong})`)
       if (khacThuTu && !hoSo.lyDoThuTu?.trim()) loi.push('Thứ tự đề xuất khác thứ tự ưu tiên theo Quy định - ghi lý do, hoặc bấm "Xếp lại theo thứ tự ưu tiên"')
     }
     if (loi.length) {
@@ -337,7 +346,7 @@ export default function HoSoTruocHanPage() {
         const noiDung = {
           tieuDe: `Nâng bậc lương trước thời hạn năm ${nam} - ${donVi?.ten ?? ''}`,
           donViId, loai: 'NANG_TRUOC_HAN' as const, chiTiet: chiTiet.map((c) => ({ ...c, boSungChiTieu: undefined, thuTuQuyChe: hangQd.get(c.vienChucId)?.hang })), minhChung: khac, namXet: nam,
-          hoSoTruocHan: { ...hoSo, lyDoThuTu: khacThuTu ? hoSo.lyDoThuTu : undefined, soNguoiTraLuong: dsTraLuong.length }, ghiChuDeXuat: ghiChu || undefined,
+          hoSoTruocHan: { ...hoSo, lyDoThuTu: khacThuTu ? hoSo.lyDoThuTu : undefined, soNguoiTraLuong: dsTraLuong.length, soTrongKyXet: kyXet.tong, soDaNangTthTrongKy: kyXet.daNang }, ghiChuDeXuat: ghiChu || undefined,
         }
         let id = editId
         if (editId && dxSua) updateDeXuat(editId, noiDung)
@@ -393,6 +402,31 @@ export default function HoSoTruocHanPage() {
                 title={`Danh sách trả lương: ${dsTraLuong.length} người → tối đa ${toiDa} suất; đang đề nghị ${chiTiet.length} người`}
                 description="Không quá 10% danh sách trả lương; phần dư dưới 10 người không tính."
               />
+              {donViId && (
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: 6, padding: '8px 12px', lineHeight: 1.9 }}>
+                  <Tooltip title={`Người trong danh sách trả lương, chưa ở bậc cuối, đến hạn nâng bậc thường xuyên từ sau ${formatDate(khoangDenHan(nam).tu)} đến hết ${formatDate(khoangDenHan(nam).den)} - phần mềm tự đếm`}>
+                    <Text strong>Tổng số viên chức nằm trong kỳ xét nâng lương trước thời hạn: {kyXet.tong} người</Text>
+                  </Tooltip>
+                  <div style={{ paddingLeft: 12 }}>
+                    <div>Trong đó:</div>
+                    <div>
+                      <Tooltip title="Bậc đang hưởng do nâng trước thời hạn (kể cả đã xếp lại lương sau đó) - không nâng hai lần liên tiếp; phần mềm tự đếm">
+                        - Đã được nâng lương trước thời hạn trong kỳ: <b>{kyXet.daNang}</b> người
+                      </Tooltip>
+                      {kyXet.daNang > 0 && <Text type="secondary" style={{ fontSize: 12.5 }}> ({Object.entries(kyXet.theoNam).sort((a, b) => Number(b[0]) - Number(a[0])).map(([n, s]) => `${n === '0' ? 'bản lương ghi nâng trước hạn' : `năm ${n}`}: ${s}`).join('; ')})</Text>}
+                    </div>
+                    <div>
+                      - Không có thành tích <Text type="danger">*</Text>:{' '}
+                      <InputNumber key={hoSo.soKhongThanhTich ?? 'trong'} size="small" min={0} max={999} precision={0} controls={false} style={{ width: 64 }} placeholder="Nhập"
+                        defaultValue={hoSo.soKhongThanhTich}
+                        onBlur={(e) => { const v = e.target.value.trim(); const n = v === '' ? undefined : Math.max(0, Math.round(Number(v))); if (!Number.isNaN(n)) setHoSo((h) => ({ ...h, soKhongThanhTich: n })) }}
+                        onPressEnter={(e) => (e.target as HTMLInputElement).blur()} /> người
+                    </div>
+                    <div><Text type="secondary">- Đang đề nghị trong hồ sơ: {chiTiet.length} người</Text></div>
+                  </div>
+                  {hoSo.soKhongThanhTich != null && kyXet.daNang + hoSo.soKhongThanhTich > kyXet.tong && <Text type="danger" style={{ fontSize: 12.5 }}>Số đã nâng và số không có thành tích vượt tổng số trong kỳ xét</Text>}
+                </div>
+              )}
               <Input.TextArea rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder="Ghi chú hồ sơ (nếu có)" />
             </Space>
           </Card>
@@ -450,7 +484,7 @@ export default function HoSoTruocHanPage() {
               description={(
                 <>
                   <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>
-                    Kể cả trường hợp đã xếp lại lương sau lần nâng đó. Vẫn chọn được nếu đơn vị xác định đủ điều kiện; phiếu sẽ hiện báo động để Hiệu trưởng, Phòng VHXH xem xét.
+                    Kể cả trường hợp đã xếp lại lương sau lần nâng đó. Chỉ chọn khi đơn vị xác định đủ điều kiện và phải ghi lý do giải trình ở cột Kiểm tra (VD đã có quyết định nâng bậc thường xuyên chưa nhập phần mềm) mới trình được; phiếu vẫn hiện báo động để Hiệu trưởng, Phòng VHXH xem xét.
                   </Text>
                   <Space wrap>
                     {baoDong.map(({ vc, hs, lan }) => (

@@ -1,5 +1,6 @@
 import { type O, type TrangA4, type VungGop, oExcel, xuatExcelA4 } from './excelA4'
-import { taiDocx } from './vanBanWord'
+import dayjs from 'dayjs'
+import { taiDocx, type BangWord, type DoanVan, type OWord } from './vanBanWord'
 import { vietHoaDauTu } from './helpers'
 
 /**
@@ -19,6 +20,10 @@ export interface TruongHoiDong {
   cap: CapTth
   /** Số người trong danh sách trả lương */
   n: number
+  /** Viên chức trong kỳ xét: tổng số; trong đó đã nâng trước thời hạn trong kỳ; không có thành tích (trường nhập, chưa nhập thì để trống) */
+  kyTong: number
+  kyDaNang: number
+  kyKhong?: number
   daTrinh: boolean
   /** Trạng thái hồ sơ (ghi chú khi chưa trình) */
   ghiChu?: string
@@ -28,6 +33,8 @@ export interface TruongHoiDong {
   /** Phòng VHXH đề xuất: trong định mức (đã trừ người không đồng ý) / bổ sung theo số dư */
   phongTrong: number
   phongBoSung: number
+  /** Số người trường đề nghị theo số tháng nâng trước (12, 9, 6) */
+  deNghiThang?: Record<number, number>
 }
 
 export interface NguoiHoiDong {
@@ -52,6 +59,10 @@ export interface NguoiHoiDong {
   nhom: 'TRONG' | 'VUOT' | 'LOAI'
   /** Người vượt chỉ tiêu được đề xuất / Hội đồng duyệt bổ sung theo số dư */
   boSung: boolean
+  /** Giao thêm từ chỉ tiêu dư của cấp học hay chỉ tiêu dư chung của khối */
+  loaiBoSung?: 'CAP_HOC' | 'PHUONG'
+  /** Viên chức quản lý (Chủ tịch UBND phường ký quyết định - Điều 8 QĐ 1720) */
+  laQuanLy?: boolean
 }
 
 const ngayVn = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso ?? '')
@@ -80,13 +91,13 @@ function khoiKy(N: number, rDau: number, cPhai: number, truongPhong: string | un
 
 // ── Pl1. Tổng hợp theo đơn vị ──
 function trangTongHop(nam: number, truongs: TruongHoiDong[], truongPhong?: string): TrangA4 {
-  const N = 11
-  const dau = dauVanBan(N, 5, 'TỔNG HỢP', `Đề nghị nâng bậc lương trước thời hạn năm ${nam} khối giáo dục`)
+  const N = 14
+  const dau = dauVanBan(N, 6, 'TỔNG HỢP', `Đề nghị nâng bậc lương trước thời hạn năm ${nam} khối giáo dục`)
   const bd = dau.dong.length
   const td: O[][] = [
-    ['STT', 'Đơn vị', 'Danh sách trả lương', 'Định mức nâng lương TTH (10%)', 'Trường đề nghị', null, null, 'Đề xuất của Phòng VHXH', null, null, 'Ghi chú'],
-    [null, null, null, null, 'Trong định mức', 'Vượt định mức', 'Tổng', 'Trong định mức', 'Bổ sung theo số dư', 'Tổng', null],
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    ['STT', 'Đơn vị', 'Danh sách trả lương', 'Định mức nâng lương TTH (10%)', 'Viên chức trong kỳ xét nâng lương TTH', null, null, 'Trường đề nghị', null, null, 'Đề xuất của Phòng VHXH', null, null, 'Ghi chú'],
+    [null, null, null, null, 'Tổng số', 'Trong đó đã được nâng lương TTH trong kỳ', 'Trong đó không có thành tích', 'Trong định mức', 'Vượt định mức', 'Tổng', 'Trong định mức', 'Bổ sung theo số dư', 'Tổng', null],
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
   ]
   const r0 = bd + td.length
   const than: O[][] = []
@@ -103,7 +114,7 @@ function trangTongHop(nam: number, truongs: TruongHoiDong[], truongPhong?: strin
     const con: number[] = []
     ds.forEach((t, i) => {
       con.push(r0 + than.length)
-      than.push([i + 1, t.ten, t.n, null, t.daTrinh ? t.deNghiTrong : null, t.daTrinh ? t.deNghiVuot : null, null, t.daTrinh ? t.phongTrong : null, t.daTrinh ? t.phongBoSung : null, null, t.daTrinh ? t.ghiChu ?? null : t.ghiChu ?? 'Chưa trình hồ sơ'])
+      than.push([i + 1, t.ten, t.n, null, t.kyTong, t.kyDaNang, t.kyKhong ?? null, t.daTrinh ? t.deNghiTrong : null, t.daTrinh ? t.deNghiVuot : null, null, t.daTrinh ? t.phongTrong : null, t.daTrinh ? t.phongBoSung : null, null, t.daTrinh ? t.ghiChu ?? null : t.ghiChu ?? 'Chưa trình hồ sơ'])
       loai.push('truong')
     })
     conCua.set(rc, con)
@@ -115,26 +126,27 @@ function trangTongHop(nam: number, truongs: TruongHoiDong[], truongPhong?: strin
     dong[r][c] = { f: cacDong.length > 1 && cacDong[cacDong.length - 1] - cacDong[0] === cacDong.length - 1 ? `SUM(${oExcel(cacDong[0], c)}:${oExcel(cacDong[cacDong.length - 1], c)})` : cacDong.map((x) => oExcel(x, c)).join('+'), kq }
   }
   // Cấp = cộng các trường; phường = cộng các cấp; định mức dòng tổng = 10% tổng danh sách trả lương (như mẫu)
-  for (const [rc, con] of conCua) for (const c of [2, 4, 5, 7, 8]) cong(rc, c, con)
-  for (const c of [2, 4, 5, 7, 8]) cong(r0, c, dongCap)
+  const COT_CONG = [2, 4, 5, 6, 7, 8, 10, 11]
+  for (const [rc, con] of conCua) for (const c of COT_CONG) cong(rc, c, con)
+  for (const c of COT_CONG) cong(r0, c, dongCap)
   for (let r = r0; r < dong.length; r++) {
     dong[r][3] = { f: `ROUNDDOWN(10%*${oExcel(r, 2)},0)`, kq: Math.floor(so(r, 2) / 10) }
-    if (loai[r - r0] !== 'truong' || dong[r][4] != null) {
-      dong[r][6] = { f: `${oExcel(r, 4)}+${oExcel(r, 5)}`, kq: so(r, 4) + so(r, 5) }
+    if (loai[r - r0] !== 'truong' || dong[r][7] != null) {
       dong[r][9] = { f: `${oExcel(r, 7)}+${oExcel(r, 8)}`, kq: so(r, 7) + so(r, 8) }
+      dong[r][12] = { f: `${oExcel(r, 10)}+${oExcel(r, 11)}`, kq: so(r, 10) + so(r, 11) }
     }
   }
   const rHet = dong.length - 1
-  const ky = khoiKy(N, dong.length, 5, truongPhong, nam)
+  const ky = khoiKy(N, dong.length, 6, truongPhong, nam)
   dong.push(...ky.dong)
   const rCua = (l: (typeof loai)[number]) => loai.flatMap((x, i) => (x === l ? [r0 + i] : []))
   return {
     ten: 'Pl1. Tổng hợp', dong,
-    gop: [...dau.gop, g(bd, 0, bd + 1, 0), g(bd, 1, bd + 1, 1), g(bd, 2, bd + 1, 2), g(bd, 3, bd + 1, 3), g(bd, 4, bd, 6), g(bd, 7, bd, 9), g(bd, 10, bd + 1, 10), ...ky.gop],
-    rongCot: [5, 25, 11, 12, 10, 10, 9, 10, 11, 9, 15],
+    gop: [...dau.gop, g(bd, 0, bd + 1, 0), g(bd, 1, bd + 1, 1), g(bd, 2, bd + 1, 2), g(bd, 3, bd + 1, 3), g(bd, 4, bd, 6), g(bd, 7, bd, 9), g(bd, 10, bd, 12), g(bd, 13, bd + 1, 13), ...ky.gop],
+    rongCot: [5, 24, 10, 11, 8, 12, 11, 9, 9, 7, 9, 10, 7, 13],
     bang: [{ tu: bd, den: rHet, soDongTieuDe: td.length, soCot: N }],
     tieuDe: [0, 1, 3, 4], dam: [...rCua('phuong'), ...rCua('cap'), ...ky.dam], nghieng: [bd + 2, ...ky.nghieng], giua: ky.giua,
-    cotGiua: [0, 2, 3, 4, 5, 6, 7, 8, 9],
+    cotGiua: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     nen: Object.fromEntries([...rCua('phuong').map((r) => [r, NEN_TONG]), ...rCua('cap').map((r) => [r, NEN_NHOM])]),
     huong: 'ngang', coChu: CO_CHU_HD,
   }
@@ -213,68 +225,245 @@ export async function xuatExcelHoiDong(nam: number, truongs: TruongHoiDong[], ng
   ])
 }
 
-/** Báo cáo của Phòng VHXH trình Hội đồng xét nâng bậc lương trước thời hạn (theo mẫu năm 2025) */
-export function taiBaoCaoHoiDong(nam: number, truongs: TruongHoiDong[], nguois: NguoiHoiDong[], truongPhong?: string) {
-  const p = phanLoaiHoiDong(nguois)
-  const capCua = (f: (c: CapTth) => number) => CAC_CAP.map((c) => `${TEN_CAP_TTH[c].replace('Trung học cơ sở', 'THCS')}: ${f(c)}`).join('; ')
-  const tongN = truongs.reduce((s, t) => s + t.n, 0)
-  const nCap = (c: CapTth) => truongs.filter((t) => t.cap === c).reduce((s, t) => s + t.n, 0)
-  const dm = Math.floor(tongN / 10)
-  const dnTrong = truongs.reduce((s, t) => s + t.deNghiTrong, 0)
-  const dnVuot = truongs.reduce((s, t) => s + t.deNghiVuot, 0)
-  const capDn = (c: CapTth, f: (t: TruongHoiDong) => number) => truongs.filter((t) => t.cap === c).reduce((s, t) => s + f(t), 0)
-  const boSung = p.vuot.filter((x) => x.boSung)
-  const conDu = dm - p.trong.length
-  const chuaTrinh = truongs.filter((t) => !t.daTrinh)
-  const dsBoSung = (c: CapTth) => {
-    const ds = boSung.filter((x) => x.cap === c)
-    const theoTruong = [...new Set(ds.map((x) => x.truong))].map((t) => `${t} - ${String(ds.filter((x) => x.truong === t).length).padStart(2, '0')}`)
-    return `. Cấp ${TEN_CAP_TTH[c].toLowerCase().replace('trung học cơ sở', 'THCS')}: đề xuất bổ sung nâng lương trước thời hạn ${String(ds.length).padStart(2, '0')} người${ds.length ? ` (${theoTruong.join(', ')})` : ''}.`
+/** Thông tin văn bản Phòng nhập khi xuất báo cáo (thay đổi theo năm) */
+export interface TuyChonBaoCaoHoiDong {
+  /** VD "Quyết định số 3002/QĐ-UBND ngày 07/12/2026 của Chủ tịch UBND phường" */
+  qdHoiDong?: string
+  /** VD "Công văn số 476/PVHXH ngày 27/11/2026" */
+  cvHuongDan?: string
+  /** Ngày bắt đầu công khai danh sách (ISO) - tính ngày kết thúc 15 ngày làm việc */
+  ngayCongKhai?: string
+}
+
+// Ngày nghỉ lễ dương lịch cố định (Tết Nguyên đán thay đổi theo năm - không tự trừ)
+const LE_CO_DINH: Record<string, string> = { '01-01': 'Tết Dương lịch', '04-30': 'Ngày Chiến thắng', '05-01': 'Quốc tế Lao động', '09-02': 'Quốc khánh' }
+/** Ngày cuối của n ngày làm việc tính cả ngày bắt đầu; trả kèm các ngày lễ đã bỏ qua */
+export function cuoiNgayLamViec(batDau: string, n: number): { cuoi: string; le: string[] } {
+  let d = dayjs(batDau)
+  let dem = 0
+  const le: string[] = []
+  for (;;) {
+    const thu = d.day()
+    const tenLe = LE_CO_DINH[d.format('MM-DD')]
+    if (thu !== 0 && thu !== 6) {
+      if (tenLe) le.push(tenLe)
+      else if (++dem === n) return { cuoi: d.format('YYYY-MM-DD'), le }
+    }
+    d = d.add(1, 'day')
   }
-  const QD = 'Quy định nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động lập thành tích xuất sắc trong thực hiện nhiệm vụ ban hành kèm theo Quyết định số 1720/QĐ-UBND ngày 25/11/2025 của Ủy ban nhân dân phường'
+}
+
+const p2 = (n: number) => (n >= 0 && n < 10 ? `0${n}` : String(n))
+const tenCapNgan = (c: CapTth) => TEN_CAP_TTH[c].replace('Trung học cơ sở', 'THCS')
+
+/**
+ * Báo cáo kết quả thẩm định, đề xuất của Phòng VHXH trình Hội đồng nâng bậc lương trước thời hạn
+ * (theo báo cáo chính thức ngày 22/12/2026). Phần giao thêm chỉ tiêu theo điểm c khoản 1 Điều 3 TT 08/2013/TT-BNV
+ * và Điều 5 QĐ 1720/QĐ-UBND: tổng hợp số dư dưới 10 người của các trường để giao thêm, ưu tiên đơn vị dưới 10 người
+ * và đơn vị hoàn thành tốt nhiệm vụ; giao theo cấp học (dư cấp học trước, rồi dư chung của khối) và thứ tự ưu tiên Điều 4;
+ * tổng không vượt 10% danh sách trả lương tính đến 31/12; không cộng dồn sang năm sau.
+ */
+export function taiBaoCaoHoiDong(nam: number, truongs: TruongHoiDong[], nguois: NguoiHoiDong[], truongPhong?: string, tc: TuyChonBaoCaoHoiDong = {}) {
+  const p = phanLoaiHoiDong(nguois)
+  const boSung = p.vuot.filter((x) => x.boSung)
+  const thongQua = [...p.trong, ...boSung]
+  const sum = <T,>(ds: T[], f: (x: T) => number) => ds.reduce((s, x) => s + f(x), 0)
+  const dmT = (t: TruongHoiDong) => Math.floor(t.n / 10)
+  const capCo = CAC_CAP.filter((c) => truongs.some((t) => t.cap === c))
+  const truongCap = (c: CapTth) => truongs.filter((t) => t.cap === c)
+  const tongN = sum(truongs, (t) => t.n)
+  const dm = Math.floor(tongN / 10)
+  const dmRieng = sum(truongs, dmT)
+  const du = sum(truongs, (t) => t.n % 10)
+  const daTrinh = truongs.filter((t) => t.daTrinh)
+  const chuaTrinh = truongs.filter((t) => !t.daTrinh)
+  const dnTrong = sum(daTrinh, (t) => t.deNghiTrong)
+  const dnVuot = sum(daTrinh, (t) => t.deNghiVuot)
+  const thangDn = (ds: TruongHoiDong[], st: number) => sum(ds, (t) => (t.daTrinh ? t.deNghiThang?.[st] ?? 0 : 0))
+  const thang = (ds: NguoiHoiDong[], st: number) => ds.filter((x) => x.soThang === st).length
+  const cuaCap = (ds: NguoiHoiDong[], c: CapTth) => ds.filter((x) => x.cap === c)
+  // Theo thứ tự trường trong danh sách (cấp học, tên trường)
+  const theoTruong = (ds: NguoiHoiDong[]) => truongs.map((t) => t.ten).filter((t) => ds.some((x) => x.truong === t)).map((t) => `${t} ${p2(ds.filter((x) => x.truong === t).length)}`)
+  const ganThang = (ds: NguoiHoiDong[]) => [12, 9, 6].filter((st) => thang(ds, st)).map((st) => `${p2(thang(ds, st))} người nâng trước ${p2(st)} tháng`).join('; ')
+  const cvNgan = tc.cvHuongDan?.split(' ngày')[0]?.trim()
+
+  // Chỉ tiêu dư theo cấp học và chung của khối (trường chưa trình: giữ nguyên định mức của trường)
+  const giu = (ds: TruongHoiDong[]) => sum(ds.filter((t) => !t.daTrinh), dmT)
+  const duCap = (c: CapTth) => Math.floor(sum(truongCap(c), (t) => t.n) / 10) - cuaCap(p.trong, c).length - giu(truongCap(c))
+  const duKhoi = dm - p.trong.length - giu(truongs)
+  const chuaDung = sum(daTrinh, (t) => Math.max(0, dmT(t) - t.phongTrong))
+  const duoi10 = truongs.filter((t) => t.n > 0 && t.n < 10)
+
+  // ── Bảng III.1: tổng hợp đề xuất của các trường ──
+  const NEN_T = 'DBEAFE'
+  const NEN_C = 'F1F5F9'
+  const dongDv = (stt: OWord, ten: string, ds: TruongHoiDong[], laTruong: boolean): OWord[] => {
+    const t = ds[0]
+    const chua = laTruong && !t.daTrinh
+    const khong = ds.every((x) => x.kyKhong == null) ? '' : sum(ds, (x) => x.kyKhong ?? 0)
+    return [stt, chua ? `${ten}\n(${t.ghiChu ?? 'chưa trình'})` : ten, sum(ds, (x) => x.n), laTruong ? dmT(t) : '', sum(ds, (x) => x.kyTong), sum(ds, (x) => x.kyDaNang), khong,
+      ...(chua ? ['-', '-', '-', '-', '-', '-'] : [sum(ds, (x) => (x.daTrinh ? x.deNghiTrong : 0)), sum(ds, (x) => (x.daTrinh ? x.deNghiVuot : 0)), sum(ds, (x) => (x.daTrinh ? x.deNghiTrong + x.deNghiVuot : 0)), thangDn(ds, 12), thangDn(ds, 9), thangDn(ds, 6)])]
+  }
+  const b1: OWord[][] = [
+    [{ t: 'TT', doc: 'dau' }, { t: 'Đơn vị', doc: 'dau' }, { t: 'Danh sách trả lương', doc: 'dau' }, { t: 'Định mức trường', doc: 'dau' }, { t: 'Viên chức trong kỳ xét', span: 3 }, null, null, { t: 'Trường đề nghị', span: 3 }, null, null, { t: 'Thành tích (nâng trước)', span: 3 }, null, null],
+    [{ doc: 'tiep' }, { doc: 'tiep' }, { doc: 'tiep' }, { doc: 'tiep' }, 'Tổng số', 'Đã nâng lương TTH trong kỳ', 'Không có thành tích', 'Trong định mức', 'Vượt định mức', 'Tổng đề nghị', '12 tháng', '09 tháng', '06 tháng'],
+  ]
+  const nen1: Record<number, string> = {}
+  const dam1: number[] = []
+  // Dòng tổng ngay dưới tiêu đề (nguyên tắc chung)
+  nen1[b1.length] = NEN_T; dam1.push(b1.length); b1.push(dongDv('', 'Tổng cộng', truongs, false))
+  capCo.forEach((c) => {
+    nen1[b1.length] = NEN_C; dam1.push(b1.length); b1.push(dongDv(LA_MA[CAC_CAP.indexOf(c)], tenCapNgan(c), truongCap(c), false))
+    truongCap(c).forEach((t, i) => b1.push(dongDv(i + 1, t.ten, [t], true)))
+  })
+  const bang1: BangWord = { cot: [460, 2440, 700, 800, 640, 780, 780, 720, 720, 680, 620, 620, 620], dong: b1, tieuDe: 2, co: 11, coTieuDe: 10, canTrai: [1], dongDam: dam1, nen: nen1 }
+
+  // ── Bảng IV.1: chỉ tiêu và số đề nghị theo cấp học ──
+  const dongCap = (ten: string, ds: TruongHoiDong[]): OWord[] => {
+    const tr = ds.filter((t) => t.daTrinh)
+    return [ten, sum(ds, (t) => t.n), Math.floor(sum(ds, (t) => t.n) / 10), sum(tr, (t) => t.deNghiTrong), sum(tr, (t) => t.deNghiVuot), sum(tr, (t) => t.deNghiTrong + t.deNghiVuot)]
+  }
+  const bang2: BangWord = {
+    cot: [1900, 1500, 1300, 1500, 1500, 1300], tieuDe: 1, co: 12, canTrai: [0], dongDam: [1], nen: { 1: NEN_T },
+    dong: [['Cấp học', 'Danh sách trả lương', 'Định mức (10%)', 'Đề nghị trong định mức', 'Đề nghị vượt định mức', 'Tổng đề nghị'], dongCap('Tổng', truongs), ...capCo.map((c) => dongCap(tenCapNgan(c), truongCap(c)))],
+  }
+  // ── Bảng IV.2: cấp độ thành tích của người đề nghị thông qua ──
+  const dongTq = (ten: string, ds: NguoiHoiDong[]): OWord[] => [ten, thang(ds, 12), thang(ds, 9), thang(ds, 6), ds.filter((x) => x.nhom === 'TRONG').length, ds.filter((x) => x.nhom === 'VUOT').length, ds.length]
+  const bang3: BangWord = {
+    cot: [1700, 1150, 1150, 1150, 1450, 1700, 1150], tieuDe: 1, co: 12, canTrai: [0], dongDam: [1], nen: { 1: NEN_T },
+    dong: [['Cấp học', '12 tháng', '09 tháng', '06 tháng', 'Trong định mức', 'Giao thêm\n(đề nghị Hội đồng xem xét)', 'Tổng'], dongTq('Tổng', thongQua), ...capCo.map((c) => dongTq(tenCapNgan(c), cuaCap(thongQua, c)))],
+  }
+  // ── Bảng IV.3: xác định chỉ tiêu giao thêm ──
+  const dongBs = (ten: string, ds: TruongHoiDong[], nguoi: NguoiHoiDong[], conDu: number): OWord[] => {
+    const n = sum(ds, (t) => t.n)
+    const tr = nguoi.filter((x) => x.nhom === 'TRONG').length
+    const vuot = nguoi.filter((x) => x.nhom === 'VUOT')
+    const bs = vuot.filter((x) => x.boSung)
+    return [ten, Math.floor(n / 10), tr, giu(ds) || '-', conDu, vuot.length, bs.filter((x) => x.loaiBoSung !== 'PHUONG').length, bs.filter((x) => x.loaiBoSung === 'PHUONG').length, bs.length, vuot.length - bs.length]
+  }
+  const coGiu = chuaTrinh.length > 0
+  const bang4: BangWord = {
+    cot: [1250, 950, 1050, ...(coGiu ? [900] : []), 950, 1050, 950, 950, 850, 1100], tieuDe: 2, co: 11, canTrai: [0], dongDam: [2], nen: { 2: NEN_T },
+    dong: [
+      [{ t: 'Cấp học', doc: 'dau' }, { t: 'Định mức (10%)', doc: 'dau' }, { t: 'Trong định mức các trường (đủ điều kiện)', doc: 'dau' }, ...(coGiu ? [{ t: 'Giữ cho trường chưa trình', doc: 'dau' } as OWord] : []), { t: 'Chỉ tiêu dư', doc: 'dau' }, { t: 'Vượt định mức đủ điều kiện', doc: 'dau' }, { t: 'Đề xuất giao thêm', span: 3 }, null, null, { t: 'Đủ điều kiện, hết chỉ tiêu', doc: 'dau' }],
+      [{ doc: 'tiep' }, { doc: 'tiep' }, { doc: 'tiep' }, ...(coGiu ? [{ doc: 'tiep' } as OWord] : []), { doc: 'tiep' }, { doc: 'tiep' }, 'Từ dư cấp học', 'Từ dư chung của khối', 'Cộng', { doc: 'tiep' }],
+      ...[dongBs('Toàn khối', truongs, nguois, duKhoi), ...capCo.map((c) => dongBs(tenCapNgan(c), truongCap(c), cuaCap(nguois, c), duCap(c)))].map((r) => (coGiu ? r : [...r.slice(0, 3), ...r.slice(4)])),
+    ],
+  }
+
+  // ── Bảng VI: tổ chức thực hiện ──
+  const ck = tc.ngayCongKhai ? cuoiNgayLamViec(tc.ngayCongKhai, 15) : undefined
+  const ql = thongQua.filter((x) => x.laQuanLy).length
+  const bang5: BangWord = {
+    cot: [2041, 5046, 2211], tieuDe: 1, co: 12, canTrai: [1],
+    dong: [
+      ['Thời hạn', 'Nội dung', 'Thực hiện'],
+      ['Ngay sau họp', 'Hoàn thiện biên bản; trình UBND phường ban hành thông báo danh sách; công khai trên Cổng thông tin điện tử và niêm yết tại trường', 'Phòng Văn hóa - Xã hội; các trường'],
+      [`Trước 30/12/${nam}`, 'Báo cáo Sở Nội vụ kết quả khối giáo dục (khoản 2 Điều 11 Quyết định 1720); nêu rõ danh sách đang trong thời gian công khai', 'Phòng Văn hóa - Xã hội'],
+      ['15 ngày làm việc', `Công khai danh sách.${ck ? ` Nếu bắt đầu từ ngày ${ngayVn(tc.ngayCongKhai)} thì kết thúc ngày ${ngayVn(ck.cuoi)}${ck.le.length ? ` (nghỉ ${ck.le.join(', ')} ${p2(ck.le.length)} ngày)` : ''}` : ''}`, 'Các trường và UBND phường'],
+      ['05 ngày làm việc sau khi đủ hồ sơ', `Ký quyết định: Chủ tịch UBND phường đối với ${p2(ql)} người (viên chức quản lý); hiệu trưởng đối với ${p2(thongQua.length - ql)} người (viên chức không là CBQL) theo Điều 8 Quyết định 1720`, 'UBND phường; các trường'],
+    ],
+  }
+
+  const bang = (b: BangWord) => ({ bang: b })
+  const dam = (text: string): DoanVan => ({ text, dam: true })
+  const dau = (lead: string, sau: string): DoanVan => ({ text: '', phan: [{ text: lead, dam: true }, { text: sau }] })
+  const vuotTr = daTrinh.filter((t) => t.deNghiVuot > 0)
+  const dungTr = daTrinh.filter((t) => t.deNghiVuot === 0 && t.deNghiTrong === dmT(t))
+  const thapTr = daTrinh.filter((t) => t.deNghiTrong < dmT(t))
+  const truongBs = [...new Set(boSung.map((x) => x.truong))]
+  const khongDuDk = p.khongDuDk
+  const denHanNam = thongQua.filter((x) => x.ngayHieuLuc && x.soThang && dayjs(x.ngayHieuLuc).add(x.soThang, 'month').year() === nam + 1).length
+  const kyTong = sum(truongs, (t) => t.kyTong)
+  const chuaNhapKhong = truongs.filter((t) => t.kyKhong == null)
+
+  const doan: (string | DoanVan | { bang: BangWord })[] = [
+    { text: 'Kính gửi: Hội đồng nâng bậc lương trước thời hạn do lập thành tích xuất sắc đối với cán bộ, công chức, viên chức, người lao động tại UBND phường Gia Viên', giua: true },
+    `Thực hiện Quyết định số 1720/QĐ-UBND ngày 25/11/2025 của Ủy ban nhân dân (UBND) phường ban hành Quy định nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động lập thành tích xuất sắc trong thực hiện nhiệm vụ (sau đây gọi là Quyết định 1720)${tc.qdHoiDong?.trim() ? ` và ${tc.qdHoiDong.trim()} về việc kiện toàn Hội đồng nâng bậc lương trước thời hạn` : ''}, Phòng Văn hóa - Xã hội báo cáo Hội đồng kết quả tổng hợp, thẩm định và đề xuất như sau:`,
+
+    dam('I. TÓM TẮT NỘI DUNG TRÌNH HỘI ĐỒNG'),
+    dam(`1. Khối giáo dục có ${p2(truongs.length)} trường công lập, ${tongN} người trong danh sách trả lương; số người được nâng bậc lương trước thời hạn năm ${nam} tối đa là ${dm} người (không quá 10%).`),
+    dam(`2. Các trường đề nghị ${dnTrong + dnVuot} người${chuaTrinh.length ? ` (còn ${p2(chuaTrinh.length)} trường chưa trình)` : ''}. Phòng Văn hóa - Xã hội đề nghị Hội đồng xem xét, thông qua ${thongQua.length} người, gồm ${p.trong.length} người đủ điều kiện trong định mức của các nhà trường${boSung.length ? ` và ${p2(boSung.length)} người giao thêm (đã đủ điều kiện)` : ''}${khongDuDk.length ? `; ${p2(khongDuDk.length)} người không đủ điều kiện` : ''}.`),
+    ...(boSung.length ? [`3. Đề nghị Hội đồng cho ý kiến đối với việc giao thêm ${p2(boSung.length)} chỉ tiêu vượt định mức của ${p2(truongBs.length)} trường.`] : []),
+
+    dam('II. CĂN CỨ VÀ NGUYÊN TẮC XÉT'),
+    dam('1. Căn cứ pháp lý'),
+    '- Thông tư số 08/2013/TT-BNV ngày 31/7/2013 của Bộ Nội vụ hướng dẫn thực hiện chế độ nâng bậc lương thường xuyên và nâng bậc lương trước thời hạn; được sửa đổi, bổ sung bởi Thông tư số 03/2021/TT-BNV ngày 29/6/2021;',
+    '- Quyết định số 178/2025/QĐ-CTUBND ngày 01/10/2025 của Chủ tịch UBND thành phố ban hành Quy định nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động lập thành tích xuất sắc trong thực hiện nhiệm vụ;',
+    `- Quyết định 1720 của UBND phường${tc.cvHuongDan?.trim() ? ';' : '.'}`,
+    ...(tc.cvHuongDan?.trim() ? [`- ${tc.cvHuongDan.trim()} của Phòng Văn hóa - Xã hội hướng dẫn các trường thực hiện.`] : []),
+    dam('2. Điều kiện xét'),
+    `- Được đánh giá từ mức hoàn thành nhiệm vụ trở lên, không bị kỷ luật trong thời gian giữ bậc; có thành tích xuất sắc được cấp có thẩm quyền công nhận bằng văn bản; chưa xếp bậc lương cuối cùng; tính đến ngày 31/12/${nam} còn thiếu từ 12 tháng trở xuống để được nâng bậc lương thường xuyên (điểm a khoản 1 Điều 3 Thông tư số 08/2013/TT-BNV).`,
+    '- Thành tích tính theo thời điểm ban hành quyết định công nhận, trong 06 năm gần nhất (chức danh yêu cầu trình độ cao đẳng trở lên) hoặc 04 năm gần nhất (trung cấp trở xuống); thành tích có trước ngày quyết định nâng bậc lương trước thời hạn lần gần nhất không được tính lại (điểm đ khoản 1 Điều 3 Thông tư số 08/2013/TT-BNV).',
+    '- Không thực hiện hai lần liên tiếp nâng bậc lương trước thời hạn do lập thành tích xuất sắc (khoản 6 Điều 1 Thông tư số 03/2021/TT-BNV; khoản 2 Điều 5 Quy định 1720): giữa hai lần nâng trước thời hạn phải có ít nhất 01 lần nâng bậc lương thường xuyên, kể cả trường hợp đã chuyển ngạch, thay đổi hạng chức danh nghề nghiệp.',
+    '- Viên chức quản lý phải đáp ứng thêm điều kiện về thành tích tập thể và xếp loại tổ chức đảng (điểm b khoản 4 Điều 3 Quy định 1720).',
+    dam('3. Cấp độ thành tích (Điều 3 Quy định 1720)'),
+    bang({
+      cot: [1474, 7710], tieuDe: 1, co: 12, canTrai: [1],
+      dong: [
+        ['Nâng trước', 'Thành tích (đạt một trong các mức)'],
+        ['12 tháng', 'Huân chương; danh hiệu vinh dự nhà nước; Giải thưởng Hồ Chí Minh, Giải thưởng Nhà nước; Chiến sĩ thi đua toàn quốc; Bằng khen của Thủ tướng Chính phủ; Chiến sĩ thi đua thành phố'],
+        ['09 tháng', 'Bằng khen của bộ, ban, ngành, đoàn thể trung ương, Thành ủy, Chủ tịch UBND thành phố; Chiến sĩ thi đua cơ sở 02 năm liên tục'],
+        ['06 tháng', '01 năm đạt Chiến sĩ thi đua cơ sở; hoặc trong thời gian giữ bậc có 02 năm đạt Lao động tiên tiến, trong đó ít nhất 01 năm hoàn thành xuất sắc nhiệm vụ'],
+      ],
+    }),
+    dau('4. Thứ tự ưu tiên (Điều 4 Quyết định 1720): ', 'xét hết nhóm 12 tháng, đến 09 tháng, sau cùng là 06 tháng. Trong cùng cấp độ, ưu tiên lần lượt: nhiều thành tích hơn; kỳ trước đủ thành tích nhưng hết chỉ tiêu, kỳ này lại có thành tích; chưa từng được nâng trước thời hạn; tuổi cao hơn; thâm niên cao hơn; chức vụ thấp hơn hoặc không giữ chức vụ; giới tính nữ.'),
+    dau('5. Cách tính chỉ tiêu (điểm c khoản 1 Điều 3 Thông tư số 08/2013/TT-BNV; Điều 5 Quyết định 1720): ', `cứ 10 người trong danh sách trả lương được 01 người, không tính số dư dưới 10. UBND phường tổng hợp số dư dưới 10 người của các đơn vị để giao thêm, ưu tiên đơn vị có dưới 10 người và đơn vị hoàn thành tốt nhiệm vụ, bảo đảm tổng số người được nâng không vượt quá 10% tổng số người trong danh sách trả lương tính đến ngày 31/12/${nam}. Chỉ tiêu không thực hiện hết không được cộng dồn để tính cho các năm sau.`),
+
+    dam('III. TỔNG HỢP ĐỀ XUẤT CỦA CÁC NHÀ TRƯỜNG'),
+    dam('1. Kết quả chung'),
+    `Thực hiện ${cvNgan || 'hướng dẫn của Phòng Văn hóa - Xã hội'}, ${p2(daTrinh.length)}/${p2(truongs.length)} trường đã rà soát và đề nghị ${dnTrong + dnVuot} người: ${dnTrong} người trong định mức và ${p2(dnVuot)} người vượt định mức của trường. Theo mức thành tích: ${p2(thangDn(truongs, 12))} người đề nghị nâng trước 12 tháng, ${p2(thangDn(truongs, 9))} người nâng trước 09 tháng, ${p2(thangDn(truongs, 6))} người nâng trước 06 tháng.`,
+    bang(bang1),
+    `Tổng số viên chức nằm trong kỳ xét nâng lương trước thời hạn ${kyTong} người, trong đó ${sum(truongs, (t) => t.kyDaNang)} người đã được nâng lương trước thời hạn trong kỳ (bậc đang hưởng do nâng trước thời hạn, không xét lần nữa)${chuaNhapKhong.length === truongs.length ? '; các trường chưa báo số người không có thành tích' : ` và ${sum(truongs, (t) => t.kyKhong ?? 0)} người không có thành tích${chuaNhapKhong.length ? ` (${p2(chuaNhapKhong.length)} trường chưa báo số này: ${chuaNhapKhong.map((t) => t.ten).join(', ')})` : ''}`}.`,
+    dam('2. Đề xuất cụ thể theo nhóm trường'),
+    `a) Đề nghị vượt định mức: ${vuotTr.length ? `${p2(vuotTr.length)} trường, ${p2(dnVuot)} người, gồm ${vuotTr.map((t) => `${t.ten} ${p2(t.deNghiVuot)}`).join(', ')}. Các trường đã sử dụng hết định mức và đề nghị UBND phường xét giao thêm.` : 'không có.'}`,
+    `b) Đề nghị đúng định mức: ${dungTr.length ? `${p2(dungTr.length)} trường (${dungTr.map((t) => `${t.ten}, ${p2(t.deNghiTrong)} người`).join('; ')}).` : 'không có.'}`,
+    `c) Đề nghị thấp hơn định mức: ${thapTr.length ? `${p2(thapTr.length)} trường, còn ${p2(sum(thapTr, (t) => dmT(t) - t.deNghiTrong))} chỉ tiêu chưa sử dụng, gồm ${thapTr.map((t) => `${t.ten} còn ${p2(dmT(t) - t.deNghiTrong)}`).join(', ')}.` : 'không có.'}`,
+    ...(chuaTrinh.length ? [`d) Chưa trình hồ sơ: ${p2(chuaTrinh.length)} trường (${chuaTrinh.map((t) => t.ten).join(', ')}); định mức của các trường này đang được giữ, chưa tính vào chỉ tiêu dư.`] : []),
+
+    dam('IV. KẾT QUẢ THẨM ĐỊNH'),
+    dam('1. Chỉ tiêu và số đề nghị theo cấp học'),
+    bang(bang2),
+    { text: `Định mức tính riêng từng trường là ${dmRieng} người; số dư dưới 10 người của các trường cộng lại là ${du} người, tương ứng thêm ${p2(Math.floor(du / 10))} người; tổng mức tối đa là ${dm} người. (Chi tiết từng trường tại Phụ lục I.)`, nghieng: true },
+    dam('2. Kết quả thẩm định các điều kiện'),
+    `a) Về ngạch, bậc, hệ số và mốc thời gian: đã đối chiếu ${thongQua.length}/${thongQua.length} trường hợp đề nghị thông qua. Hệ số lương phù hợp với bậc; ${denHanNam === thongQua.length ? 'tất cả' : `${denHanNam}/${thongQua.length} trường hợp`} đến hạn nâng bậc lương thường xuyên trong năm ${nam + 1}, đáp ứng điều kiện còn thiếu từ 12 tháng trở xuống; thời điểm hưởng bậc lương mới tính đúng theo số tháng đề nghị.`,
+    `b) Về cấp độ thành tích của ${thongQua.length} người đề nghị thông qua:`,
+    bang(bang3),
+    { text: '(Danh sách tại Phụ lục II và Phụ lục III)', giua: true, nghieng: true },
+    ...(khongDuDk.length ? [`c) Không đủ điều kiện: ${p2(khongDuDk.length)} người (${theoTruong(khongDuDk).join(', ')}) - danh sách và lý do tại Phụ lục IV.`] : []),
+    dam('3. Xác định chỉ tiêu giao thêm'),
+    `Chỉ tiêu còn lại để giao thêm của khối: ${dm} - ${p.trong.length}${giu(truongs) ? ` - ${giu(truongs)} (giữ cho trường chưa trình)` : ''} = ${duKhoi} người, gồm số dư dưới 10 người của các trường cộng lại (${du} người, tương ứng ${p2(Math.floor(du / 10))} người) và chỉ tiêu trong định mức các trường chưa sử dụng (${p2(chuaDung)} người). Phòng Văn hóa - Xã hội đề xuất giao thêm theo nguyên tắc:`,
+    `- Chỉ giao trong phạm vi chỉ tiêu dư, tổng số người được nâng của khối không vượt quá 10% tổng số người trong danh sách trả lương tính đến ngày 31/12/${nam} (${dm} người).`,
+    `- Ưu tiên đơn vị có dưới 10 người trong danh sách trả lương và đơn vị hoàn thành tốt nhiệm vụ (điểm c khoản 1 Điều 3 Thông tư số 08/2013/TT-BNV)${duoi10.length ? `: ${duoi10.map((t) => `${t.ten} (${t.n} người)`).join(', ')}.` : '; khối giáo dục không có trường dưới 10 người.'}`,
+    '- Giao theo từng cấp học: dùng chỉ tiêu dư của cấp học trước, sau đó đến chỉ tiêu dư chung của khối; trong cùng phạm vi xét lần lượt nhóm 12 tháng, 09 tháng, 06 tháng và thứ tự ưu tiên tại Điều 4 Quyết định 1720 (Điều 5 Quyết định 1720).',
+    '- Chỉ tiêu không sử dụng hết không cộng dồn sang năm sau.',
+    bang(bang4),
+    `Kết quả: đề xuất giao thêm ${p2(boSung.length)} người${boSung.length ? ` (${capCo.map((c) => `${tenCapNgan(c)} ${p2(cuaCap(boSung, c).length)}`).join(', ')}; ${ganThang(boSung)})` : ''}${p.deLaiVuot.length ? `; ${p2(p.deLaiVuot.length)} người đủ điều kiện nhưng hết chỉ tiêu (Phụ lục III)` : ''}${duKhoi - boSung.length > 0 ? `; còn ${p2(duKhoi - boSung.length)} chỉ tiêu chưa sử dụng` : ''}.`,
+
+    dam('V. NỘI DUNG XIN Ý KIẾN HỘI ĐỒNG'),
+    dam('1. Xem xét chỉ tiêu nâng lương trước thời hạn cho khối giáo dục'),
+    `- Duyệt ${p.trong.length} người đủ điều kiện nâng lương trước thời hạn năm ${nam} nằm trong định mức được các trường đề nghị.`,
+    ...(boSung.length ? [`- Phân bổ thêm chỉ tiêu cho ${p2(truongBs.length)} trường có đề xuất vượt chỉ tiêu: ${theoTruong(boSung).join('; ')}. Theo mức thành tích: ${ganThang(boSung)}.`] : []),
+    dam('2. Phòng Văn hóa - Xã hội đề nghị Hội đồng xem xét, thống nhất'),
+    { text: `Thông qua danh sách ${thongQua.length} người được nâng bậc lương trước thời hạn năm ${nam}: ${ganThang(thongQua)} (danh sách chi tiết tại Phụ lục II${boSung.length ? ', Phụ lục III' : ''}).`, dam: true, nghieng: true },
+
+    dam('VI. TỔ CHỨC THỰC HIỆN SAU PHIÊN HỌP HỘI ĐỒNG'),
+    bang(bang5),
+    'Phòng Văn hóa - Xã hội báo cáo Hội đồng xem xét, quyết định./.',
+  ]
+
   taiDocx({
     coQuanChuQuan: 'UBND PHƯỜNG GIA VIÊN',
     coQuan: ['PHÒNG VĂN HÓA - XÃ HỘI'],
     so: 'Số:        /BC-PVHXH',
-    ngay: `Gia Viên, ngày ..... tháng ..... năm ${nam}`,
+    ngay: `Gia Viên, ngày        tháng ${dayjs().year() === nam ? dayjs().format('MM') : '     '} năm ${nam}`,
     tenLoai: 'BÁO CÁO',
-    trichYeu: `Về việc xét nâng bậc lương trước thời hạn do lập thành tích xuất sắc\nđối với viên chức, người lao động khối giáo dục phường Gia Viên năm ${nam}`,
-    doan: [
-      { text: 'Kính gửi: Hội đồng Nâng bậc lương trước thời hạn do lập thành tích xuất sắc đối với cán bộ, công chức, viên chức, người lao động', giua: true },
-      'Căn cứ Thông tư số 08/2013/TT-BNV ngày 31/7/2013 của Bộ Nội vụ hướng dẫn thực hiện chế độ nâng bậc lương thường xuyên và nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động; Thông tư số 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ về việc sửa đổi, bổ sung chế độ nâng bậc lương thường xuyên, nâng bậc lương trước thời hạn và chế độ phụ cấp thâm niên vượt khung đối với cán bộ, công chức, viên chức và người lao động;',
-      `Căn cứ Quyết định số 1720/QĐ-UBND ngày 25/11/2025 của UBND phường Gia Viên ban hành Quy định nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động lập thành tích xuất sắc trong thực hiện nhiệm vụ;`,
-      `Thực hiện ý kiến chỉ đạo của UBND phường, Phòng Văn hóa - Xã hội triển khai việc xét nâng bậc lương trước thời hạn khối giáo dục năm ${nam}; sau khi tổng hợp hồ sơ đề nghị của các đơn vị, kiểm tra, rà soát các điều kiện, tiêu chuẩn theo quy định, Phòng Văn hóa - Xã hội tổng hợp, trình Hội đồng xét nâng bậc lương trước thời hạn phường danh sách viên chức, người lao động đủ điều kiện xét nâng bậc lương trước thời hạn khối giáo dục do lập thành tích xuất sắc năm ${nam} và các nội dung có liên quan như sau:`,
-      { text: 'I. Điều kiện, cấp độ thành tích và thứ tự ưu tiên', dam: true },
-      `Thực hiện theo Điều 2, Điều 3, Điều 4 ${QD}: trong thời gian giữ bậc được đánh giá từ mức hoàn thành nhiệm vụ trở lên, không bị kỷ luật; lập thành tích xuất sắc được cấp có thẩm quyền công nhận; chưa xếp bậc cuối và tính đến ngày 31/12/${nam} còn thiếu từ 12 tháng trở xuống để nâng bậc thường xuyên. Nâng trước 12 tháng, 09 tháng, 06 tháng theo cấp độ thành tích; khi số người đủ tiêu chuẩn nhiều hơn tỷ lệ thì xét hết nhóm 12 tháng, rồi 09 tháng, cuối cùng 06 tháng và áp dụng thứ tự ưu tiên theo Điều 4. Không thực hiện hai lần liên tiếp nâng bậc lương trước thời hạn (khoản 6 Điều 1 Thông tư số 03/2021/TT-BNV).`,
-      { text: 'II. Cách tính số người thuộc tỷ lệ được nâng bậc lương trước thời hạn', dam: true },
-      `Theo Điều 5 ${QD} (điểm c khoản 1 Điều 3 Thông tư số 08/2013/TT-BNV): cứ mỗi 10 người trong danh sách trả lương được 01 người (không tính số dư dưới 10 người); UBND phường căn cứ số dư dưới 10 người của các đơn vị để giao thêm, bảo đảm tổng số người được nâng không vượt quá 10% tổng số người trong danh sách trả lương tính đến ngày 31/12/${nam}. Trường hợp tổng số đề nghị vượt 10% thì giao thêm theo từng khối (mầm non, tiểu học, THCS), áp dụng thứ tự ưu tiên cho đến khi hết chỉ tiêu 10% của khối.`,
-      { text: 'III. Kết quả rà soát, thẩm định, đề xuất', dam: true },
-      { text: '1. Định mức số người nâng bậc lương trước thời hạn khối giáo dục', dam: true },
-      `- Tổng số người trong danh sách trả lương: ${tongN} người (${capCua(nCap)}).`,
-      `- Định mức số người được nâng bậc lương trước thời hạn theo tỷ lệ quy định (không quá 10% số người trong danh sách trả lương): ${dm} người (${capCua((c) => Math.floor(nCap(c) / 10))}).`,
-      { text: '(Phụ lục 1 - Cột 3 và 4)', giua: true, nghieng: true },
-      { text: '2. Các trường gửi hồ sơ đề nghị', dam: true },
-      `2.1. Tổng số viên chức các trường đề nghị: ${dnTrong + dnVuot} người, trong đó:`,
-      `- Đề nghị theo định mức 10 người trả lương được 01 người: ${dnTrong} người (${capCua((c) => capDn(c, (t) => t.deNghiTrong))}).`,
-      `- Đề nghị vượt định mức của trường (xét theo chỉ tiêu giao thêm từ số dư): ${dnVuot} người (${capCua((c) => capDn(c, (t) => t.deNghiVuot))}).`,
-      ...(chuaTrinh.length ? [`- Còn ${chuaTrinh.length} trường chưa trình hồ sơ: ${chuaTrinh.map((t) => t.ten).join(', ')}.`] : []),
-      { text: '(Phụ lục 1 - Cột 5, 6 và 7)', giua: true, nghieng: true },
-      '2.2. Kết quả thẩm định của Phòng Văn hóa - Xã hội:',
-      `* Nâng lương trước thời hạn theo định mức: ${p.trong.length} người đủ điều kiện (${capCua((c) => p.trong.filter((x) => x.cap === c).length)}). (Phụ lục 2)`,
-      `* Nâng lương trước thời hạn giao thêm theo số dư: tổng số còn dư ${dm} - ${p.trong.length} = ${conDu} người. Có ${p.vuot.length} người vượt định mức của trường đủ điều kiện (dự phòng chỉ tiêu); căn cứ cấp độ thành tích và thứ tự ưu tiên, Phòng Văn hóa - Xã hội đề xuất bổ sung ${boSung.length} người:`,
-      ...CAC_CAP.map(dsBoSung),
-      { text: '(Phụ lục 3)', giua: true, nghieng: true },
-      ...(p.deLaiVuot.length ? [`* Vượt chỉ tiêu chưa đề xuất bổ sung (xếp theo thứ tự thành tích và thứ tự ưu tiên): ${p.deLaiVuot.length} người. (Phụ lục 3)`] : []),
-      `* Không đủ điều kiện nâng lương trước thời hạn: ${p.khongDuDk.length} người. (Phụ lục 4)`,
-      { text: '3. Phòng Văn hóa - Xã hội đề xuất Hội đồng', dam: true },
-      `Sau khi rà soát danh sách và hồ sơ đề nghị nâng lương trước thời hạn của các cơ sở giáo dục công lập, Phòng Văn hóa - Xã hội đề nghị Hội đồng xét nâng bậc lương trước thời hạn phường xem xét nâng bậc lương trước thời hạn năm ${nam} cho ${p.trong.length + boSung.length} người${p.trong.length + boSung.length === dm ? ' (bằng định mức quy định)' : ` (định mức ${dm} người)`}, trong đó:`,
-      `- Số người trong định mức: ${p.trong.length} người.`,
-      `- Số người giao thêm theo số dư: ${boSung.length} người.`,
-      { text: '(Tại Phụ lục 2 và Phụ lục 3)', giua: true, nghieng: true },
-      'Phòng Văn hóa - Xã hội báo cáo Hội đồng xét nâng bậc lương trước thời hạn phường xem xét, quyết định./.',
-    ],
-    noiNhan: ['- Như trên;', '- Lưu: VT.'],
+    trichYeu: `Kết quả thẩm định, đề xuất nâng bậc lương trước thời hạn\ndo lập thành tích xuất sắc đối với viên chức khối giáo dục\nphường Gia Viên năm ${nam}`,
+    coCoQuan: 12,
+    doan,
+    noiNhan: ['- Như trên;', '- Chủ tịch, các PCT UBND phường;', '- Lưu: VT.'],
     ky: ['TRƯỞNG PHÒNG'],
     nguoiKy: vietHoaDauTu(truongPhong) || '',
-  }, `BC-Hoi-dong-nang-luong-TTH-${nam}.docx`)
+    gianDong: 1.1,
+  }, `BC-Tham-dinh-nang-luong-TTH-khoi-GD-${nam}.docx`)
 }

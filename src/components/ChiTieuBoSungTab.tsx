@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, App, Button, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useAuth } from '@/hooks/useAuth'
@@ -12,18 +12,19 @@ import { useLuongStore } from '@/store/luongStore'
 import { lamMoiNgay } from '@/lib/supabase'
 import type { BoSungChiTieu, ChiTietDeXuat, DeXuatLuong } from '@/types/deXuat'
 import { TRANG_THAI_LABELS, TEN_THAM_DINH, MAU_THAM_DINH } from '@/types/deXuat'
-import { CHUC_VU_LABELS } from '@/types/vienChuc'
-import { xuatExcelHoiDong, taiBaoCaoHoiDong, type CapTth, type NguoiHoiDong, type TruongHoiDong } from '@/utils/hoiDongTruocHan'
+import { CHUC_VU_LABELS, laLanhDaoQuanLy } from '@/types/vienChuc'
+import { xuatExcelHoiDong, taiBaoCaoHoiDong, type CapTth, type NguoiHoiDong, type TruongHoiDong, type TuyChonBaoCaoHoiDong } from '@/utils/hoiDongTruocHan'
 import { laTruongHoc } from '@/types/donVi'
 import { BANG_CHUAN, cotChu, cotGiua } from '@/utils/cotBang'
 import { soSanhTruong } from '@/utils/dinhMuc'
-import { danhSachTraLuong, heSoDangHuong, kiemTraDong, moTaThanhTich, soSuatToiDa, viTriChiTieu, xepTheoQuyDinh } from '@/utils/nangTruocHan'
+import { danhSachTraLuong, heSoDangHuong, kiemTraDong, kyXetCuaHoSo, soLieuKyXet, moTaThanhTich, soSuatToiDa, viTriChiTieu, xepTheoQuyDinh } from '@/utils/nangTruocHan'
 
 const { Text, Title } = Typography
 const CAP: { key: string; ten: string }[] = [
   { key: 'MAM_NON', ten: 'Mầm non' }, { key: 'TIEU_HOC', ten: 'Tiểu học' }, { key: 'THCS', ten: 'THCS' },
 ]
-interface DongTruong { key: string; ten: string; cap: string; dx?: DeXuatLuong; n: number; toiDa: number; trong: number; vuot: number; boSung: number; daTrinh: boolean }
+interface KyXet { kyTong: number; kyDaNang: number; kyKhong: number; kyChuaNhap: number }
+interface DongTruong extends KyXet { key: string; ten: string; cap: string; dx?: DeXuatLuong; n: number; toiDa: number; trong: number; vuot: number; boSung: number; daTrinh: boolean }
 interface DongNguoi { key: string; dx: DeXuatLuong; ct: ChiTietDeXuat; ten: string; truong: string; cap: string; thuTuTruong: number; hang: number; lyDo?: string; loi: string[] }
 
 /**
@@ -51,8 +52,9 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     const daTrinh = !!dx && !['NHAP', 'YEU_CAU_BO_SUNG'].includes(dx.trangThai)
     const vt = [...(daTrinh ? viTriChiTieu(dx!.chiTiet, soSuatToiDa(dx!.hoSoTruocHan?.soNguoiTraLuong ?? n)) : new Map<string, string>()).values()]
     const dem = (k: string) => vt.filter((x) => x === k).length
-    return { key: d.id, ten: d.ten, cap: d.loai as string, dx, n, toiDa, trong: dem('TRONG'), vuot: dem('VUOT'), boSung: dem('BO_SUNG'), daTrinh }
-  }), [donVis, trongPhamVi, vienChucs, heSoLuongs, deXuats, nam])
+    const kx = kyXetCuaHoSo(dx?.hoSoTruocHan, () => soLieuKyXet(vienChucs, heSoLuongs, bacLuongs, d.id, nam))
+    return { key: d.id, ten: d.ten, cap: d.loai as string, dx, n, toiDa, trong: dem('TRONG'), vuot: dem('VUOT'), boSung: dem('BO_SUNG'), daTrinh, kyTong: kx.tong, kyDaNang: kx.daNang, kyKhong: kx.khong ?? 0, kyChuaNhap: kx.khong == null ? 1 : 0 }
+  }), [donVis, trongPhamVi, vienChucs, heSoLuongs, bacLuongs, deXuats, nam])
 
   // Trường chưa trình: giữ nguyên suất của trường, chưa tính là dư
   const tong = (ds: DongTruong[]) => {
@@ -61,7 +63,8 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     const trong = ds.reduce((s, t) => s + t.trong, 0)
     const giu = ds.filter((t) => !t.daTrinh).reduce((s, t) => s + t.toiDa, 0)
     const boSung = ds.reduce((s, t) => s + t.boSung, 0)
-    return { n, chiTieu, trong, giu, boSung, vuot: ds.reduce((s, t) => s + t.vuot, 0), con: chiTieu - trong - giu - boSung }
+    const c = (f: (t: DongTruong) => number) => ds.reduce((s, t) => s + f(t), 0)
+    return { n, chiTieu, trong, giu, boSung, vuot: c((t) => t.vuot), con: chiTieu - trong - giu - boSung, kyTong: c((t) => t.kyTong), kyDaNang: c((t) => t.kyDaNang), kyKhong: c((t) => t.kyKhong), kyChuaNhap: c((t) => t.kyChuaNhap) }
   }
   const theoCap = CAP.map((c) => ({ ...c, ...tong(truongs.filter((t) => t.cap === c.key)), truong: truongs.filter((t) => t.cap === c.key) }))
   const phuong = tong(truongs)
@@ -130,7 +133,7 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     const boSung = (key: string, ct: ChiTietDeXuat) => (daGhi ? !!ct.boSungChiTieu : goiY.has(key) || !!ct.boSungChiTieu)
     const vcTheoId = new Map(vienChucs.map((v) => [v.id, v]))
     const ngay = (d: string) => d.split('-').reverse().join('/')
-    const nguoiCua = (dx: DeXuatLuong, ct: ChiTietDeXuat, truong: string, cap: string, nhom: NguoiHoiDong['nhom'], bs: boolean): NguoiHoiDong => {
+    const nguoiCua = (dx: DeXuatLuong, ct: ChiTietDeXuat, truong: string, cap: string, nhom: NguoiHoiDong['nhom'], bs: boolean, loaiBs?: BoSungChiTieu): NguoiHoiDong => {
       const vc = vcTheoId.get(ct.vienChucId)
       const cd = chucDanhs.find((c) => c.id === ct.chucDanhCuId)
       return {
@@ -138,8 +141,8 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
         chucVu: (vc?.chucVu && CHUC_VU_LABELS[vc.chucVu]) || cd?.ten || '', truong, cap: cap as CapTth,
         maNgach: cd?.ma ?? '', bacCu: ct.bacCu, heSoCu: ct.heSoCu, mocCu: ct.ngayHieuLucCu, bacMoi: ct.bacMoi, heSoMoi: ct.heSoMoi, ngayHieuLuc: ct.ngayHieuLuc,
         thanhTich: moTaThanhTich(ct, ngay, '; '), soThang: ct.soThangTruocHan,
-        ghiChu: [ct.thamDinh ? '' : 'Chưa thẩm định', ct.yKienThamDinh, nhom === 'VUOT' ? ct.ghiChuVuot : '', dx.trangThai === 'DA_PHE_DUYET' ? 'Đã phê duyệt' : ''].filter(Boolean).join('; ') || undefined,
-        nhom, boSung: bs,
+        ghiChu: [ct.thamDinh ? '' : 'Chưa thẩm định', ct.yKienThamDinh, ct.lyDoLienTiep ? `Trường giải trình nâng liên tiếp: ${ct.lyDoLienTiep}` : '', nhom === 'VUOT' ? ct.ghiChuVuot : '', dx.trangThai === 'DA_PHE_DUYET' ? 'Đã phê duyệt' : ''].filter(Boolean).join('; ') || undefined,
+        nhom, boSung: bs, loaiBoSung: bs ? loaiBs : undefined, laQuanLy: laLanhDaoQuanLy(vc),
       }
     }
     const ts: TruongHoiDong[] = []
@@ -147,7 +150,8 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     const loai: NguoiHoiDong[] = []
     for (const t of truongs) {
       const n = t.dx?.hoSoTruocHan?.soNguoiTraLuong ?? t.n
-      if (!t.daTrinh || !t.dx) { ts.push({ ten: t.ten, cap: t.cap as CapTth, n, daTrinh: false, ghiChu: t.dx ? TRANG_THAI_LABELS[t.dx.trangThai] : 'Chưa lập hồ sơ', deNghiTrong: 0, deNghiVuot: 0, phongTrong: 0, phongBoSung: 0 }); continue }
+      const ky = { kyTong: t.kyTong, kyDaNang: t.kyDaNang, kyKhong: t.kyChuaNhap ? undefined : t.kyKhong }
+      if (!t.daTrinh || !t.dx) { ts.push({ ten: t.ten, cap: t.cap as CapTth, n, ...ky, daTrinh: false, ghiChu: t.dx ? TRANG_THAI_LABELS[t.dx.trangThai] : 'Chưa lập hồ sơ', deNghiTrong: 0, deNghiVuot: 0, phongTrong: 0, phongBoSung: 0 }); continue }
       const vt = viTriChiTieu(t.dx.chiTiet, soSuatToiDa(n))
       const deNghiTrong = Math.min(t.dx.chiTiet.length, soSuatToiDa(n))
       let phongBoSung = 0
@@ -157,24 +161,42 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
         else if (k === 'LOAI') loai.push(nguoiCua(t.dx, ct, t.ten, t.cap, 'LOAI', false))
         else if (boSung(`${t.dx.id}|${ct.vienChucId}`, ct)) phongBoSung++
       }
-      ts.push({ ten: t.ten, cap: t.cap as CapTth, n, daTrinh: true, ghiChu: t.dx.trangThai === 'DA_PHE_DUYET' ? 'Đã phê duyệt' : undefined, deNghiTrong, deNghiVuot: t.dx.chiTiet.length - deNghiTrong, phongTrong: [...vt.values()].filter((x) => x === 'TRONG').length, phongBoSung })
+      const deNghiThang = Object.fromEntries([12, 9, 6].map((st) => [st, t.dx!.chiTiet.filter((c) => c.soThangTruocHan === st).length]))
+      ts.push({ ten: t.ten, cap: t.cap as CapTth, n, ...ky, deNghiThang, daTrinh: true, ghiChu: t.dx.trangThai === 'DA_PHE_DUYET' ? 'Đã phê duyệt' : undefined, deNghiTrong, deNghiVuot: t.dx.chiTiet.length - deNghiTrong, phongTrong: [...vt.values()].filter((x) => x === 'TRONG').length, phongBoSung })
     }
     // Người vượt chỉ tiêu theo thứ tự ưu tiên toàn phường (Điều 4); người Phòng không đồng ý đã ở danh sách để lại
-    const vuot = nguoi.filter((r) => r.ct.thamDinh !== 'KHONG_DONG_Y').map((r) => nguoiCua(r.dx, r.ct, r.truong, r.cap, 'VUOT', boSung(r.key, r.ct)))
+    const vuot = nguoi.filter((r) => r.ct.thamDinh !== 'KHONG_DONG_Y').map((r) => nguoiCua(r.dx, r.ct, r.truong, r.cap, 'VUOT', boSung(r.key, r.ct), r.ct.boSungChiTieu ?? goiY.get(r.key)))
     return { ts, ps: [...trong, ...vuot, ...loai] }
   }
-  const xuatHoiDong = async (kieu: 'excel' | 'word') => {
+  const [moBaoCao, setMoBaoCao] = useState(false)
+  const [form] = Form.useForm<{ qdHoiDong?: string; cvHuongDan?: string; ngayCongKhai?: dayjs.Dayjs }>()
+  const xuatHoiDong = async (kieu: 'excel' | 'word', tc?: TuyChonBaoCaoHoiDong) => {
     const { ts, ps } = duLieuHoiDong()
     if (!ps.length) { message.warning('Chưa có hồ sơ nào đã trình để tổng hợp'); return }
     if (kieu === 'excel') await xuatExcelHoiDong(nam, ts, ps, truongPhongVhxh)
-    else taiBaoCaoHoiDong(nam, ts, ps, truongPhongVhxh)
+    else taiBaoCaoHoiDong(nam, ts, ps, truongPhongVhxh, tc)
+  }
+  // Căn cứ thay đổi theo năm: nhớ lần nhập trước trên máy
+  const KHOA_TC = `bc-hoi-dong-tth-${nam}`
+  const moHopBaoCao = () => {
+    let cu: { qdHoiDong?: string; cvHuongDan?: string; ngayCongKhai?: string } = {}
+    try { cu = JSON.parse(localStorage.getItem(KHOA_TC) ?? '{}') } catch { /* bỏ qua */ }
+    form.setFieldsValue({ qdHoiDong: cu.qdHoiDong, cvHuongDan: cu.cvHuongDan, ngayCongKhai: cu.ngayCongKhai ? dayjs(cu.ngayCongKhai) : undefined })
+    setMoBaoCao(true)
+  }
+  const xuatBaoCao = async () => {
+    const v = form.getFieldsValue()
+    const tc: TuyChonBaoCaoHoiDong = { qdHoiDong: v.qdHoiDong?.trim() || undefined, cvHuongDan: v.cvHuongDan?.trim() || undefined, ngayCongKhai: v.ngayCongKhai?.format('YYYY-MM-DD') }
+    localStorage.setItem(KHOA_TC, JSON.stringify(tc))
+    await xuatHoiDong('word', tc)
+    setMoBaoCao(false)
   }
 
-  type DongTong = DongTruong | { key: string; ten: string; laTong: true; n: number; chiTieu: number; trong: number; giu: number; boSung: number; vuot: number; con: number; toanPhuong?: boolean }
+  type DongTong = DongTruong | (KyXet & { key: string; ten: string; laTong: true; n: number; chiTieu: number; trong: number; giu: number; boSung: number; vuot: number; con: number; toanPhuong?: boolean })
   // Dòng tổng đứng trên: toàn phường đầu bảng, cộng cấp đầu khối cấp (nguyên tắc chung)
   const dongTong: DongTong[] = [
     { key: 'phuong', ten: 'TOÀN PHƯỜNG', laTong: true, toanPhuong: true, ...phuong },
-    ...theoCap.flatMap((c): DongTong[] => [{ key: `cap_${c.key}`, ten: `Cộng ${c.ten}`, laTong: true, n: c.n, chiTieu: c.chiTieu, trong: c.trong, giu: c.giu, boSung: c.boSung, vuot: c.vuot, con: c.con }, ...c.truong]),
+    ...theoCap.flatMap((c): DongTong[] => [{ key: `cap_${c.key}`, ten: `Cộng ${c.ten}`, laTong: true, n: c.n, chiTieu: c.chiTieu, trong: c.trong, giu: c.giu, boSung: c.boSung, vuot: c.vuot, con: c.con, kyTong: c.kyTong, kyDaNang: c.kyDaNang, kyKhong: c.kyKhong, kyChuaNhap: c.kyChuaNhap }, ...c.truong]),
   ]
   const la = (r: DongTong): r is Extract<DongTong, { laTong: true }> => 'laTong' in r
   const so = (r: DongTong, v: number | string) => (la(r) ? <b>{v}</b> : v)
@@ -182,6 +204,15 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     { title: 'Đơn vị', key: 'dv', width: 220, fixed: 'left', render: (_, r) => so(r, r.ten) },
     cotGiua<DongTong>('Danh sách trả lương', 'n', 100, (r) => so(r, r.n)),
     cotGiua<DongTong>('Chỉ tiêu (10%)', 'ct', 90, (r) => so(r, la(r) ? r.chiTieu : r.toiDa)),
+    {
+      title: 'Viên chức trong kỳ xét', key: 'kx', children: [
+        cotGiua<DongTong>('Tổng số', 'kxt', 70, (r) => so(r, r.kyTong)),
+        cotGiua<DongTong>('Đã nâng TTH trong kỳ', 'kxd', 90, (r) => so(r, r.kyDaNang || '-')),
+        cotGiua<DongTong>('Không có thành tích', 'kxk', 90, (r) => (la(r)
+          ? <span><b>{r.kyKhong}</b>{r.kyChuaNhap > 0 && <div><Text type="warning" style={{ fontSize: 12 }}>{r.kyChuaNhap} trường chưa nhập</Text></div>}</span>
+          : r.kyChuaNhap ? <Text type="warning">{r.dx ? 'Chưa nhập' : '-'}</Text> : r.kyKhong)),
+      ],
+    },
     cotGiua<DongTong>('Trong chỉ tiêu', 'tr', 100, (r) => (la(r) ? <b>{r.trong}</b> : r.daTrinh ? r.trong : <Text type="secondary">{r.dx ? TRANG_THAI_LABELS[r.dx.trangThai] : 'Chưa lập'}</Text>)),
     cotGiua<DongTong>('Giữ cho trường chưa trình', 'g', 115, (r) => so(r, la(r) ? r.giu || '-' : r.daTrinh ? '-' : r.toiDa)),
     cotGiua<DongTong>('Vượt, chờ duyệt', 'v', 95, (r) => so(r, r.vuot || '-')),
@@ -213,9 +244,17 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
         <Select value={nam} onChange={datNam} style={{ width: 110 }} options={[-2, -1, 0, 1].map((x) => dayjs().year() + x).map((n) => ({ value: n, label: n }))} />
         {!laQuanTri && <Tag>Chỉ Quản trị ghi kết quả Hội đồng</Tag>}
         <Button onClick={() => xuatHoiDong('excel')}>Xuất hồ sơ trình Hội đồng (Excel 4 phụ lục)</Button>
-        <Button onClick={() => xuatHoiDong('word')}>Báo cáo trình Hội đồng (Word)</Button>
+        <Button onClick={moHopBaoCao}>Báo cáo thẩm định trình Hội đồng (Word)</Button>
       </Space>
       {chuaTrinh.length > 0 && <Alert style={{ marginBottom: 12 }} type="warning" showIcon title={`${chuaTrinh.length} trường chưa trình hồ sơ: ${chuaTrinh.map((t) => t.ten).join(', ')}`} description="Suất của các trường này đang được giữ, chưa tính vào chỉ tiêu dư." />}
+      <Modal open={moBaoCao} title={`Báo cáo thẩm định nâng lương trước thời hạn năm ${nam}`} okText="Tải báo cáo" cancelText="Đóng" onOk={xuatBaoCao} onCancel={() => setMoBaoCao(false)} width={620}>
+        <Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 13 }}>Số liệu lấy theo bảng dưới; người giao thêm theo kết quả Hội đồng đã ghi, chưa ghi thì theo gợi ý. Các ô bỏ trống thì báo cáo không nêu.</Text>
+        <Form form={form} layout="vertical">
+          <Form.Item name="qdHoiDong" label="Quyết định kiện toàn Hội đồng"><Input placeholder="VD: Quyết định số 3002/QĐ-UBND ngày 07/12/2026 của Chủ tịch UBND phường" /></Form.Item>
+          <Form.Item name="cvHuongDan" label="Văn bản hướng dẫn các trường của Phòng"><Input placeholder="VD: Công văn số 476/PVHXH ngày 27/11/2026" /></Form.Item>
+          <Form.Item name="ngayCongKhai" label="Ngày bắt đầu công khai danh sách (tính ngày kết thúc 15 ngày làm việc)"><DatePicker format="DD/MM/YYYY" style={{ width: 200 }} /></Form.Item>
+        </Form>
+      </Modal>
       <Table<DongTong> {...BANG_CHUAN} rowKey="key" dataSource={dongTong} columns={cotTong} pagination={false} onRow={(r) => (la(r) ? { style: { background: r.toanPhuong ? '#dbeafe' : '#f1f5f9' } } : {})} />
       <Space wrap style={{ margin: '16px 0 8px', width: '100%', justifyContent: 'space-between' }}>
         <Title level={5} style={{ margin: 0 }}>Người vượt chỉ tiêu của trường ({nguoi.length})</Title>

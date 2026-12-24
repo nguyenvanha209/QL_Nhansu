@@ -91,6 +91,8 @@ export interface ChiTietDeXuat {
   tapThe?: ThanhTichTapThe
   /** Kỳ trước đủ điều kiện nhưng chưa được xét do vượt chỉ tiêu (điểm b khoản 2 Điều 4) */
   vuotChiTieuKyTruoc?: boolean
+  /** Lần nâng bậc gần nhất là nâng trước thời hạn (hai lần liên tiếp): trường phải giải trình mới trình được (anh Hạ chốt 23/12/2026) */
+  lyDoLienTiep?: string
   /** Thứ tự ưu tiên theo Quy định, phần mềm tính lúc lưu - đối chiếu với thứ tự trường đề xuất (vị trí trong chiTiet) */
   thuTuQuyChe?: number
   /** Quản trị duyệt bổ sung cho người vượt chỉ tiêu của trường: từ chỉ tiêu dư của cấp học hoặc của toàn phường */
@@ -211,6 +213,12 @@ export interface HoSoTruocHan {
   quyChe?: MinhChung[]
   /** Số người trong danh sách trả lương (xếp lương theo hệ số) lúc lập hồ sơ - căn cứ tỷ lệ 10% */
   soNguoiTraLuong?: number
+  /** Tổng số viên chức nằm trong kỳ xét (danh sách trả lương, chưa bậc cuối, đến hạn nâng bậc thường xuyên trong kỳ) - phần mềm đếm lúc lưu */
+  soTrongKyXet?: number
+  /** Trong đó: số người đã được nâng lương trước thời hạn trong kỳ (bậc đang hưởng do nâng trước thời hạn, không xét lần nữa) - phần mềm đếm lúc lưu */
+  soDaNangTthTrongKy?: number
+  /** Trong đó: số người không có thành tích - trường nhập tay */
+  soKhongThanhTich?: number
   /** Trường đã tự chỉnh thứ tự - phần mềm thôi tự xếp theo thứ tự ưu tiên */
   thuTuTay?: boolean
   /** Lý do trường xếp thứ tự khác thứ tự ưu tiên theo Quy định */

@@ -2,6 +2,7 @@ import { type O, type TrangA4, type VungGop, oExcel, xuatExcelA4 } from './excel
 import dayjs from 'dayjs'
 import { taiDocx, type BangWord, type DoanVan, type OWord } from './vanBanWord'
 import { vietHoaDauTu } from './helpers'
+import { soGiaoThem } from './nangTruocHan'
 
 /**
  * Hồ sơ trình Hội đồng xét nâng bậc lương trước thời hạn (theo mẫu năm 2025 của Phòng VHXH):
@@ -20,6 +21,8 @@ export interface TruongHoiDong {
   cap: CapTth
   /** Số người trong danh sách trả lương */
   n: number
+  /** Số người được tăng thêm trong năm sau khi trường lập hồ sơ (cộng vào số dư chung - Điều 5 QĐ 1720) */
+  tangThem?: number
   /** Viên chức trong kỳ xét: tổng số; trong đó đã nâng trước thời hạn trong kỳ; không có thành tích (trường nhập, chưa nhập thì để trống) */
   kyTong: number
   kyDaNang: number
@@ -259,8 +262,8 @@ const tenCapNgan = (c: CapTth) => TEN_CAP_TTH[c].replace('Trung học cơ sở',
 /**
  * Báo cáo kết quả thẩm định, đề xuất của Phòng VHXH trình Hội đồng nâng bậc lương trước thời hạn
  * (theo báo cáo chính thức ngày 22/12/2026). Phần giao thêm chỉ tiêu theo điểm c khoản 1 Điều 3 TT 08/2013/TT-BNV
- * và Điều 5 QĐ 1720/QĐ-UBND: tổng hợp số dư dưới 10 người của các trường để giao thêm, ưu tiên đơn vị dưới 10 người
- * và đơn vị hoàn thành tốt nhiệm vụ; giao theo cấp học (dư cấp học trước, rồi dư chung của khối) và thứ tự ưu tiên Điều 4;
+ * và Điều 5 QĐ 1720/QĐ-UBND: chỉ tiêu mỗi trường tính riêng; chỉ số dư dưới 10 người (và số người tăng thêm trong năm) được
+ * tổng hợp chung để giao thêm, chỉ tiêu trường chưa dùng không chuyển cho trường khác (soGiaoThem, phanBoGiaoThem);
  * tổng không vượt 10% danh sách trả lương tính đến 31/12; không cộng dồn sang năm sau.
  */
 export function taiBaoCaoHoiDong(nam: number, truongs: TruongHoiDong[], nguois: NguoiHoiDong[], truongPhong?: string, tc: TuyChonBaoCaoHoiDong = {}) {
@@ -287,12 +290,13 @@ export function taiBaoCaoHoiDong(nam: number, truongs: TruongHoiDong[], nguois: 
   const ganThang = (ds: NguoiHoiDong[]) => [12, 9, 6].filter((st) => thang(ds, st)).map((st) => `${p2(thang(ds, st))} người nâng trước ${p2(st)} tháng`).join('; ')
   const cvNgan = tc.cvHuongDan?.split(' ngày')[0]?.trim()
 
-  // Chỉ tiêu dư theo cấp học và chung của khối (trường chưa trình: giữ nguyên định mức của trường)
-  const giu = (ds: TruongHoiDong[]) => sum(ds.filter((t) => !t.daTrinh), dmT)
-  const duCap = (c: CapTth) => Math.floor(sum(truongCap(c), (t) => t.n) / 10) - cuaCap(p.trong, c).length - giu(truongCap(c))
-  const duKhoi = dm - p.trong.length - giu(truongs)
-  const chuaDung = sum(daTrinh, (t) => Math.max(0, dmT(t) - t.phongTrong))
+  // Giao thêm chỉ từ số dư dưới 10 người tổng hợp chung (và số người tăng thêm trong năm)
+  const gt = soGiaoThem(truongs)
+  const chuaDungT = (t: TruongHoiDong) => (t.daTrinh ? Math.max(0, dmT(t) - t.phongTrong) : 0)
+  const chuaDung = sum(truongs, chuaDungT)
   const duoi10 = truongs.filter((t) => t.n > 0 && t.n < 10)
+  const vuotCua = (ten: string) => p.vuot.filter((x) => x.truong === ten)
+  const bsCua = (ten: string) => boSung.filter((x) => x.truong === ten)
 
   // ── Bảng III.1: tổng hợp đề xuất của các trường ──
   const NEN_T = 'DBEAFE'
@@ -333,23 +337,23 @@ export function taiBaoCaoHoiDong(nam: number, truongs: TruongHoiDong[], nguois: 
     cot: [1700, 1150, 1150, 1150, 1450, 1700, 1150], tieuDe: 1, co: 12, canTrai: [0], dongDam: [1], nen: { 1: NEN_T },
     dong: [['Cấp học', '12 tháng', '09 tháng', '06 tháng', 'Trong định mức', 'Giao thêm\n(đề nghị Hội đồng xem xét)', 'Tổng'], dongTq('Tổng', thongQua), ...capCo.map((c) => dongTq(tenCapNgan(c), cuaCap(thongQua, c)))],
   }
-  // ── Bảng IV.3: xác định chỉ tiêu giao thêm ──
-  const dongBs = (ten: string, ds: TruongHoiDong[], nguoi: NguoiHoiDong[], conDu: number): OWord[] => {
-    const n = sum(ds, (t) => t.n)
-    const tr = nguoi.filter((x) => x.nhom === 'TRONG').length
-    const vuot = nguoi.filter((x) => x.nhom === 'VUOT')
-    const bs = vuot.filter((x) => x.boSung)
-    return [ten, Math.floor(n / 10), tr, giu(ds) || '-', conDu, vuot.length, bs.filter((x) => x.loaiBoSung !== 'PHUONG').length, bs.filter((x) => x.loaiBoSung === 'PHUONG').length, bs.length, vuot.length - bs.length]
+  // ── Bảng IV.3: số dư dưới 10 người từng trường và phân bổ giao thêm ──
+  const dongBs = (stt: OWord, ten: string, ds: TruongHoiDong[], laTruong: boolean): OWord[] => {
+    const t = ds[0]
+    const vuot = ds.flatMap((x) => vuotCua(x.ten)).length
+    const bs = ds.flatMap((x) => bsCua(x.ten)).length
+    const chua = laTruong && !t.daTrinh
+    return [stt, ten, sum(ds, (x) => x.n), sum(ds, dmT), sum(ds, (x) => x.n % 10), chua ? '-' : sum(ds, (x) => (x.daTrinh ? x.phongTrong : 0)), chua ? '-' : sum(ds, chuaDungT) || '-', vuot || '-', bs || '-', vuot - bs || '-']
   }
-  const coGiu = chuaTrinh.length > 0
-  const bang4: BangWord = {
-    cot: [1250, 950, 1050, ...(coGiu ? [900] : []), 950, 1050, 950, 950, 850, 1100], tieuDe: 2, co: 11, canTrai: [0], dongDam: [2], nen: { 2: NEN_T },
-    dong: [
-      [{ t: 'Cấp học', doc: 'dau' }, { t: 'Định mức (10%)', doc: 'dau' }, { t: 'Trong định mức các trường (đủ điều kiện)', doc: 'dau' }, ...(coGiu ? [{ t: 'Giữ cho trường chưa trình', doc: 'dau' } as OWord] : []), { t: 'Chỉ tiêu dư', doc: 'dau' }, { t: 'Vượt định mức đủ điều kiện', doc: 'dau' }, { t: 'Đề xuất giao thêm', span: 3 }, null, null, { t: 'Đủ điều kiện, hết chỉ tiêu', doc: 'dau' }],
-      [{ doc: 'tiep' }, { doc: 'tiep' }, { doc: 'tiep' }, ...(coGiu ? [{ doc: 'tiep' } as OWord] : []), { doc: 'tiep' }, { doc: 'tiep' }, 'Từ dư cấp học', 'Từ dư chung của khối', 'Cộng', { doc: 'tiep' }],
-      ...[dongBs('Toàn khối', truongs, nguois, duKhoi), ...capCo.map((c) => dongBs(tenCapNgan(c), truongCap(c), cuaCap(nguois, c), duCap(c)))].map((r) => (coGiu ? r : [...r.slice(0, 3), ...r.slice(4)])),
-    ],
-  }
+  const b4: OWord[][] = [['TT', 'Đơn vị', 'Danh sách trả lương', 'Định mức (10%)', 'Số dư dưới 10 người', 'Trong định mức (đủ điều kiện)', 'Chỉ tiêu chưa sử dụng', 'Vượt định mức đủ điều kiện', 'Đề xuất giao thêm', 'Đủ điều kiện, hết chỉ tiêu']]
+  const nen4: Record<number, string> = {}
+  const dam4: number[] = []
+  nen4[b4.length] = NEN_T; dam4.push(b4.length); b4.push(dongBs('', 'Tổng cộng', truongs, false))
+  capCo.forEach((c) => {
+    nen4[b4.length] = NEN_C; dam4.push(b4.length); b4.push(dongBs(LA_MA[CAC_CAP.indexOf(c)], tenCapNgan(c), truongCap(c), false))
+    truongCap(c).forEach((t, i) => b4.push(dongBs(i + 1, t.ten, [t], true)))
+  })
+  const bang4: BangWord = { cot: [420, 2560, 760, 720, 740, 800, 760, 800, 740, 770], dong: b4, tieuDe: 1, co: 11, coTieuDe: 10, canTrai: [1], dongDam: dam4, nen: nen4 }
 
   // ── Bảng VI: tổ chức thực hiện ──
   const ck = tc.ngayCongKhai ? cuoiNgayLamViec(tc.ngayCongKhai, 15) : undefined
@@ -418,8 +422,8 @@ export function taiBaoCaoHoiDong(nam: number, truongs: TruongHoiDong[], nguois: 
     dam('2. Đề xuất cụ thể theo nhóm trường'),
     `a) Đề nghị vượt định mức: ${vuotTr.length ? `${p2(vuotTr.length)} trường, ${p2(dnVuot)} người, gồm ${vuotTr.map((t) => `${t.ten} ${p2(t.deNghiVuot)}`).join(', ')}. Các trường đã sử dụng hết định mức và đề nghị UBND phường xét giao thêm.` : 'không có.'}`,
     `b) Đề nghị đúng định mức: ${dungTr.length ? `${p2(dungTr.length)} trường (${dungTr.map((t) => `${t.ten}, ${p2(t.deNghiTrong)} người`).join('; ')}).` : 'không có.'}`,
-    `c) Đề nghị thấp hơn định mức: ${thapTr.length ? `${p2(thapTr.length)} trường, còn ${p2(sum(thapTr, (t) => dmT(t) - t.deNghiTrong))} chỉ tiêu chưa sử dụng, gồm ${thapTr.map((t) => `${t.ten} còn ${p2(dmT(t) - t.deNghiTrong)}`).join(', ')}.` : 'không có.'}`,
-    ...(chuaTrinh.length ? [`d) Chưa trình hồ sơ: ${p2(chuaTrinh.length)} trường (${chuaTrinh.map((t) => t.ten).join(', ')}); định mức của các trường này đang được giữ, chưa tính vào chỉ tiêu dư.`] : []),
+    `c) Đề nghị thấp hơn định mức: ${thapTr.length ? `${p2(thapTr.length)} trường, còn ${p2(sum(thapTr, (t) => dmT(t) - t.deNghiTrong))} chỉ tiêu chưa sử dụng, gồm ${thapTr.map((t) => `${t.ten} còn ${p2(dmT(t) - t.deNghiTrong)}`).join(', ')}. Số chỉ tiêu này thuộc định mức riêng của từng trường, không chuyển cho trường khác.` : 'không có.'}`,
+    ...(chuaTrinh.length ? [`d) Chưa trình hồ sơ: ${p2(chuaTrinh.length)} trường (${chuaTrinh.map((t) => t.ten).join(', ')}); chưa xét người của các trường này, số dư dưới 10 người của trường vẫn được tính vào số dư chung.`] : []),
 
     dam('IV. KẾT QUẢ THẨM ĐỊNH'),
     dam('1. Chỉ tiêu và số đề nghị theo cấp học'),
@@ -431,14 +435,16 @@ export function taiBaoCaoHoiDong(nam: number, truongs: TruongHoiDong[], nguois: 
     bang(bang3),
     { text: '(Danh sách tại Phụ lục II và Phụ lục III)', giua: true, nghieng: true },
     ...(khongDuDk.length ? [`c) Không đủ điều kiện: ${p2(khongDuDk.length)} người (${theoTruong(khongDuDk).join(', ')}) - danh sách và lý do tại Phụ lục IV.`] : []),
-    dam('3. Xác định chỉ tiêu giao thêm'),
-    `Chỉ tiêu còn lại để giao thêm của khối: ${dm} - ${p.trong.length}${giu(truongs) ? ` - ${giu(truongs)} (giữ cho trường chưa trình)` : ''} = ${duKhoi} người, gồm số dư dưới 10 người của các trường cộng lại (${du} người, tương ứng ${p2(Math.floor(du / 10))} người) và chỉ tiêu trong định mức các trường chưa sử dụng (${p2(chuaDung)} người). Phòng Văn hóa - Xã hội đề xuất giao thêm theo nguyên tắc:`,
-    `- Chỉ giao trong phạm vi chỉ tiêu dư, tổng số người được nâng của khối không vượt quá 10% tổng số người trong danh sách trả lương tính đến ngày 31/12/${nam} (${dm} người).`,
-    `- Ưu tiên đơn vị có dưới 10 người trong danh sách trả lương và đơn vị hoàn thành tốt nhiệm vụ (điểm c khoản 1 Điều 3 Thông tư số 08/2013/TT-BNV)${duoi10.length ? `: ${duoi10.map((t) => `${t.ten} (${t.n} người)`).join(', ')}.` : '; khối giáo dục không có trường dưới 10 người.'}`,
-    '- Giao theo từng cấp học: dùng chỉ tiêu dư của cấp học trước, sau đó đến chỉ tiêu dư chung của khối; trong cùng phạm vi xét lần lượt nhóm 12 tháng, 09 tháng, 06 tháng và thứ tự ưu tiên tại Điều 4 Quyết định 1720 (Điều 5 Quyết định 1720).',
-    '- Chỉ tiêu không sử dụng hết không cộng dồn sang năm sau.',
+    dam('3. Xác định số người giao thêm'),
+    `a) Cách xác định. Theo điểm c khoản 1 Điều 3 Thông tư số 08/2013/TT-BNV (được sửa đổi tại khoản 6 Điều 1 Thông tư số 03/2021/TT-BNV) và Điều 5 Quyết định 1720, chỉ tiêu nâng bậc lương trước thời hạn của mỗi trường được tính riêng; phần người lẻ dưới 10 sau khi chia danh sách trả lương cho 10 của các trường được UBND phường tổng hợp chung${gt.tangThem ? ', cùng với số người được tăng thêm trong năm,' : ''} và cứ đủ 10 người thì được giao thêm 01 người. Như vậy nguồn để giao thêm chỉ là số dư dưới 10 người; chỉ tiêu trong định mức mà trường không sử dụng hết không được chuyển cho trường khác và cũng không được cộng dồn sang năm sau.`,
+    `b) Số người được giao thêm của khối giáo dục: số dư dưới 10 người của ${p2(truongs.length)} trường cộng lại là ${gt.du} người${gt.tangThem ? `, cộng ${gt.tangThem} người được tăng thêm sau khi các trường lập hồ sơ, tổng ${gt.du + gt.tangThem} người` : ''}, được giao thêm ${p2(gt.soSuat)} người. Cộng với định mức riêng của các trường (${dmRieng} người), tổng số người tối đa của khối là ${dmRieng + gt.soSuat} người, không vượt quá 10% tổng số người trong danh sách trả lương tính đến ngày 31/12/${nam}.${chuaDung ? ` Các trường đề nghị trong định mức ${p.trong.length}/${dmRieng} người; ${p2(chuaDung)} chỉ tiêu trong định mức chưa sử dụng không thuộc nguồn giao thêm.` : ''}`,
+    `c) Phân bổ: ${p2(p.vuot.length)} người vượt định mức đủ điều kiện của ${p2(new Set(p.vuot.map((x) => x.truong)).size)} trường${p.vuot.length > gt.soSuat ? `, nhiều hơn số được giao thêm ${p2(p.vuot.length - gt.soSuat)} người` : ''}. Phòng Văn hóa - Xã hội đề xuất phân bổ theo thứ tự sau:`,
+    `- Đơn vị có dưới 10 người trong danh sách trả lương và đơn vị hoàn thành tốt nhiệm vụ được ưu tiên trước (điểm c khoản 1 Điều 3 Thông tư số 08/2013/TT-BNV)${duoi10.length ? `: ${duoi10.map((t) => `${t.ten} (${t.n} người)`).join(', ')}.` : '; khối giáo dục không có trường dưới 10 người.'}`,
+    '- Xét hết người nâng trước 12 tháng, đến 09 tháng, sau cùng là 06 tháng (Điều 4 Quyết định 1720).',
+    '- Trong cùng mức thành tích, giao theo lượt, mỗi lượt mỗi trường nhiều nhất 01 người để số giao thêm không dồn vào một trường; trong mỗi lượt, trường có số dư dưới 10 người lớn hơn (đóng góp nhiều hơn vào số dư chung) được xét trước; người được chọn của mỗi trường là người đứng đầu theo thứ tự ưu tiên tại Điều 4 Quyết định 1720.',
     bang(bang4),
-    `Kết quả: đề xuất giao thêm ${p2(boSung.length)} người${boSung.length ? ` (${capCo.map((c) => `${tenCapNgan(c)} ${p2(cuaCap(boSung, c).length)}`).join(', ')}; ${ganThang(boSung)})` : ''}${p.deLaiVuot.length ? `; ${p2(p.deLaiVuot.length)} người đủ điều kiện nhưng hết chỉ tiêu (Phụ lục III)` : ''}${duKhoi - boSung.length > 0 ? `; còn ${p2(duKhoi - boSung.length)} chỉ tiêu chưa sử dụng` : ''}.`,
+    ...(boSung.length > gt.soSuat ? [{ text: `Lưu ý: số người đang ghi giao thêm (${p2(boSung.length)} người) vượt số được giao thêm theo quy định (${p2(gt.soSuat)} người); đề nghị Hội đồng xem xét, chỉ thông qua trong phạm vi ${p2(gt.soSuat)} người.`, dam: true, nghieng: true } as DoanVan] : []),
+    `Kết quả: đề xuất giao thêm ${p2(boSung.length)} người${boSung.length ? `, gồm ${truongs.filter((t) => bsCua(t.ten).length).sort((a, b) => (b.n % 10) - (a.n % 10)).map((t) => `${t.ten} ${p2(bsCua(t.ten).length)} (số dư ${p2(t.n % 10)})`).join(', ')}; ${ganThang(boSung)}` : ''}${p.deLaiVuot.length ? `. Còn ${p2(p.deLaiVuot.length)} người đủ điều kiện nhưng hết chỉ tiêu (Phụ lục III), không bảo lưu sang năm sau` : ''}${gt.soSuat - boSung.length > 0 ? `; còn ${p2(gt.soSuat - boSung.length)} người giao thêm chưa sử dụng` : ''}.`,
 
     dam('V. NỘI DUNG XIN Ý KIẾN HỘI ĐỒNG'),
     dam('1. Xem xét chỉ tiêu nâng lương trước thời hạn cho khối giáo dục'),

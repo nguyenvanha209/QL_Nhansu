@@ -172,7 +172,8 @@ export interface ThanhTichTruocHan {
 }
 
 export type BoSungChiTieu = 'CAP_HOC' | 'PHUONG'
-export const TEN_BO_SUNG: Record<BoSungChiTieu, string> = { CAP_HOC: 'Bổ sung từ chỉ tiêu dư cấp học', PHUONG: 'Bổ sung từ chỉ tiêu dư phường' }
+// CAP_HOC: cách ghi cũ (dư theo cấp học), nay giao thêm chỉ từ số dư dưới 10 người tổng hợp chung (TT 08/2013, QĐ 1720 Điều 5)
+export const TEN_BO_SUNG: Record<BoSungChiTieu, string> = { CAP_HOC: 'Giao thêm từ số dư dưới 10 người', PHUONG: 'Giao thêm từ số dư dưới 10 người' }
 
 export type DanhHieuTapThe = 'TREN_LDXS' | 'LDXS' | 'LDTT' | 'KHONG'
 export const TEN_DANH_HIEU_TAP_THE: Record<DanhHieuTapThe, string> = {

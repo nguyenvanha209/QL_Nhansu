@@ -56,6 +56,45 @@ export function kyXetCuaHoSo(hs: { soTrongKyXet?: number; soDaNangTthTrongKy?: n
 /** Số suất tối đa: cứ 10 người 1 suất, phần dư dưới 10 người không tính */
 export const soSuatToiDa = (soNguoi: number) => Math.floor(soNguoi / 10)
 
+/**
+ * Số người được giao thêm ngoài chỉ tiêu 10% của các trường (điểm c khoản 1 Điều 3 TT 08/2013/TT-BNV, sửa đổi bởi khoản 6 Điều 1
+ * TT 03/2021/TT-BNV; Điều 5 QĐ 1720/QĐ-UBND): chỉ tiêu mỗi đơn vị tính riêng (10 người được 01 người); UBND phường tổng hợp số người
+ * dư dưới 10 của các đơn vị (kể cả đơn vị dưới 10 người) và số người được tăng thêm trong năm để giao thêm, cứ 10 người được 01 người.
+ * Chỉ tiêu trong định mức trường không dùng hết KHÔNG chuyển cho trường khác, không cộng dồn sang năm sau (anh Hạ chốt 24/12/2026).
+ */
+export function soGiaoThem(truongs: { n: number; tangThem?: number }[]): { du: number; tangThem: number; soSuat: number } {
+  const du = truongs.reduce((s, t) => s + (t.n % 10), 0)
+  const tangThem = truongs.reduce((s, t) => s + (t.tangThem ?? 0), 0)
+  return { du, tangThem, soSuat: Math.floor((du + tangThem) / 10) }
+}
+
+/**
+ * Gợi ý người được giao thêm từ số dư chung. `ungVien` đã xếp theo thứ tự ưu tiên Điều 4 QĐ 1720 (toàn khối).
+ * Xét lần lượt nhóm 12 tháng, 09 tháng, 06 tháng (Điều 4); trong mỗi nhóm chia theo lượt, mỗi lượt mỗi trường nhiều nhất 01 người
+ * để số giao thêm không dồn vào một trường; trong lượt, đơn vị dưới 10 người trước (TT 08), rồi trường có số dư lớn hơn
+ * (đóng góp nhiều hơn vào số dư chung), rồi theo thứ tự ưu tiên Điều 4 của người đứng đầu danh sách mỗi trường.
+ */
+export function phanBoGiaoThem<T extends { truongId: string; soThang?: number }>(ungVien: T[], truongs: { id: string; n: number }[], soSuat: number): T[] {
+  const tt = new Map(truongs.map((t) => [t.id, t]))
+  const ra: T[] = []
+  const nhom = [12, 9, 6, 0]
+  const cuaNhom = (u: T) => (u.soThang && nhom.includes(u.soThang) ? u.soThang : 0)
+  for (const st of nhom) {
+    const hang = new Map<string, T[]>()
+    ungVien.filter((u) => cuaNhom(u) === st).forEach((u) => hang.set(u.truongId, [...(hang.get(u.truongId) ?? []), u]))
+    while (ra.length < soSuat && [...hang.values()].some((q) => q.length)) {
+      const luot = [...hang.entries()].filter(([, q]) => q.length).sort(([a, qa], [b, qb]) => {
+        const ta = tt.get(a)
+        const tb = tt.get(b)
+        const d10 = Number(!!tb && tb.n < 10) - Number(!!ta && ta.n < 10)
+        return d10 || ((tb?.n ?? 0) % 10) - ((ta?.n ?? 0) % 10) || ungVien.indexOf(qa[0]) - ungVien.indexOf(qb[0])
+      })
+      for (const [, q] of luot) { if (ra.length >= soSuat) break; ra.push(q.shift()!) }
+    }
+  }
+  return ra
+}
+
 export type ViTriChiTieu = 'TRONG' | 'VUOT' | 'BO_SUNG' | 'LOAI'
 /**
  * Vị trí từng người so với chỉ tiêu của trường, theo thứ tự trường đề xuất. Người Phòng không đồng ý bị loại, người dự phòng

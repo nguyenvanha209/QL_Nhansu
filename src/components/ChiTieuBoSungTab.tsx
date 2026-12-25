@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, App, Button, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Checkbox, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useAuth } from '@/hooks/useAuth'
@@ -190,7 +190,7 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     ...theoCap.flatMap((c): DongTong[] => [{ ...c, key: `cap_${c.key}`, ten: `Cộng ${c.ten}`, laTong: true }, ...c.truong]),
   ]
   const la = (r: DongTong): r is Extract<DongTong, { laTong: true }> => 'laTong' in r
-  const so = (r: DongTong, v: number | string) => (la(r) ? <b>{v}</b> : v)
+  const so = (r: DongTong, v: ReactNode) => (la(r) ? <b>{v}</b> : v)
   const cotTong: ColumnsType<DongTong> = [
     { title: 'Đơn vị', key: 'dv', width: 220, fixed: 'left', render: (_, r) => so(r, r.ten) },
     cotGiua<DongTong>('Danh sách trả lương', 'n', 90, (r) => so(r, r.n)),
@@ -207,15 +207,40 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     },
     cotGiua<DongTong>('Trong chỉ tiêu', 'tr', 90, (r) => (la(r) ? <b>{r.trong}</b> : r.daTrinh ? r.trong : <Text type="secondary">{r.dx ? TRANG_THAI_LABELS[r.dx.trangThai] : 'Chưa lập'}</Text>)),
     cotGiua<DongTong>(<span>Chỉ tiêu chưa dùng<div style={{ fontWeight: 400, fontSize: 12 }}>không chuyển trường khác</div></span>, 'cd', 110, (r) => so(r, la(r) ? r.chuaDung || '-' : r.daTrinh ? Math.max(0, r.toiDa - r.trong) || '-' : '')),
-    cotGiua<DongTong>('Vượt, chờ duyệt', 'v', 80, (r) => so(r, r.vuot || '-')),
-    cotGiua<DongTong>('Đã giao thêm', 'bs', 80, (r) => so(r, r.boSung || '-')),
+    cotGiua<DongTong>('Vượt, chờ duyệt', 'v', 80, (r) => so(r, r.vuot ? <a onClick={() => moXemVuot(r)}>{r.vuot}</a> : '-')),
+    cotGiua<DongTong>('Đã giao thêm', 'bs', 80, (r) => so(r, r.boSung ? <a onClick={() => moXemVuot(r)}>{r.boSung}</a> : '-')),
     cotGiua<DongTong>(<span>Còn giao thêm được<div style={{ fontWeight: 400, fontSize: 12 }}>số dư : 10</div></span>, 'c', 110, (r) => (la(r) && r.toanPhuong ? <Text strong type={conGiao > 0 ? 'success' : conGiao < 0 ? 'danger' : undefined}>{conGiao} / {phuong.soSuat}</Text> : '')),
   ]
+  // Bấm số vượt / đã giao thêm: danh sách người vượt của trường (cấp, toàn phường) theo thứ tự trường xếp, kèm gợi ý để chọn giao thêm
+  const [xemVuot, setXemVuot] = useState<{ ten: string; key: string } | null>(null)
+  const moXemVuot = (r: DongTong) => setXemVuot({ ten: la(r) ? (r.toanPhuong ? 'toàn phường' : r.ten.replace(/^Cộng /, 'khối ')) : r.ten, key: r.key })
+  const thuocXem = (r: DongNguoi) => !xemVuot || xemVuot.key === 'phuong' || (xemVuot.key.startsWith('cap_') ? `cap_${r.cap}` === xemVuot.key : r.dx.donViId === xemVuot.key)
+  const thuTuDv = new Map(truongs.map((t, i) => [t.key, i]))
+  const theoTruong = (a: DongNguoi, b: DongNguoi) => (thuTuDv.get(a.dx.donViId)! - thuTuDv.get(b.dx.donViId)!) || a.thuTuTruong - b.thuTuTruong
+  const nguoiTheoTruong = [...nguoi].sort(theoTruong)
+  const dsXem = xemVuot ? nguoiTheoTruong.filter(thuocXem) : []
+  const truongXem = xemVuot ? truongs.find((t) => t.key === xemVuot.key) : undefined
+  const cotXem: ColumnsType<DongNguoi> = [
+    cotGiua<DongNguoi>('Thứ tự trường xếp', 'tt', 72, (r) => <b>{r.thuTuTruong}</b>),
+    { title: 'Họ và tên', key: 'ten', width: 190, render: (_, r) => <a onClick={() => navigate(`/nang-truoc-han/${r.dx.id}`)}>{r.ten}</a> },
+    ...(truongXem ? [] : [cotChu<DongNguoi>('Trường', (r) => r.truong, 170)]),
+    cotGiua<DongNguoi>('Nâng trước', 'st', 72, (r) => `${r.ct.soThangTruocHan ?? '?'} th`),
+    { title: 'Thành tích', key: 'tich', width: 240, render: (_, r) => <div style={{ lineHeight: 1.4 }}>{r.ct.thanhTich?.hinhThuc}{r.ct.thanhTich?.soKhac ? <Text type="secondary"> (+{r.ct.thanhTich.soKhac})</Text> : null}</div> },
+    cotGiua<DongNguoi>('Ưu tiên toàn phường', 'h', 80, (r) => r.hang),
+    { title: 'Kiểm tra', key: 'kt', width: 150, render: (_, r) => (r.loi.length ? <Text type="danger" style={{ fontSize: 12.5 }}>{r.loi.join('; ')}</Text> : r.ct.thamDinh === 'KHONG_DONG_Y' ? <Text type="danger">VHXH không đồng ý</Text> : <Tag color="success">Đủ điều kiện</Tag>) },
+    cotGiua<DongNguoi>('Phần mềm gợi ý', 'gy', 90, (r) => (goiY.has(r.key) ? <Tag color="gold" style={{ marginInlineEnd: 0 }}>Giao thêm</Tag> : '')),
+    {
+      title: 'Chọn giao thêm', key: 'chon', width: 100, align: 'center',
+      render: (_, r) => (doiDuoc(r)
+        ? <Checkbox checked={!!r.ct.boSungChiTieu} onChange={(e) => duyet(r, e.target.checked ? 'PHUONG' : undefined)} />
+        : r.ct.boSungChiTieu ? <Tag color="blue" style={{ marginInlineEnd: 0 }}>Giao thêm</Tag> : <Text type="secondary">-</Text>),
+    },
+  ]
   const cotNguoi: ColumnsType<DongNguoi> = [
-    cotGiua<DongNguoi>('Ưu tiên (gợi ý)', 'h', 80, (r) => <b>{r.hang}</b>),
-    { title: 'Họ và tên', key: 'ten', width: 200, fixed: 'left', render: (_, r) => <a onClick={() => navigate(`/nang-truoc-han/${r.dx.id}`)}>{r.ten}</a> },
-    cotChu<DongNguoi>('Trường', (r) => r.truong, 180),
-    cotGiua<DongNguoi>('Thứ tự trường xếp', 'tt', 85, (r) => r.thuTuTruong),
+    cotChu<DongNguoi>('Trường', (r) => r.truong, 170),
+    cotGiua<DongNguoi>('Thứ tự trường xếp', 'tt', 72, (r) => <b>{r.thuTuTruong}</b>),
+    { title: 'Họ và tên', key: 'ten', width: 190, render: (_, r) => <a onClick={() => navigate(`/nang-truoc-han/${r.dx.id}`)}>{r.ten}</a> },
+    cotGiua<DongNguoi>('Ưu tiên toàn phường (gợi ý)', 'h', 90, (r) => r.hang),
     cotGiua<DongNguoi>('Nâng trước', 'st', 80, (r) => `${r.ct.soThangTruocHan ?? '?'} tháng`),
     { title: 'Thành tích', key: 'tich', width: 260, render: (_, r) => <div style={{ lineHeight: 1.4 }}>{r.ct.thanhTich?.hinhThuc}{r.ct.thanhTich?.soKhac ? <Text type="secondary"> (+{r.ct.thanhTich.soKhac} thành tích khác)</Text> : null}{r.lyDo && <div><Text type="secondary" style={{ fontSize: 12.5 }}>hơn người sau: {r.lyDo}</Text></div>}</div> },
     { title: 'Ghi chú của trường', key: 'gc', width: 180, render: (_, r) => r.ct.ghiChuVuot ?? '' },
@@ -248,12 +273,20 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
           <Form.Item name="ngayCongKhai" label="Ngày bắt đầu công khai danh sách (tính ngày kết thúc 15 ngày làm việc)"><DatePicker format="DD/MM/YYYY" style={{ width: 200 }} /></Form.Item>
         </Form>
       </Modal>
+      <Modal open={!!xemVuot} title={`Người vượt chỉ tiêu - ${xemVuot?.ten ?? ''} (${dsXem.length})`} footer={<Button onClick={() => setXemVuot(null)}>Đóng</Button>} onCancel={() => setXemVuot(null)} width={cotXem.reduce((t, c) => t + (Number(c.width) || 0), 0) + 48}>
+        <Space wrap size={16} style={{ marginBottom: 8 }}>
+          {truongXem && <Text>Số dư dưới 10 người của trường: <b>{truongXem.du}</b></Text>}
+          <Text>Còn giao thêm được toàn phường: <Text strong type={conGiao > 0 ? 'success' : conGiao < 0 ? 'danger' : undefined}>{conGiao} / {phuong.soSuat}</Text></Text>
+          {laQuanTri && !!dsXem.length && <Text type="secondary">Đánh dấu ô "Chọn giao thêm" để ghi kết quả Hội đồng</Text>}
+        </Space>
+        <Table<DongNguoi> rowKey="key" size="small" dataSource={dsXem} columns={cotXem} pagination={false} tableLayout="fixed" scroll={{ x: cotXem.reduce((t, c) => t + (Number(c.width) || 0), 0), y: 480 }} rowClassName={() => ''} onRow={(r) => (goiY.has(r.key) || r.ct.boSungChiTieu ? { style: { background: r.ct.boSungChiTieu ? '#e6f4ff' : '#fffbe6' } } : {})} />
+      </Modal>
       <Table<DongTong> {...BANG_CHUAN} rowKey="key" dataSource={dongTong} columns={cotTong} pagination={false} onRow={(r) => (la(r) ? { style: { background: r.toanPhuong ? '#dbeafe' : '#f1f5f9' } } : {})} />
       <Space wrap style={{ margin: '16px 0 8px', width: '100%', justifyContent: 'space-between' }}>
         <Title level={5} style={{ margin: 0 }}>Người vượt chỉ tiêu của trường ({nguoi.length})</Title>
         {laQuanTri && <Button type="primary" disabled={!goiY.size} onClick={duyetGoiY}>Duyệt theo gợi ý ({goiY.size})</Button>}
       </Space>
-      <Table<DongNguoi> {...BANG_CHUAN} rowKey="key" dataSource={nguoi} columns={cotNguoi} pagination={false} locale={{ emptyText: 'Chưa có người vượt chỉ tiêu trong hồ sơ đã trình' }} />
+      <Table<DongNguoi> {...BANG_CHUAN} rowKey="key" dataSource={nguoiTheoTruong} columns={cotNguoi} pagination={false} locale={{ emptyText: 'Chưa có người vượt chỉ tiêu trong hồ sơ đã trình' }} />
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
         Chỉ tiêu mỗi trường tính riêng (10 người được 01 người); chỉ tiêu trường chưa dùng không chuyển cho trường khác. Số dư dưới 10 người của các trường (và số người tăng thêm trong năm) cộng chung, cứ 10 người được giao thêm 01 người (Thông tư 08/2013/TT-BNV, Điều 5 Quyết định 1720).
         Gợi ý: xét nhóm 12 tháng, 09 tháng rồi 06 tháng; mỗi lượt mỗi trường nhiều nhất 01 người, trường dưới 10 người trước, rồi trường có số dư lớn hơn, rồi thứ tự ưu tiên Điều 4. Trường sửa hồ sơ bị trả lại thì phải duyệt lại.

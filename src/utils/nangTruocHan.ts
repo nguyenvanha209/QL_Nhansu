@@ -72,24 +72,30 @@ export function soGiaoThem(truongs: { n: number; tangThem?: number }[]): { du: n
  * Gợi ý người được giao thêm từ số dư chung. `ungVien` đã xếp theo thứ tự ưu tiên Điều 4 QĐ 1720 (toàn khối).
  * Xét lần lượt nhóm 12 tháng, 09 tháng, 06 tháng (Điều 4); trong mỗi nhóm chia theo lượt, mỗi lượt mỗi trường nhiều nhất 01 người
  * để số giao thêm không dồn vào một trường; trong lượt, đơn vị dưới 10 người trước (TT 08), rồi trường có số dư lớn hơn
- * (đóng góp nhiều hơn vào số dư chung), rồi theo thứ tự ưu tiên Điều 4 của người đứng đầu danh sách mỗi trường.
+ * (đóng góp nhiều hơn vào số dư chung). Người của mỗi trường lấy theo thứ tự nhà trường đã xếp (anh Hạ chốt 25/12/2026);
+ * hai trường bằng nhau thì theo thứ tự ưu tiên Điều 4 của người đứng đầu mỗi trường.
+ * `daGiao`: người đã ghi giao thêm, tính vào lượt của trường để gợi ý phần còn lại không dồn vào trường đã có người.
  */
-export function phanBoGiaoThem<T extends { truongId: string; soThang?: number }>(ungVien: T[], truongs: { id: string; n: number }[], soSuat: number): T[] {
+export function phanBoGiaoThem<T extends { truongId: string; soThang?: number; thuTuTruong: number }>(ungVien: T[], truongs: { id: string; n: number }[], soSuat: number, daGiao: { truongId: string; soThang?: number }[] = []): T[] {
   const tt = new Map(truongs.map((t) => [t.id, t]))
   const ra: T[] = []
   const nhom = [12, 9, 6, 0]
-  const cuaNhom = (u: T) => (u.soThang && nhom.includes(u.soThang) ? u.soThang : 0)
+  const cuaNhom = (u: { soThang?: number }) => (u.soThang && nhom.includes(u.soThang) ? u.soThang : 0)
   for (const st of nhom) {
     const hang = new Map<string, T[]>()
-    ungVien.filter((u) => cuaNhom(u) === st).forEach((u) => hang.set(u.truongId, [...(hang.get(u.truongId) ?? []), u]))
-    while (ra.length < soSuat && [...hang.values()].some((q) => q.length)) {
-      const luot = [...hang.entries()].filter(([, q]) => q.length).sort(([a, qa], [b, qb]) => {
+    ungVien.filter((u) => cuaNhom(u) === st).sort((a, b) => a.thuTuTruong - b.thuTuTruong).forEach((u) => hang.set(u.truongId, [...(hang.get(u.truongId) ?? []), u]))
+    const luot = new Map<string, number>()
+    daGiao.filter((u) => cuaNhom(u) === st).forEach((u) => luot.set(u.truongId, (luot.get(u.truongId) ?? 0) + 1))
+    while (ra.length < soSuat) {
+      const [chon] = [...hang.entries()].filter(([, q]) => q.length).sort(([a, qa], [b, qb]) => {
         const ta = tt.get(a)
         const tb = tt.get(b)
         const d10 = Number(!!tb && tb.n < 10) - Number(!!ta && ta.n < 10)
-        return d10 || ((tb?.n ?? 0) % 10) - ((ta?.n ?? 0) % 10) || ungVien.indexOf(qa[0]) - ungVien.indexOf(qb[0])
+        return (luot.get(a) ?? 0) - (luot.get(b) ?? 0) || d10 || ((tb?.n ?? 0) % 10) - ((ta?.n ?? 0) % 10) || ungVien.indexOf(qa[0]) - ungVien.indexOf(qb[0])
       })
-      for (const [, q] of luot) { if (ra.length >= soSuat) break; ra.push(q.shift()!) }
+      if (!chon) break
+      ra.push(chon[1].shift()!)
+      luot.set(chon[0], (luot.get(chon[0]) ?? 0) + 1)
     }
   }
   return ra

@@ -102,8 +102,9 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
   }
   // Gợi ý giao thêm từ số dư chung (phanBoGiaoThem): người đủ điều kiện (Phòng đồng ý dự phòng, không lỗi), hồ sơ còn chờ duyệt
   const goiY = useMemo(() => {
-    const ds = nguoi.filter((r) => !r.ct.boSungChiTieu && r.ct.thamDinh === 'DU_PHONG' && !r.loi.length && conMo(r)).map((r) => ({ r, truongId: r.dx.donViId, soThang: r.ct.soThangTruocHan }))
-    return new Map(phanBoGiaoThem(ds, truongs.map((t) => ({ id: t.key, n: t.n })), Math.max(0, conGiao)).map((x) => [x.r.key, 'PHUONG' as BoSungChiTieu]))
+    const ds = nguoi.filter((r) => !r.ct.boSungChiTieu && r.ct.thamDinh === 'DU_PHONG' && !r.loi.length && conMo(r)).map((r) => ({ r, truongId: r.dx.donViId, soThang: r.ct.soThangTruocHan, thuTuTruong: r.thuTuTruong }))
+    const daGiao = nguoi.filter((r) => r.ct.boSungChiTieu).map((r) => ({ truongId: r.dx.donViId, soThang: r.ct.soThangTruocHan }))
+    return new Map(phanBoGiaoThem(ds, truongs.map((t) => ({ id: t.key, n: t.n })), Math.max(0, conGiao), daGiao).map((x) => [x.r.key, 'PHUONG' as BoSungChiTieu]))
   }, [nguoi, truongs, conGiao])
   const duyetGoiY = () => modal.confirm({
     title: `Duyệt bổ sung ${goiY.size} người theo gợi ý?`,
@@ -226,7 +227,7 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     ...(truongXem ? [] : [cotChu<DongNguoi>('Trường', (r) => r.truong, 170)]),
     cotGiua<DongNguoi>('Nâng trước', 'st', 72, (r) => `${r.ct.soThangTruocHan ?? '?'} th`),
     { title: 'Thành tích', key: 'tich', width: 240, render: (_, r) => <div style={{ lineHeight: 1.4 }}>{r.ct.thanhTich?.hinhThuc}{r.ct.thanhTich?.soKhac ? <Text type="secondary"> (+{r.ct.thanhTich.soKhac})</Text> : null}</div> },
-    cotGiua<DongNguoi>('Ưu tiên toàn phường', 'h', 80, (r) => r.hang),
+    cotGiua<DongNguoi>('Ưu tiên toàn phường (Điều 4)', 'h', 90, (r) => r.hang),
     { title: 'Kiểm tra', key: 'kt', width: 150, render: (_, r) => (r.loi.length ? <Text type="danger" style={{ fontSize: 12.5 }}>{r.loi.join('; ')}</Text> : r.ct.thamDinh === 'KHONG_DONG_Y' ? <Text type="danger">VHXH không đồng ý</Text> : <Tag color="success">Đủ điều kiện</Tag>) },
     cotGiua<DongNguoi>('Phần mềm gợi ý', 'gy', 90, (r) => (goiY.has(r.key) ? <Tag color="gold" style={{ marginInlineEnd: 0 }}>Giao thêm</Tag> : '')),
     {
@@ -240,7 +241,7 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
     cotChu<DongNguoi>('Trường', (r) => r.truong, 170),
     cotGiua<DongNguoi>('Thứ tự trường xếp', 'tt', 72, (r) => <b>{r.thuTuTruong}</b>),
     { title: 'Họ và tên', key: 'ten', width: 190, render: (_, r) => <a onClick={() => navigate(`/nang-truoc-han/${r.dx.id}`)}>{r.ten}</a> },
-    cotGiua<DongNguoi>('Ưu tiên toàn phường (gợi ý)', 'h', 90, (r) => r.hang),
+    cotGiua<DongNguoi>('Ưu tiên toàn phường (Điều 4)', 'h', 90, (r) => r.hang),
     cotGiua<DongNguoi>('Nâng trước', 'st', 80, (r) => `${r.ct.soThangTruocHan ?? '?'} tháng`),
     { title: 'Thành tích', key: 'tich', width: 260, render: (_, r) => <div style={{ lineHeight: 1.4 }}>{r.ct.thanhTich?.hinhThuc}{r.ct.thanhTich?.soKhac ? <Text type="secondary"> (+{r.ct.thanhTich.soKhac} thành tích khác)</Text> : null}{r.lyDo && <div><Text type="secondary" style={{ fontSize: 12.5 }}>hơn người sau: {r.lyDo}</Text></div>}</div> },
     { title: 'Ghi chú của trường', key: 'gc', width: 180, render: (_, r) => r.ct.ghiChuVuot ?? '' },
@@ -289,7 +290,7 @@ export default function ChiTieuBoSungTab({ nam, datNam }: { nam: number; datNam:
       <Table<DongNguoi> {...BANG_CHUAN} rowKey="key" dataSource={nguoiTheoTruong} columns={cotNguoi} pagination={false} locale={{ emptyText: 'Chưa có người vượt chỉ tiêu trong hồ sơ đã trình' }} />
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
         Chỉ tiêu mỗi trường tính riêng (10 người được 01 người); chỉ tiêu trường chưa dùng không chuyển cho trường khác. Số dư dưới 10 người của các trường (và số người tăng thêm trong năm) cộng chung, cứ 10 người được giao thêm 01 người (Thông tư 08/2013/TT-BNV, Điều 5 Quyết định 1720).
-        Gợi ý: xét nhóm 12 tháng, 09 tháng rồi 06 tháng; mỗi lượt mỗi trường nhiều nhất 01 người, trường dưới 10 người trước, rồi trường có số dư lớn hơn, rồi thứ tự ưu tiên Điều 4. Trường sửa hồ sơ bị trả lại thì phải duyệt lại.
+        Gợi ý: xét nhóm 12 tháng, 09 tháng rồi 06 tháng; mỗi lượt mỗi trường nhiều nhất 01 người, trường dưới 10 người trước, rồi trường có số dư lớn hơn; người của mỗi trường lấy theo thứ tự nhà trường đã xếp. Cột ưu tiên toàn phường (Điều 4) để đối chiếu. Trường sửa hồ sơ bị trả lại thì phải duyệt lại.
       </Text>
     </>
   )

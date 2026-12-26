@@ -224,6 +224,7 @@ export default function VienChucFormPage() {
 
   // Chỉ các loại hình đang dùng; hồ sơ cũ mang loại đã bỏ (HĐ 111, tập sự) vẫn hiện đúng khi sửa
   const laTruongForm = khoiForm === 'TRUONG_HOC'
+  // Ngày vào ngành, tháng đóng BHXH chỉ khối Trường học khai (anh Hạ chốt 26/12/2026)
   const loaiTheoKhoi = loaiLaoDongTheoKhoi(khoiForm)
   // Hồ sơ mới: đổi sang đơn vị khác khối mà loại hình đang chọn không dùng ở khối đó → lấy loại hình đầu tiên của khối
   useEffect(() => {
@@ -617,13 +618,14 @@ export default function VienChucFormPage() {
       ho,
       ten,
       ngaySinh: values.ngaySinh?.format('YYYY-MM-DD'),
-      ngayVaoNganh: values.ngayVaoNganh?.format('YYYY-MM-DD'),
+      // Ô không hiện (khối cơ quan, đơn vị sự nghiệp) thì giữ giá trị đã có, không xóa
+      ngayVaoNganh: !laTruongForm ? vc?.ngayVaoNganh : values.ngayVaoNganh?.format('YYYY-MM-DD'),
       ngayVaoDonVi: values.ngayVaoDonVi?.format('YYYY-MM-DD'),
       ngayHetTapSu: values.ngayHetTapSu?.format('YYYY-MM-DD'),
       ngayVaoBienChe: values.ngayVaoBienChe?.format('YYYY-MM-DD'),
       mocHuongPctn: vc?.mocHuongPctn,
-      batDauBhxhGd: values.khongThamGiaBhxh ? undefined : values.batDauBhxhGd ? values.batDauBhxhGd.format('YYYY-MM') : undefined,
-      khongThamGiaBhxh: values.khongThamGiaBhxh ? true : undefined,
+      batDauBhxhGd: !laTruongForm ? vc?.batDauBhxhGd : values.khongThamGiaBhxh ? undefined : values.batDauBhxhGd ? values.batDauBhxhGd.format('YYYY-MM') : undefined,
+      khongThamGiaBhxh: !laTruongForm ? vc?.khongThamGiaBhxh : values.khongThamGiaBhxh ? true : undefined,
       thangTapSu: values.thangTapSu == null || values.thangTapSu === '' ? undefined : Number(values.thangTapSu),
       boNhiemKeToan: values.congViec === 'KE_TOAN' && values.vtvl === 'NHAN_VIEN' && values.ngayBoNhiemKeToan
         ? { ...(vc?.boNhiemKeToan ?? {}), ngay: values.ngayBoNhiemKeToan.format('YYYY-MM-DD'), soQuyetDinh: values.soQdKeToan?.trim() || undefined }
@@ -1192,11 +1194,13 @@ export default function VienChucFormPage() {
               </Col>
             )
           })()}
-          <Col xs={24} sm={12} md={8}>
-            <Form.Item name="ngayVaoNganh" label="Ngày vào ngành" rules={[{ required: true }]}>
-              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
+          {laTruongForm && (
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item name="ngayVaoNganh" label="Ngày vào ngành" rules={[{ required: true }]}>
+                <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          )}
           <Col xs={24} sm={12} md={8}>
             <Form.Item name="ngayVaoDonVi" label="Ngày vào đơn vị" rules={[{ required: true }]}>
               <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
@@ -1213,27 +1217,29 @@ export default function VienChucFormPage() {
               </Form.Item>
             </Col>
           )}
-          <Col xs={24} sm={12} md={8}>
-            <Form.Item
-              name="batDauBhxhGd"
-              label={laTruongForm ? 'Bắt đầu đóng BHXH trong ngành giáo dục' : 'Tháng bắt đầu đóng BHXH'}
-              tooltip="Theo sổ BHXH. Căn cứ xếp phụ cấp thâm niên lần đầu (CBQL, giáo viên)."
-            >
-              <DatePicker picker="month" format="MM/YYYY" placeholder="Tháng/năm" disabled={!!watchKhongBhxh} style={{ width: '100%' }} />
-            </Form.Item>
-            {laTruongForm && watchVtvl !== 'NHAN_VIEN' && (
-              <Form.Item name="thangTapSu" label="Thời gian tập sự (tháng)"
-                tooltip="Không tính vào thời gian hưởng PCTN lần đầu. Để trống = tối đa theo cấp học (mầm non 9 tháng, tiểu học, THCS 12 tháng); không tập sự ghi 0.">
-                <InputNumber min={0} max={12} placeholder="Trống = tối đa theo cấp" style={{ width: '100%' }} />
+          {laTruongForm && (
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item
+                name="batDauBhxhGd"
+                label="Bắt đầu đóng BHXH trong ngành giáo dục"
+                tooltip="Theo sổ BHXH. Căn cứ xếp phụ cấp thâm niên lần đầu (CBQL, giáo viên)."
+              >
+                <DatePicker picker="month" format="MM/YYYY" placeholder="Tháng/năm" disabled={!!watchKhongBhxh} style={{ width: '100%' }} />
               </Form.Item>
-            )}
-            {watchVtvl === 'NHAN_VIEN' && (
-              <Form.Item name="khongThamGiaBhxh" valuePropName="checked" style={{ marginTop: -12 }}
-                tooltip="Nhân viên quá tuổi nghỉ hưu, không đóng BHXH bắt buộc.">
-                <Checkbox>Không tham gia BHXH do quá tuổi</Checkbox>
-              </Form.Item>
-            )}
-          </Col>
+              {watchVtvl !== 'NHAN_VIEN' && (
+                <Form.Item name="thangTapSu" label="Thời gian tập sự (tháng)"
+                  tooltip="Không tính vào thời gian hưởng PCTN lần đầu. Để trống = tối đa theo cấp học (mầm non 9 tháng, tiểu học, THCS 12 tháng); không tập sự ghi 0.">
+                  <InputNumber min={0} max={12} placeholder="Trống = tối đa theo cấp" style={{ width: '100%' }} />
+                </Form.Item>
+              )}
+              {watchVtvl === 'NHAN_VIEN' && (
+                <Form.Item name="khongThamGiaBhxh" valuePropName="checked" style={{ marginTop: -12 }}
+                  tooltip="Nhân viên quá tuổi nghỉ hưu, không đóng BHXH bắt buộc.">
+                  <Checkbox>Không tham gia BHXH do quá tuổi</Checkbox>
+                </Form.Item>
+              )}
+            </Col>
+          )}
         </Row>
         {laBienChe ? (
           <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 12 }}>

@@ -54,7 +54,7 @@ export default function HuongDanPage() {
       <Viec ten="1. Giữ hồ sơ nhân sự luôn đúng" buoc={[
         <><M>Hồ sơ nhân sự</M> → bấm tên người → <N>Chỉnh sửa</N>: kiểm tra, bổ sung thông tin → <N>Lưu</N>.</>,
         <>Người mới về {tenDonVi}: <M>Hồ sơ nhân sự</M> → <N>Thêm hồ sơ nhân sự</N>, khai đủ ngạch, bậc, hệ số, mốc hưởng lương và phụ cấp lần đầu.</>,
-        <><M>Thông tin BHXH</M>: khai tháng bắt đầu đóng BHXH cho người còn thiếu.</>,
+        ...(laTruongHocKhoi ? [<><M>Thông tin BHXH</M>: khai tháng bắt đầu đóng BHXH cho người còn thiếu.</>] : []),
         <><M>Rà soát ngạch - bậc</M>: xử lý hết các dòng cảnh báo (hệ số lệch bảng lương, mốc hưởng sai...).</>,
         <>Người nghỉ hưu, thôi việc, chuyển ra ngoài phường: sửa <b>Trạng thái công tác</b> trong hồ sơ, <b>không xoá</b> hồ sơ.</>,
       ]} luuY="Bậc, hệ số, phụ cấp đã có thì không sửa trực tiếp được: muốn đổi phải lập phiếu (mục 3). Phiếu được phê duyệt, phần mềm tự ghi vào hồ sơ." />
@@ -147,7 +147,7 @@ export default function HuongDanPage() {
         <><M>Đăng ký LĐTL</M>: số đỏ là bản chờ thẩm định → đối chiếu biên chế với chỉ tiêu được giao, hệ số với kết quả nâng lương → <N>Đồng ý - trình Lãnh đạo Phòng</N> hoặc <N>Trả lại</N>.</>,
       ]} />
       <Viec ten="Theo dõi chung" buoc={[
-        <><M>Rà soát ngạch - bậc</M>, <M>Thông tin BHXH</M>: nhắc đơn vị còn sai, còn thiếu.</>,
+        <><M>Rà soát ngạch - bậc</M>{laTruongHocKhoi && <>, <M>Thông tin BHXH</M></>}: nhắc đơn vị còn sai, còn thiếu.</>,
         <><M>Bổ nhiệm, kế toán</M>: cán bộ quản lý sắp hết nhiệm kỳ; kế toán đến hạn chuyển đổi vị trí (Thông tư 159/2026/TT-BTC).</>,
         ...(laQuanTri ? [<><M>Danh mục hệ thống</M>, <M>Tài khoản người dùng</M>: thêm đơn vị, cấp tài khoản, đặt lại mật khẩu.</>] : []),
       ]} />

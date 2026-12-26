@@ -282,6 +282,8 @@ export function exportVienChucTemplate(
   // Có người của cơ quan, đơn vị sự nghiệp thì thêm 4 cột trình độ ở cuối; file của trường giữ nguyên
   const loaiDv = new Map(donVis.map((d) => [d.id, d.loai]))
   const coTrinhDo = vienChucs.some((v) => loaiDv.has(v.donViId) && !laTruongHoc(loaiDv.get(v.donViId)))
+  // Ngày vào ngành chỉ áp dụng với trường học: không có người của trường thì bỏ cột
+  const boVaoNganh = vienChucs.length > 0 && vienChucs.every((v) => !laTruongHoc(loaiDv.get(v.donViId)))
   const rows = vienChucs.map((vc) => {
     const { snapshot: s, heSoRec } = readLuong(vc.id, heSos, phuCaps, loaiPhuCaps)
     return {
@@ -304,7 +306,7 @@ export function exportVienChucTemplate(
       [COL.NGUON_KINH_PHI]:  vc.nguonKinhPhi ? (NGUON_KINH_PHI_LABELS[vc.nguonKinhPhi] ?? '') : '',
       [COL.TRINH_DO]:        vc.trinhDoChuyenMon ?? '',
       [COL.DANG_VIEN]:       vc.laDangVien ? 'Có' : 'Không',
-      [COL.NGAY_VAO_NGANH]:  formatDate(vc.ngayVaoNganh),
+      ...(boVaoNganh ? {} : { [COL.NGAY_VAO_NGANH]: laTruongHoc(loaiDv.get(vc.donViId)) ? formatDate(vc.ngayVaoNganh) : '' }),
       [COL.NGAY_VAO_DON_VI]: formatDate(vc.ngayVaoDonVi),
       [COL.NGAY_BIEN_CHE]:   formatDate(vc.ngayVaoBienChe ?? ''),
       [COL.THOI_HAN_HD]:     formatDate(vc.thoiHanHopDong ?? ''),
@@ -333,7 +335,7 @@ export function exportVienChucTemplate(
     { wch: 24 }, { wch: 11 }, { wch: 24 }, { wch: 26 }, { wch: 12 },
     { wch: 9  }, { wch: 14 }, { wch: 13 }, { wch: 22 }, { wch: 28 },
     { wch: 30 }, { wch: 20 }, { wch: 14 }, { wch: 22 }, { wch: 25 }, { wch: 16 },
-    { wch: 24 }, { wch: 20 }, { wch: 9  }, { wch: 13 }, { wch: 13 },
+    { wch: 24 }, { wch: 20 }, { wch: 9  }, ...(boVaoNganh ? [] : [{ wch: 13 }]), { wch: 13 },
     { wch: 14 }, { wch: 12 },
     { wch: 6  }, { wch: 11 }, { wch: 15 }, { wch: 22 }, { wch: 24 }, { wch: 18 },
     { wch: 15 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 16 },
@@ -509,7 +511,7 @@ export default function ImportVienChucModal({ open, onClose }: Props) {
           }
 
           checkDate('ngaySinh',       row[COL.NGAY_SINH],       COL.NGAY_SINH, true)
-          checkDate('ngayVaoNganh',   row[COL.NGAY_VAO_NGANH],  COL.NGAY_VAO_NGANH, true)
+          if (laTruongHoc(donVis.find((d) => d.id === vc.donViId)?.loai)) checkDate('ngayVaoNganh',   row[COL.NGAY_VAO_NGANH],  COL.NGAY_VAO_NGANH, true)
           checkDate('ngayVaoDonVi',   row[COL.NGAY_VAO_DON_VI], COL.NGAY_VAO_DON_VI, true)
           checkDate('ngayVaoBienChe', row[COL.NGAY_BIEN_CHE],   COL.NGAY_BIEN_CHE)
           checkDate('thoiHanHopDong', row[COL.THOI_HAN_HD],     COL.THOI_HAN_HD)

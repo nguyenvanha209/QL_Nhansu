@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { Alert, App, Button, Card, Checkbox, DatePicker, InputNumber, Modal, Segmented, Select, Space, Statistic, Table, Tabs, Tag, Tooltip, Typography, Upload } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { DownloadOutlined, FileExcelOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons'
@@ -11,6 +11,7 @@ import { useVienChucStore } from '@/store/vienChucStore'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useLuongStore } from '@/store/luongStore'
 import type { VienChuc } from '@/types/vienChuc'
+import { laTruongHoc } from '@/types/donVi'
 import { CHUC_VU_LABELS, LOAI_LAO_DONG_LABELS, duocTinhSoLieu } from '@/types/vienChuc'
 import { tuoiNghiHuuThang } from '@/utils/retirement'
 import { CONG_VIEC_LABELS, laDienPhuCapThamNien, nhomCoBan, nhomViTri } from '@/utils/nhomViTri'
@@ -91,9 +92,12 @@ export default function BoSungBhxhPage() {
   const { message, modal } = App.useApp()
   const navigate = useNavigate()
   const { currentUser, scopeDonViId, hasPermission } = useAuth()
-  const { trongPhamVi } = usePhamVi()
+  const { trongPhamVi: trongKhoi, laTruongHocKhoi } = usePhamVi()
   const vienChucs = useVienChucStore((s) => s.vienChucs)
   const donVis = useDanhMucStore((s) => s.donVis)
+  // Chỉ dùng cho trường học (anh Hạ chốt 26/12/2026): xem "tất cả các khối" cũng không tính khối cơ quan, đơn vị sự nghiệp
+  const idTruong = useMemo(() => new Set(donVis.filter((d) => laTruongHoc(d.loai)).map((d) => d.id)), [donVis])
+  const trongPhamVi = useCallback((id?: string | null) => !!id && idTruong.has(id) && trongKhoi(id), [idTruong, trongKhoi])
   const chucDanhs = useDanhMucStore((s) => s.chucDanhs)
   const loaiPhuCaps = useDanhMucStore((s) => s.loaiPhuCaps)
   const phuCapVienChucs = useLuongStore((s) => s.phuCapVienChucs)
@@ -426,6 +430,8 @@ export default function BoSungBhxhPage() {
       </Modal>
     </>
   )
+
+  if (!laTruongHocKhoi) return <Navigate to="/vien-chuc" replace />
 
   return (
     <Card>

@@ -7,6 +7,7 @@ import {
   SafetyCertificateOutlined, SolutionOutlined, CheckCircleOutlined,
 } from '@ant-design/icons'
 import { usePhamVi } from '@/hooks/usePhamVi'
+import { useDanhMucStore } from '@/store/danhMucStore'
 import { useAuth } from '@/hooks/useAuth'
 import { useSalaryAlerts } from '@/hooks/useSalaryAlerts'
 import { useDeXuatCanXuLy, useDeXuatDangXuLy } from '@/hooks/useDeXuatCanXuLy'
@@ -17,7 +18,7 @@ import { useRaSoatCanLam } from '@/hooks/useRaSoatCanLam'
 import { useVienChucStore } from '@/store/vienChucStore'
 import { isDangCongTac } from '@/types/vienChuc'
 import { LOAI_HO_SO_NANG_LUONG } from '@/types/deXuat'
-import { KHOI_DON_VI } from '@/types/donVi'
+import { KHOI_DON_VI, laTruongHoc } from '@/types/donVi'
 
 interface Viec {
   key: string
@@ -62,11 +63,14 @@ export default function ViecCanLam() {
   const coXemBhxh = hasPermission('bhxh', 'read')
   const coLapPhieu = hasPermission('deXuat', 'write')
 
+  // Chỉ nhắc với trường học: khối cơ quan, đơn vị sự nghiệp không có mục Thông tin BHXH
+  const donVis = useDanhMucStore((s) => s.donVis)
+  const idTruong = useMemo(() => new Set(donVis.filter((d) => laTruongHoc(d.loai)).map((d) => d.id)), [donVis])
   const soChuaKhaiBhxh = useMemo(
     () => (coXemBhxh
-      ? vienChucs.filter((v) => v.active && isDangCongTac(v) && trongPhamVi(v.donViId) && !v.batDauBhxhGd && !v.khongThamGiaBhxh).length
+      ? vienChucs.filter((v) => v.active && isDangCongTac(v) && idTruong.has(v.donViId) && trongPhamVi(v.donViId) && !v.batDauBhxhGd && !v.khongThamGiaBhxh).length
       : 0),
-    [vienChucs, trongPhamVi, coXemBhxh],
+    [vienChucs, idTruong, trongPhamVi, coXemBhxh],
   )
 
   const viecs = useMemo<Viec[]>(() => {

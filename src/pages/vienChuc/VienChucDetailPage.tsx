@@ -284,7 +284,7 @@ export default function VienChucDetailPage() {
                   </Descriptions.Item>
                 )}
                 <Descriptions.Item label="Đảng viên">{vc.laDangVien ? 'Có' : 'Không'}</Descriptions.Item>
-                <Descriptions.Item label="Ngày vào ngành">{formatDate(vc.ngayVaoNganh)}</Descriptions.Item>
+                {laTruongHoc(donVi?.loai) && <Descriptions.Item label="Ngày vào ngành">{formatDate(vc.ngayVaoNganh)}</Descriptions.Item>}
                 <Descriptions.Item label="Ngày vào đơn vị">{formatDate(vc.ngayVaoDonVi)}</Descriptions.Item>
                 {IS_BIEN_CHE[vc.loaiLaoDong] && (
                   <Descriptions.Item label="Ngày vào biên chế">{vc.ngayVaoBienChe ? formatDate(vc.ngayVaoBienChe) : '-'}</Descriptions.Item>
@@ -306,7 +306,7 @@ export default function VienChucDetailPage() {
                     {vc.boNhiemKeToan?.ngay ? `${formatDate(vc.boNhiemKeToan.ngay)}${vc.boNhiemKeToan.soQuyetDinh ? ` - QĐ ${vc.boNhiemKeToan.soQuyetDinh}` : ''}` : <Typography.Text type="warning">Chưa nhập</Typography.Text>}
                   </Descriptions.Item>
                 )}
-                <Descriptions.Item label="Bắt đầu đóng BHXH trong ngành GD">{vc.khongThamGiaBhxh ? <Tag color="purple">Không tham gia BHXH do quá tuổi</Tag> : vc.batDauBhxhGd ? `${vc.batDauBhxhGd.slice(5, 7)}/${vc.batDauBhxhGd.slice(0, 4)}` : <Typography.Text type="warning">Chưa khai</Typography.Text>}</Descriptions.Item>
+                {laTruongHoc(donVi?.loai) && <Descriptions.Item label="Bắt đầu đóng BHXH trong ngành GD">{vc.khongThamGiaBhxh ? <Tag color="purple">Không tham gia BHXH do quá tuổi</Tag> : vc.batDauBhxhGd ? `${vc.batDauBhxhGd.slice(5, 7)}/${vc.batDauBhxhGd.slice(0, 4)}` : <Typography.Text type="warning">Chưa khai</Typography.Text>}</Descriptions.Item>}
                 {vc.thangTapSu != null && <Descriptions.Item label="Thời gian tập sự (không tính PCTN)">{vc.thangTapSu} tháng</Descriptions.Item>}
                 {nhanLuongTheoTien(vc) && <>
                   <Descriptions.Item label="Hình thức nhận lương">{HINH_THUC_LUONG_LABELS.TIEN}</Descriptions.Item>

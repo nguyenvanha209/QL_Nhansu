@@ -137,7 +137,8 @@ export default function AppLayout() {
     { key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' },
     nhom('Nhân sự', [
       hasPermission('vienChuc', 'read') && { key: '/vien-chuc', icon: <TeamOutlined />, label: 'Hồ sơ nhân sự' },
-      hasPermission('bhxh', 'read') && { key: '/vien-chuc/bhxh', icon: <SafetyCertificateOutlined />, label: 'Thông tin BHXH', title: 'Bổ sung thông tin đóng BHXH' },
+      // Khối cơ quan, đơn vị sự nghiệp không dùng mục này (anh Hạ chốt 26/12/2026)
+      coChucNangTruong(hasPermission('bhxh', 'read')) && { key: '/vien-chuc/bhxh', icon: <SafetyCertificateOutlined />, label: 'Thông tin BHXH', title: 'Bổ sung thông tin đóng BHXH' },
       hasPermission('chuyenCongTac', 'read') && { key: '/chuyen-cong-tac', icon: <SwapOutlined />, label: 'Chuyển công tác' },
     ]),
     nhom('Lương và chế độ', [

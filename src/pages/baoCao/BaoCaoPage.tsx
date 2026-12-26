@@ -62,6 +62,7 @@ export default function BaoCaoPage() {
     }
   }), [filtered, donVis, chucDanhs, heSoLuongs])
 
+  const khongCoTruong = donVis.length > 0 && donVis.filter((d) => !filterDonVi || d.id === filterDonVi).every((d) => !laTruongHoc(d.loai))
   const vcCols = [
     { title: 'Mã hồ sơ', dataIndex: 'ma', key: 'ma', width: 95 },
     { title: 'Họ và tên', key: 'ht', width: 175, render: (_: any, r: any) => `${r.ho} ${r.ten}` },
@@ -74,7 +75,8 @@ export default function BaoCaoPage() {
     { title: 'Hệ số', dataIndex: 'heSo', key: 'hs', width: 80 },
     { title: 'Lương theo mức tiền', dataIndex: 'luongTien', key: 'lt', width: 115, render: (v: number) => (v ? `${v.toLocaleString('vi-VN')} đ` : '') },
     { title: 'Ngày nâng tiếp', dataIndex: 'ngayNangTiep', key: 'nnt', width: 125, render: (v: string) => formatDate(v) },
-    { title: 'Ngày vào ngành', dataIndex: 'ngayVaoNganh', key: 'nvn', width: 125, render: (v: string) => formatDate(v) },
+    // Chỉ áp dụng với trường học; xem chung nhiều khối thì để trống với cơ quan, đơn vị sự nghiệp
+    ...(khongCoTruong ? [] : [{ title: 'Ngày vào ngành', dataIndex: 'ngayVaoNganh', key: 'nvn', width: 125, render: (v: string, r: any) => (laTruongHoc(donVis.find((d) => d.id === r.donViId)?.loai) ? formatDate(v) : '') }]),
   ]
 
   const alertCols = [
@@ -135,7 +137,7 @@ export default function BaoCaoPage() {
                 <Button icon={<FileExcelOutlined />} onClick={exportVCExcel}>Xuất Excel</Button>
                 <Button icon={<FilePdfOutlined />} onClick={exportVCPdf} loading={dangXuatPdf}>Xuất PDF</Button>
               </Space>
-              <Table dataSource={enriched} columns={vcCols} rowKey="id" size="small" scroll={{ x: 1580 }} pagination={{ pageSize: 20 }} />
+              <Table dataSource={enriched} columns={vcCols} rowKey="id" size="small" scroll={{ x: khongCoTruong ? 1455 : 1580 }} pagination={{ pageSize: 20 }} />
             </>
           ),
         },

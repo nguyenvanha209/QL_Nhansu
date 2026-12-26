@@ -150,14 +150,15 @@ export const khaiCua = (b: Pick<BaoCao9530, 'viTri'>, ma: string): KhaiViTri9530
 }
 
 export const PHUONG_AN_9530: { key: PhuongAn9530; ten: string }[] = [
-  { key: 'CHUYEN_TRACH', ten: 'Cần người chuyên trách' },
+  { key: 'CHUYEN_TRACH', ten: 'Bố trí người chuyên trách' },
   { key: 'KIEM_NHIEM', ten: 'Kiêm nhiệm tại trường' },
   { key: 'DUNG_CHUNG', ten: 'Dùng chung với trường lân cận' },
   { key: 'KHONG', ten: 'Không phát sinh công việc' },
 ]
 
 const tongGio = (ds: Viec9530[]) => lam2(ds.reduce((t, v) => t + (v.gio ?? 0), 0))
-export const gioViTri = (k: KhaiViTri9530) => (k.phuongAn === 'KHONG' ? 0 : lam2(tongGio(k.thuongXuyen ?? []) + tongGio(k.phatSinh ?? [])))
+/** Chưa chọn phương án (hoặc đã bỏ chọn) thì chưa tính giờ; giờ đã ghi vẫn giữ để chọn lại là hiện */
+export const gioViTri = (k: KhaiViTri9530) => (!k.phuongAn || k.phuongAn === 'KHONG' ? 0 : lam2(tongGio(k.thuongXuyen ?? []) + tongGio(k.phatSinh ?? [])))
 
 /** Các cột (1) - (9) của mục 3 Mẫu số 01 */
 export interface CotDieuTiet { c1: number; c2: number; c3: number; c4: number; c5: number; c6: number; c7: number; c8: number; c9: number }

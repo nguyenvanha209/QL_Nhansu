@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, App, Button, Card, Collapse, DatePicker, Drawer, Empty, Input, InputNumber, Modal, Popconfirm, Radio, Space, Switch, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Collapse, DatePicker, Drawer, Empty, Input, InputNumber, Modal, Popconfirm, Space, Switch, Table, Tag, Typography } from 'antd'
 import { DeleteOutlined, FileWordOutlined, PlusOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '@/hooks/useAuth'
@@ -50,6 +50,8 @@ function DsViec({ ten, ds, doi, xem }: { ten: string; ds: Viec9530[]; doi: (ds: 
     </div>
   )
 }
+
+const daKhaiViec = (d: DongViTri) => [...d.khai.thuongXuyen, ...d.khai.phatSinh].some((v) => v.gio)
 
 /** Nội dung Mẫu số 01 của một trường: nhập (tài khoản trường) hoặc xem */
 function Mau01({ t, xem, doiViTri, doiDieuTiet }: {
@@ -109,7 +111,7 @@ function Mau01({ t, xem, doiViTri, doiDieuTiet }: {
         {!xem && <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>Biên chế, hợp đồng lao động lấy từ hồ sơ; sai thì sửa ở hồ sơ viên chức. Không tính bảo vệ, lao công, phục vụ. Số phân hiệu sửa ở trang Thông tin trường.</Text>}
       </Card>
       <Card size="small" title="2. Mô tả công việc của từng vị trí" extra={<Text strong>Tổng {so2(kq.B)} giờ/ngày, tương đương {so2(kq.C)} người</Text>}>
-        {!xem && <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>Mở từng vị trí, chọn phương án, sửa nhiệm vụ cho đúng thực tế rồi ghi số giờ. Số giờ là trung bình một ngày của tất cả người cùng làm việc đó. Việc không có ở trường thì xóa; không ghi việc của người kiêm nhiệm ở vị trí khác.</Text>}
+        {!xem && <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>Mở từng vị trí, chọn phương án (bấm nhầm thì bấm lại lần nữa để bỏ chọn), sửa nhiệm vụ cho đúng thực tế rồi ghi số giờ. Vị trí đã có người làm riêng việc đó, dù biên chế hay hợp đồng, vẫn chọn "Bố trí người chuyên trách"; số còn thiếu khai ở mục 3. Số giờ là trung bình một ngày của tất cả người cùng làm việc đó. Việc không có ở trường thì xóa; không ghi việc của người kiêm nhiệm ở vị trí khác.</Text>}
         <Collapse
           size="small"
           items={kq.dong.map((d) => {
@@ -120,8 +122,24 @@ function Mau01({ t, xem, doiViTri, doiDieuTiet }: {
               extra: <Space size={8}><Tag color={pa ? 'processing' : 'warning'}>{pa?.ten ?? 'Chưa chọn phương án'}</Tag><Text strong style={{ whiteSpace: 'nowrap' }}>{so2(d.gio)} giờ</Text></Space>,
               children: (
                 <>
-                  {!xem && <Radio.Group optionType="button" size="small" value={d.khai.phuongAn} options={PHUONG_AN_9530.map((p) => ({ value: p.key, label: p.ten }))} onChange={(e) => doiViTri(d.ma, { phuongAn: e.target.value })} />}
-                  {d.khai.phuongAn !== 'KHONG' && (
+                  {!xem && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {PHUONG_AN_9530.map((p) => {
+                        const chon = d.khai.phuongAn === p.key
+                        return <Button key={p.key} size="small" type={chon ? 'primary' : 'default'} aria-pressed={chon} title={chon ? 'Bấm lại để bỏ chọn' : undefined} onClick={() => doiViTri(d.ma, { phuongAn: chon ? undefined : p.key })}>{p.ten}</Button>
+                      })}
+                      {(d.khai.phuongAn || daKhaiViec(d)) && (
+                        <Popconfirm
+                          title={`Xóa phần khai của vị trí ${tenViTriNgan(d.ma)}?`} description="Bỏ phương án, số giờ và nhiệm vụ đã sửa; trở về gợi ý ban đầu." okText="Xóa" cancelText="Không" okButtonProps={{ danger: true }}
+                          onConfirm={() => doiViTri(d.ma, { phuongAn: undefined, thuongXuyen: undefined, phatSinh: undefined })}
+                        >
+                          <Button size="small" type="text" danger icon={<DeleteOutlined />}>Xóa khai vị trí này</Button>
+                        </Popconfirm>
+                      )}
+                    </div>
+                  )}
+                  {!d.khai.phuongAn && <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>{daKhaiViec(d) ? 'Chưa chọn phương án nên chưa tính giờ. Nhiệm vụ và số giờ đã ghi vẫn được giữ, chọn phương án để hiện lại.' : 'Chọn phương án để hiện bảng nhiệm vụ.'}</Text>}
+                  {d.khai.phuongAn && d.khai.phuongAn !== 'KHONG' && (
                     <>
                       <DsViec ten="Nhiệm vụ thường xuyên" xem={xem} ds={d.khai.thuongXuyen} doi={(v) => doiViTri(d.ma, { thuongXuyen: v })} />
                       <DsViec ten="Nhiệm vụ phát sinh" xem={xem} ds={d.khai.phatSinh} doi={(v) => doiViTri(d.ma, { phatSinh: v })} />

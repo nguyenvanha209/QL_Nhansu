@@ -3,7 +3,7 @@ import {
   Card, Typography, Select, Table, Tag, InputNumber, Button, Space, Alert, App, Input,
   Statistic, Row, Col, Empty, Badge, Checkbox, Descriptions, Tooltip,
 } from 'antd'
-import { SaveOutlined, ArrowLeftOutlined, UndoOutlined, HistoryOutlined, EditOutlined } from '@ant-design/icons'
+import { SaveOutlined, ArrowLeftOutlined, UndoOutlined, HistoryOutlined, EditOutlined, FileExcelOutlined } from '@ant-design/icons'
 import { useAuth } from '@/hooks/useAuth'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
@@ -18,6 +18,9 @@ import {
   type CapHoc, laCapHoc, TEN_CAP, THU_TU_CAP, KHOI, CO_HAI_BUOI, KHOI_TIN_TU_CHON,
   namHocHienHanh, dsNamHoc, idQuyMo, tongQuyMo, fmt, lamTron1,
 } from '@/utils/dinhMuc'
+import { nhomCoBan } from '@/utils/nhomViTri'
+import { ganCongThucO, ganDongTong, ganTongNgang, xuatExcelA4 } from '@/utils/excelA4'
+import type { O } from '@/utils/excelA4'
 import LichSuQuyMoDrawer from './LichSuQuyMoDrawer'
 
 const { Title, Text } = Typography
@@ -127,6 +130,12 @@ export default function ThongTinTruongPage() {
 
 // ───────────────────────────── Tổng hợp các trường ─────────────────────────────
 
+/** Nhân sự đang công tác theo hồ sơ (biên chế và hợp đồng), không theo năm học đang chọn */
+const NHOM_NS = [
+  { key: 'CBQL', ten: 'CBQL', rong: 70 }, { key: 'GIAO_VIEN', ten: 'Giáo viên', rong: 80 }, { key: 'NHAN_VIEN', ten: 'Nhân viên', rong: 80 },
+] as const
+type NhanSuTruong = Record<(typeof NHOM_NS)[number]['key'] | 'tong', number>
+
 type DongTT = {
   key: string
   loai: 'phuong' | 'cap' | 'truong'
@@ -137,6 +146,7 @@ type DongTT = {
   stt?: number
   tongLop: number
   tongHS: number
+  nhanSu: NhanSuTruong
   /** Dòng tổng: số trường, số trường đã khai, số trường theo hạng */
   soTruong?: number
   soDaKhai?: number
@@ -144,15 +154,30 @@ type DongTT = {
 }
 
 function TongHop({ truongs, namHoc, onChon }: { truongs: DonVi[]; namHoc: string; onChon: (id: string) => void }) {
+  const { message } = App.useApp()
   const quyMoTruongs = useDanhMucStore((s) => s.quyMoTruongs)
   const hieuTruong = useHieuTruong()
+  const vienChucs = useVienChucStore((s) => s.vienChucs)
+  const chucDanhs = useDanhMucStore((s) => s.chucDanhs)
+  const nhanSuTruong = useMemo(() => {
+    const nhomCd = new Map(chucDanhs.map((c) => [c.id, c.nhom]))
+    const m = new Map<string, NhanSuTruong>()
+    for (const v of vienChucs) {
+      if (!duocTinhSoLieu(v)) continue
+      const x = m.get(v.donViId) ?? { tong: 0, CBQL: 0, GIAO_VIEN: 0, NHAN_VIEN: 0 }
+      x[nhomCoBan(v, nhomCd.get(v.chucDanhId))]++
+      x.tong++
+      m.set(v.donViId, x)
+    }
+    return m
+  }, [vienChucs, chucDanhs])
 
   const { dongs, chuaKhai } = useMemo(() => {
     const truongRows: DongTT[] = truongs.map((dv) => {
       const cap = dv.loai as CapHoc
       const qm = quyMoTruongs.find((q) => q.id === idQuyMo(dv.id, namHoc))
       const t = qm ? tongQuyMo(qm, cap) : undefined
-      return { key: dv.id, loai: 'truong', ten: dv.ten, dv, cap, qm, tongLop: t?.tongLop ?? 0, tongHS: t?.tongHS ?? 0 }
+      return { key: dv.id, loai: 'truong', ten: dv.ten, dv, cap, qm, tongLop: t?.tongLop ?? 0, tongHS: t?.tongHS ?? 0, nhanSu: nhanSuTruong.get(dv.id) ?? { tong: 0, CBQL: 0, GIAO_VIEN: 0, NHAN_VIEN: 0 } }
     })
     // Dòng cộng: toàn phường ở đầu, mỗi cấp một dòng ngay trên các trường của cấp
     const cong = (key: string, loai: 'phuong' | 'cap', ten: string, ds: DongTT[], cap?: CapHoc): DongTT => {
@@ -162,6 +187,10 @@ function TongHop({ truongs, namHoc, onChon }: { truongs: DonVi[]; namHoc: string
         key, loai, ten, cap,
         tongLop: ds.reduce((s, d) => s + d.tongLop, 0),
         tongHS: ds.reduce((s, d) => s + d.tongHS, 0),
+        nhanSu: {
+          tong: ds.reduce((s, d) => s + d.nhanSu.tong, 0), CBQL: ds.reduce((s, d) => s + d.nhanSu.CBQL, 0),
+          GIAO_VIEN: ds.reduce((s, d) => s + d.nhanSu.GIAO_VIEN, 0), NHAN_VIEN: ds.reduce((s, d) => s + d.nhanSu.NHAN_VIEN, 0),
+        },
         soTruong: ds.length, soDaKhai: ds.filter((d) => d.tongLop).length, theoHang,
       }
     }
@@ -173,7 +202,66 @@ function TongHop({ truongs, namHoc, onChon }: { truongs: DonVi[]; namHoc: string
       ds.forEach((d, i) => ra.push({ ...d, stt: i + 1 }))
     }
     return { dongs: ra, chuaKhai: truongRows.filter((d) => !d.tongLop) }
-  }, [truongs, quyMoTruongs, namHoc])
+  }, [truongs, quyMoTruongs, namHoc, nhanSuTruong])
+
+  const xuatExcel = () => {
+    const soCot = 14
+    const dau: O[][] = [
+      ['UBND PHƯỜNG GIA VIÊN', ...Array(6).fill(''), 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM'],
+      ['PHÒNG VĂN HÓA - XÃ HỘI', ...Array(6).fill(''), 'Độc lập - Tự do - Hạnh phúc'],
+      ['TỔNG HỢP THÔNG TIN TRƯỜNG'],
+      [`Quy mô năm học ${namHoc}; nhân sự đang công tác tính đến ngày ${new Date().toLocaleDateString('vi-VN')}`],
+      [],
+    ]
+    const r0 = dau.length
+    const dong: O[][] = [...dau,
+      ['STT', 'Trường', 'Cấp học', 'Số lớp', 'Học sinh', 'Bình quân/lớp', 'Hạng trường', 'Nhân sự hiện có', '', '', '', 'Hiệu trưởng', 'ĐT hiệu trưởng', 'Điện thoại trường'],
+      [...Array(7).fill(''), 'Tổng số', ...NHOM_NS.map((n) => n.ten), '', '', ''],
+    ]
+    const dam = [0, 1]
+    const nen: Record<number, string> = {}
+    const cacCap: { dong: number; truong: number[] }[] = []
+    let dongPhuong = 0
+    for (const r of dongs) {
+      const i = dong.length
+      const tr = r.loai === 'truong'
+      const ht = tr ? hieuTruong.get(r.dv!.id) : undefined
+      const hang = tr
+        ? (r.tongLop ? HANG_TRUONG_LABELS[getHangTruong(r.cap!, r.tongLop)] : 'Chưa khai')
+        : ([1, 2, 3] as const).filter((k) => r.theoHang![k]).map((k) => `${HANG_TRUONG_LABELS[k]}: ${r.theoHang![k]}`).join('; ')
+      dong.push([
+        r.stt ?? '', tr ? r.ten : `${r.ten} (${r.soTruong} trường)`, tr ? TEN_CAP[r.cap!] : '', r.tongLop, r.tongHS,
+        r.tongLop ? r.tongHS / r.tongLop : '', hang, r.nhanSu.tong, ...NHOM_NS.map((n) => r.nhanSu[n.key]), ht?.ten ?? '', ht?.dienThoai ?? '', tr ? r.dv!.soDienThoai ?? '' : '',
+      ])
+      if (r.loai === 'phuong') dongPhuong = i
+      else if (r.loai === 'cap') cacCap.push({ dong: i, truong: [] })
+      else cacCap[cacCap.length - 1].truong.push(i)
+      if (!tr) { dam.push(i); nen[i] = r.loai === 'phuong' ? 'FFC7D2FE' : 'FFE0E7FF' }
+    }
+    const cuoi = dong.length
+    // Công thức: tổng số của trường = CBQL + giáo viên + nhân viên; cấp cộng các trường, toàn phường cộng các cấp
+    const cotCong = [3, 4, 7, 8, 9, 10]
+    ganTongNgang(dong, cacCap.flatMap((c) => c.truong), 7, [8, 9, 10])
+    for (const c of cacCap) ganDongTong(dong, c.dong, c.truong, cotCong)
+    ganDongTong(dong, dongPhuong, cacCap.map((c) => c.dong), cotCong)
+    dongs.forEach((r, j) => {
+      const i = r0 + 2 + j
+      if (r.tongLop) ganCongThucO(dong, i, 5, `E${i + 1}/D${i + 1}`, r.tongHS / r.tongLop, '#,##0.0')
+    })
+    dong.push([], ['Ghi chú: Nhân sự gồm biên chế và hợp đồng đang công tác theo hồ sơ trên phần mềm. CBQL là Hiệu trưởng, Phó hiệu trưởng.'])
+    const g = (r1: number, c1: number, r2: number, c2: number) => ({ r1, c1, r2, c2 })
+    xuatExcelA4(`Tong-hop-thong-tin-truong-${namHoc}`, [{
+      ten: 'Thông tin trường', dong,
+      gop: [
+        g(0, 0, 0, 6), g(0, 7, 0, 13), g(1, 0, 1, 6), g(1, 7, 1, 13), g(2, 0, 2, 13), g(3, 0, 3, 13),
+        ...[0, 1, 2, 3, 4, 5, 6, 11, 12, 13].map((c) => g(r0, c, r0 + 1, c)), g(r0, 7, r0, 10), g(cuoi + 1, 0, cuoi + 1, 13),
+      ],
+      rongCot: [5, 30, 10, 7, 9, 9, 15, 8, 7, 8, 8, 24, 13, 13],
+      bang: [{ tu: r0, den: cuoi - 1, soDongTieuDe: 2, soCot }],
+      tieuDe: [2], giua: [0, 1, 3], nghieng: [3, cuoi + 1], dam, nen, cotGiua: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13],
+      huong: 'ngang', coChu: 10,
+    }]).catch(() => message.error('Không xuất được file Excel. Tải lại trang rồi thử lại.'))
+  }
 
   const laTong = (r: DongTT) => r.loai !== 'truong'
   const dam = (r: DongTT, x: React.ReactNode) => (laTong(r) ? <b>{x}</b> : x)
@@ -190,6 +278,10 @@ function TongHop({ truongs, namHoc, onChon }: { truongs: DonVi[]; namHoc: string
           description={chuaKhai.map((d) => d.ten).join(', ')}
         />
       )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+        <Text type="secondary">Nhân sự hiện có: người đang công tác theo hồ sơ (biên chế và hợp đồng), không phụ thuộc năm học đang chọn.</Text>
+        <Button icon={<FileExcelOutlined />} onClick={xuatExcel}>Xuất Excel</Button>
+      </div>
       <Table<DongTT>
         size="small"
         bordered
@@ -226,6 +318,13 @@ function TongHop({ truongs, namHoc, onChon }: { truongs: DonVi[]; namHoc: string
               const hang = getHangTruong(r.cap!, r.tongLop)
               return <Tag color={mauHang(hang)} style={{ marginInlineEnd: 0 }}>{HANG_TRUONG_LABELS[hang]}</Tag>
             },
+          },
+          {
+            title: 'Nhân sự hiện có', key: 'ns',
+            children: [
+              { title: 'Tổng số', key: 'nsTong', width: 75, align: 'center' as const, render: (_: unknown, r: DongTT) => <b>{r.nhanSu.tong || '-'}</b> },
+              ...NHOM_NS.map((n) => ({ title: n.ten, key: n.key, width: n.rong, align: 'center' as const, render: (_: unknown, r: DongTT) => dam(r, r.nhanSu[n.key] || '-') })),
+            ],
           },
           { title: 'Hiệu trưởng (theo hồ sơ)', key: 'ht', width: 190, render: (_, r) => (r.loai === 'truong' ? hieuTruong.get(r.dv!.id)?.ten ?? <Text type="secondary">-</Text> : '') },
           { title: 'ĐT hiệu trưởng', key: 'dtht', width: 120, render: (_, r) => (r.loai === 'truong' ? hieuTruong.get(r.dv!.id)?.dienThoai ?? <Text type="secondary">-</Text> : '') },

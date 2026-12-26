@@ -32,6 +32,7 @@ import type { PhuCapVienChuc } from '@/types/luong'
 import { tinhNgayHetBaoLuu, tenHienThiLoaiPhuCap, TEN_PCCV_BAO_LUU, TEN_HS_CHENH_LECH_BAO_LUU, dangBaoLuuPccv } from '@/utils/baoLuuPccv'
 import { lamMoiNgay } from '@/lib/supabase'
 import { formatDate } from '@/utils/helpers'
+import { DsThieuKhai, denMuc, dsMucThieu, type MucThieu } from '@/components/ThieuKhai'
 
 /** Giá trị tạm của ô ngạch khi chọn vị trí chưa có chức danh mà chưa chọn bảng lương */
 const TIEN_TO_BANG = '__bang__'
@@ -563,7 +564,36 @@ export default function VienChucFormPage() {
     }
   }
 
+  // Chưa khai đủ thì không lưu: hiện thông báo nêu rõ từng mục cần bổ sung, bấm vào mục là tới ô đó
+  const [thieu, setThieu] = useState<MucThieu[]>([])
+  const baoThieu = (loi: { name: (string | number)[]; errors: string[] }[]) => {
+    const ds = dsMucThieu(form, loi)
+    if (!ds.length) return
+    setThieu(ds)
+    const toi = (ten: MucThieu['ten']) => { hop.destroy(); setTimeout(() => denMuc(ten), 350) }
+    const hop = modal.warning({
+      title: `Chưa lưu được: còn ${ds.length} mục cần khai bổ sung`,
+      width: 560,
+      content: <DsThieuKhai ds={ds} chon={toi} />,
+      okText: 'Đến mục đầu tiên',
+      closable: true,
+      onOk: () => toi(ds[0].ten),
+    })
+  }
+  const baoLoiPhuCap = (dong: number, o: string, loi: string) => {
+    const name = ['phuCaps', dong, o]
+    form.setFields([{ name, errors: [loi] }])
+    baoThieu([{ name, errors: [loi] }])
+  }
+  /** Khai xong mục nào thì mục đó tự mất khỏi danh sách cạnh nút Lưu */
+  const capNhatThieu = () => {
+    if (!thieu.length) return
+    const con = new Set(form.getFieldsError().filter((x) => x.errors.length).map((x) => x.name.join('_')))
+    if (thieu.some((m) => !con.has(m.ten.join('_')))) setThieu(thieu.filter((m) => con.has(m.ten.join('_'))))
+  }
+
   const onFinish = async (values: any) => {
+    setThieu([])
     // Tải bản mới nhất trước khi ghi hồ sơ, lương, phụ cấp - tránh đè sửa đổi của người khác
     await lamMoiNgay()
     const { hoTenFull, mocHuongLuong, blBat, blSoQd, blNgayQd, blHetHan, blChucVuCu, blHeSo, ...restValues } = values
@@ -644,7 +674,7 @@ export default function VienChucFormPage() {
     if (dongPctn) {
       const ngayPc = dongPctn.ngayHieuLuc ? dayjs(dongPctn.ngayHieuLuc).format('YYYY-MM-DD') : undefined
       const goc = dongPctn.id ? luongState.getActivePhuCaps(id!).find((x) => x.id === dongPctn.id) : undefined
-      if (!goc && !ngayPc) { message.error('Chọn "Từ ngày" (ngày bắt đầu hưởng mức hiện tại) cho phụ cấp thâm niên'); return }
+      if (!goc && !ngayPc) { baoLoiPhuCap((values.phuCaps || []).indexOf(dongPctn), 'ngayHieuLuc', 'Chọn "Từ ngày" (ngày bắt đầu hưởng mức hiện tại) cho phụ cấp thâm niên'); return }
       // Ngày vừa khai mới, hoặc Phòng / Quản trị vừa sửa: bản lưu mocHuongPctn đi theo
       if (ngayPc && (!goc || (coQuyenSuaLuong && ngayPc !== goc.ngayHieuLuc)) && !(khoaKhaiPctn && !goc)) vcData.mocHuongPctn = ngayPc
     }
@@ -655,7 +685,7 @@ export default function VienChucFormPage() {
       if (!pc?.loaiPhuCapId) continue
       const k = hoPhuCap(pc.loaiPhuCapId, loaiPhuCaps)
       if (daCo.has(k)) {
-        message.error(`Phụ cấp "${daCo.get(k)}" có hai dòng - mỗi loại chỉ giữ một dòng (đổi mức thì sửa dòng đang có)`)
+        baoLoiPhuCap((values.phuCaps || []).indexOf(pc), 'loaiPhuCapId', `"${daCo.get(k)}" có hai dòng - mỗi loại chỉ giữ một dòng (đổi mức thì sửa dòng đang có)`)
         return
       }
       daCo.set(k, tenLoaiPc(pc.loaiPhuCapId))
@@ -784,6 +814,10 @@ export default function VienChucFormPage() {
         form={form}
         layout="vertical"
         onFinish={onFinish}
+        onFinishFailed={({ errorFields }) => baoThieu(errorFields as { name: (string | number)[]; errors: string[] }[])}
+        onFieldsChange={capNhatThieu}
+        // Enter trong ô ngày chỉ để nhận ngày vừa gõ, không phải bấm Lưu
+        onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).closest('.ant-picker')) e.preventDefault() }}
         initialValues={{ gioiTinh: 'NU', loaiLaoDong: 'VIEN_CHUC', hinhThucLuong: 'HE_SO', phuCaps: [], trangThai: 'DANG_LAM_VIEC', laDangVien: false, mocHuongLuong: dayjs(), donViId: scopeDonViId ?? undefined }}
       >
         {/* ── Thông tin cá nhân ── */}
@@ -1547,6 +1581,9 @@ export default function VienChucFormPage() {
           </Col>
         </Row>
 
+        {thieu.length > 0 && (
+          <Alert type="warning" showIcon style={{ marginBottom: 16 }} title={`Còn ${thieu.length} mục cần khai bổ sung mới lưu được`} description={<DsThieuKhai ds={thieu} chon={denMuc} />} />
+        )}
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit" icon={<SaveOutlined />}>

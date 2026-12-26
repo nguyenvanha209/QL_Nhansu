@@ -166,7 +166,7 @@ export const useDanhMucStore = create<DanhMucState>()(
           const ls: ChiTieuLichSu = {
             id: nanoid(), chiTieuId: ct.id, donViId: ct.donViId, namHoc: ct.namHoc, thoiGian: t,
             nguoiId: ct.nguoiCapNhatId, nguoiTen: ct.nguoiCapNhat,
-            noiDung: { nhom: ct.nhom, soQuyetDinh: ct.soQuyetDinh, ngayQuyetDinh: ct.ngayQuyetDinh, ghiChu: ct.ghiChu },
+            noiDung: { nhom: ct.nhom, ...(ct.tong ? { tong: ct.tong } : {}), soQuyetDinh: ct.soQuyetDinh, ngayQuyetDinh: ct.ngayQuyetDinh, ghiChu: ct.ghiChu },
           }
           const lichSu = [...(s.chiTieuLichSu ?? []), ls]
           const cuaBan = lichSu.filter((l) => l.chiTieuId === ct.id).sort((a, b) => b.thoiGian.localeCompare(a.thoiGian))

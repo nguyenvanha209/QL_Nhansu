@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { Result, Button } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import { usePhamVi } from '@/hooks/usePhamVi'
 import type { UserRole } from '@/types/auth'
 import type { Action } from '@/utils/rbac'
 
@@ -17,6 +18,7 @@ interface RoleGuardProps {
 
 export default function RoleGuard({ allowedRoles, quyen, children }: RoleGuardProps) {
   const { currentUser, hasPermission } = useAuth()
+  const { coChucNang } = usePhamVi()
   const navigate = useNavigate()
 
   if (!currentUser) return <Navigate to="/login" replace />
@@ -31,6 +33,18 @@ export default function RoleGuard({ allowedRoles, quyen, children }: RoleGuardPr
         status="403"
         title="Không có quyền truy cập"
         subTitle="Bạn không có quyền xem trang này."
+        extra={<Button type="primary" onClick={() => navigate('/dashboard')}>Về tổng quan</Button>}
+      />
+    )
+  }
+
+  // Gõ thẳng đường dẫn tới chức năng khối đang xem không dùng (menu đã ẩn)
+  if (quyen && !coChucNang(quyen.resource)) {
+    return (
+      <Result
+        status="info"
+        title="Chức năng này không dùng cho khối đang xem"
+        subTitle="Chỉ áp dụng với khối Trường học."
         extra={<Button type="primary" onClick={() => navigate('/dashboard')}>Về tổng quan</Button>}
       />
     )

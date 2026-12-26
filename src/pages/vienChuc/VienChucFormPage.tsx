@@ -256,6 +256,7 @@ export default function VienChucFormPage() {
   const watchChucVu = Form.useWatch('chucVu', form)
   const watchCongViec = Form.useWatch('congViec', form)
   const watchNhiemVu = Form.useWatch('nhiemVuChinh', form) as string | undefined
+  const laKeToanForm = watchCongViec === 'KE_TOAN' && (watchVtvl === 'NHAN_VIEN' || watchVtvl === 'CHUYEN_MON_NV')
   // Tổ trưởng, tổ phó tổ nuôi dưỡng: không hưởng PC chức vụ - không tự thêm, kế toán được gỡ dòng đã ghi nhầm
   const cdDangChon = chucDanhs.find((c) => c.id === watchChucDanhIdRaw)
   const toNuoiDuong = laToTruongNuoiDuong(
@@ -627,7 +628,7 @@ export default function VienChucFormPage() {
       batDauBhxhGd: !laTruongForm ? vc?.batDauBhxhGd : values.khongThamGiaBhxh ? undefined : values.batDauBhxhGd ? values.batDauBhxhGd.format('YYYY-MM') : undefined,
       khongThamGiaBhxh: !laTruongForm ? vc?.khongThamGiaBhxh : values.khongThamGiaBhxh ? true : undefined,
       thangTapSu: values.thangTapSu == null || values.thangTapSu === '' ? undefined : Number(values.thangTapSu),
-      boNhiemKeToan: values.congViec === 'KE_TOAN' && values.vtvl === 'NHAN_VIEN' && values.ngayBoNhiemKeToan
+      boNhiemKeToan: values.congViec === 'KE_TOAN' && (values.vtvl === 'NHAN_VIEN' || values.vtvl === 'CHUYEN_MON_NV') && values.ngayBoNhiemKeToan
         ? { ...(vc?.boNhiemKeToan ?? {}), ngay: values.ngayBoNhiemKeToan.format('YYYY-MM-DD'), soQuyetDinh: values.soQdKeToan?.trim() || undefined }
         : undefined,
       ngayChuyenDi: values.trangThai === 'CHUYEN_DI' ? values.ngayChuyenDi?.format('YYYY-MM-DD') : undefined,
@@ -646,7 +647,7 @@ export default function VienChucFormPage() {
     if (!huongPctn) formatted.mocHuongPctn = undefined
     // Đơn vị không được làm mất hay đổi mốc PCTN đã khai (kể cả khi đổi vị trí việc làm)
     if (khoaPhuCap && vc?.mocHuongPctn) formatted.mocHuongPctn = vc.mocHuongPctn
-    if (formatted.vtvl !== 'NHAN_VIEN') formatted.congViec = undefined
+    if (formatted.vtvl !== 'NHAN_VIEN' && !(formatted.vtvl === 'CHUYEN_MON_NV' && formatted.congViec === 'KE_TOAN')) formatted.congViec = undefined
     if (formatted.vtvl !== 'GIAO_VIEN') formatted.monDay = undefined
     if (formatted.chucVu === KHONG_CHUC_VU) formatted.chucVu = undefined
     // Chốt chặn cuối khi lưu: tài khoản không có quyền sửa lương thì giữ nguyên ngạch, bậc đang hưởng
@@ -952,7 +953,14 @@ export default function VienChucFormPage() {
               </Form.Item>
             </Col>
           )}
-          {watchVtvl === 'NHAN_VIEN' && watchCongViec === 'KE_TOAN' && (
+          {watchVtvl === 'CHUYEN_MON_NV' && (
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item name="congViec" label="Làm kế toán" tooltip="Căn cứ theo dõi định kỳ chuyển đổi vị trí kế toán (TT 159/2026/TT-BTC). Không làm kế toán thì bỏ trống.">
+                <Select allowClear placeholder="Không" options={[{ value: 'KE_TOAN', label: 'Kế toán' }]} />
+              </Form.Item>
+            </Col>
+          )}
+          {laKeToanForm && (
             <Col xs={24} sm={12} md={8}>
               <Form.Item
                 name="ngayBoNhiemKeToan"
@@ -963,7 +971,7 @@ export default function VienChucFormPage() {
               </Form.Item>
             </Col>
           )}
-          {watchVtvl === 'NHAN_VIEN' && watchCongViec === 'KE_TOAN' && (
+          {laKeToanForm && (
             <Col xs={24} sm={12} md={8}>
               <Form.Item name="soQdKeToan" label="Số quyết định bổ nhiệm, phân công kế toán">
                 <Input placeholder="Số QĐ (nếu có)" />

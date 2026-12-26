@@ -277,6 +277,7 @@ export default function VienChucDetailPage() {
                 {vc.vtvl === 'NHAN_VIEN' && (
                   <Descriptions.Item label="Công việc cụ thể">{vc.congViec ? CONG_VIEC_LABELS[vc.congViec] : <Text type="warning">Chưa chọn</Text>}</Descriptions.Item>
                 )}
+                {vc.vtvl === 'CHUYEN_MON_NV' && vc.congViec === 'KE_TOAN' && <Descriptions.Item label="Làm kế toán">Có</Descriptions.Item>}
                 <Descriptions.Item label="Chức vụ">{vc.chucVu ? (CHUC_VU_LABELS[vc.chucVu] ?? vc.chucVu) : 'Không giữ chức vụ'}</Descriptions.Item>
                 {vc.vtvl === 'GIAO_VIEN' && (
                   <Descriptions.Item label={donVi?.loai === 'MAM_NON' ? 'Nhóm, lớp phụ trách' : 'Môn giảng dạy'}>

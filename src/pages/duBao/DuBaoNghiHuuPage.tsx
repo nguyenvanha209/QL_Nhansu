@@ -31,7 +31,8 @@ const mucDo = (days: number) =>
 export default function DuBaoNghiHuuPage() {
   const navigate = useNavigate()
   const { scopeDonViId, hasPermission } = useAuth()
-  const { trongPhamVi } = usePhamVi()
+  const { trongPhamVi, khoi } = usePhamVi()
+  const tenNguoi = khoi === 'CO_QUAN' ? 'Cán bộ, công chức' : khoi ? 'Viên chức' : 'Cán bộ, công chức, viên chức'
   const [years, setYears] = useState(3)
   const [filterDonVi, setFilterDonVi] = useState<string | undefined>(scopeDonViId ?? undefined)
   // Đổi khối ở đầu trang mà đơn vị đang chọn không thuộc khối mới → bỏ chọn đơn vị ngoài khối
@@ -103,7 +104,7 @@ export default function DuBaoNghiHuuPage() {
       'Tuổi nghỉ hưu': r.tuoiNghiHuu, 'Thời điểm nghỉ hưu': formatDate(r.retireDate), 'Hưởng chế độ hưu trí từ': formatDate(r.pensionDate),
       'Còn lại (tháng)': r.months, 'Mức độ': mucDo(r.days).ten,
     })),
-    'Du_bao_nghi_huu', 'Dự báo nghỉ hưu', [`DANH SÁCH VIÊN CHỨC DỰ KIẾN NGHỈ HƯU TRONG ${years} NĂM`],
+    'Du_bao_nghi_huu', 'Dự báo nghỉ hưu', [`DANH SÁCH ${tenNguoi.toUpperCase()} DỰ KIẾN NGHỈ HƯU TRONG ${years} NĂM`],
   )
 
   const [params, setParams] = useSearchParams()
@@ -149,7 +150,7 @@ export default function DuBaoNghiHuuPage() {
         onChange={(k) => setParams(k === 'da-nghi' ? { tab: 'da-nghi' } : {}, { replace: true })}
         items={[
           { key: 'du-bao', label: 'Dự báo nghỉ hưu', children: duBao },
-          { key: 'da-nghi', label: 'Viên chức đã nghỉ hưu', children: <DaNghiHuu /> },
+          { key: 'da-nghi', label: `${tenNguoi} đã nghỉ hưu`, children: <DaNghiHuu /> },
         ]}
       />
     </Card>

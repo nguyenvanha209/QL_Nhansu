@@ -11,7 +11,9 @@ import { matchSearch, formatDate, soSanhVienChuc } from '@/utils/helpers'
 import { LOAI_LAO_DONG_LABELS, loaiLaoDongTheoKhoi, VTVL_LABELS, TRANG_THAI_CONG_TAC_LABELS, isDangCongTac } from '@/types/vienChuc'
 import type { TrangThaiCongTac } from '@/types/vienChuc'
 import ImportVienChucModal, { ExportExcelButton } from './ImportVienChucModal'
-import { NHOM_VI_TRI, NHOM_LOAI_HINH, NGUON_BIEN_CHE, nguonBienChe, nhomViTri, nhomLoaiHinh } from '@/utils/nhomViTri'
+import { NHOM_LOAI_HINH, NGUON_BIEN_CHE, nguonBienChe, nhomViTri, nhomLoaiHinh, nhomViTriTheoKhoi } from '@/utils/nhomViTri'
+import { MUC_THIEU, idDangCoLuong } from '@/utils/thieuHoSo'
+import { useLuongStore } from '@/store/luongStore'
 import { soSanhTruong, thuTuTruong } from '@/utils/dinhMuc'
 import { laTruongHoc } from '@/types/donVi'
 import { CHUA_KHAI, COT_TRINH_DO, locTrinhDo, tenTrinhDo } from '@/utils/trinhDoCanBo'
@@ -57,6 +59,9 @@ export default function VienChucListPage() {
   const locLoaiHinh = searchParams.get('loaiHinh')
   const locCapHoc = searchParams.get('capHoc')
   const locNguon = searchParams.get('nguon')
+  // ?thieu=… : người khối cơ quan, ĐVSN còn thiếu một mục hồ sơ
+  const locThieu = MUC_THIEU.find((m) => m.key === searchParams.get('thieu'))
+  const heSoLuongs = useLuongStore((s) => s.heSoLuongs)
   const loaiTruong = useMemo(() => new Map(allDonVis.map((d) => [d.id, d.loai])), [allDonVis])
 
   const data = useMemo(() => {
@@ -69,11 +74,15 @@ export default function VienChucListPage() {
     if (locLoaiHinh) list = list.filter((v) => nhomLoaiHinh(v.loaiLaoDong) === locLoaiHinh)
     if (locNguon) list = list.filter((v) => nhomLoaiHinh(v.loaiLaoDong) === 'BIEN_CHE' && nguonBienChe(v) === locNguon)
     if (locNhom) list = list.filter((v) => nhomViTri(v, chucDanhs.find((c) => c.id === v.chucDanhId)?.nhom) === locNhom)
+    if (locThieu) {
+      const idCoLuong = idDangCoLuong(heSoLuongs)
+      list = list.filter((v) => !laTruongHoc(loaiTruong.get(v.donViId)) && locThieu.thieu(v, idCoLuong))
+    }
     if (search) list = list.filter((v) => matchSearch(`${v.ho} ${v.ten} ${v.ma}`, search))
     // Thứ tự chuẩn: CBQL → Giáo viên → Nhân viên
     const nhomCua = (v: (typeof list)[number]) => chucDanhs.find((c) => c.id === v.chucDanhId)?.nhom
     return [...list].sort(soSanhVienChuc(nhomCua))
-  }, [allVienChucs, trongPhamVi, filterDonVi, filterLoai, filterTrangThai, search, chucDanhs, locNhom, locLoaiHinh, locCapHoc, locNguon, loaiTruong])
+  }, [allVienChucs, trongPhamVi, filterDonVi, filterLoai, filterTrangThai, search, chucDanhs, locNhom, locLoaiHinh, locCapHoc, locNguon, loaiTruong, locThieu, heSoLuongs])
 
   const canWrite = hasPermission('vienChuc', 'write')
   // Xóa hồ sơ: chỉ Phòng VHXH và Quản trị (đơn vị xóa rồi khai lại sẽ né được khóa lương, mốc hưởng)
@@ -197,10 +206,11 @@ export default function VienChucListPage() {
         </Space>
       </div>
 
-      {(locNhom || locLoaiHinh || locCapHoc || locNguon) && (
+      {(locNhom || locLoaiHinh || locCapHoc || locNguon || locThieu) && (
         <Space wrap style={{ marginBottom: 12 }}>
           <Typography.Text type="secondary">Lọc từ Tổng quan:</Typography.Text>
-          {locNhom && <Tag color="blue">{NHOM_VI_TRI.find((n) => n.key === locNhom)?.ten ?? locNhom}</Tag>}
+          {locNhom && <Tag color="blue">{nhomViTriTheoKhoi(khoi).find((n) => n.key === locNhom)?.ten ?? locNhom}</Tag>}
+          {locThieu && <Tag color="orange">Chưa có: {locThieu.ten}</Tag>}
           {locLoaiHinh && !locNguon && <Tag color="cyan">{NHOM_LOAI_HINH.find((n) => n.key === locLoaiHinh)?.ten ?? locLoaiHinh}</Tag>}
           {locNguon && <Tag color="cyan">{NGUON_BIEN_CHE.find((n) => n.key === locNguon)?.ten ?? locNguon}</Tag>}
           {locCapHoc && <Tag>{({ MAM_NON: 'Mầm non', TIEU_HOC: 'Tiểu học', THCS: 'THCS' } as Record<string, string>)[locCapHoc] ?? locCapHoc}</Tag>}

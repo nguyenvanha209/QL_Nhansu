@@ -13,6 +13,7 @@ import { ganCotTinh, ganDongTong, lamTronExcel } from '@/utils/excelA4'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import ChiTieuBienCheCard from './ChiTieuBienCheCard'
 import BaoCaoDinhMucCapHoc from './BaoCaoDinhMucCapHoc'
+import CoCauBienChe from './CoCauBienChe'
 import ChucDanhBacNgheNghiep from './ChucDanhBacNgheNghiep'
 import { MAU_NHOM_VTVL } from '@/utils/mauNhomVtvl'
 import { useAuth } from '@/hooks/useAuth'
@@ -20,7 +21,9 @@ import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
 import { duocTinhSoLieu, CHUC_VU_LABELS, LOAI_LAO_DONG_LABELS } from '@/types/vienChuc'
 import type { VienChuc } from '@/types/vienChuc'
-import type { DonVi } from '@/types/donVi'
+import { KHOI_DON_VI } from '@/types/donVi'
+import type { DonVi, KhoiDonVi } from '@/types/donVi'
+import { usePhamVi } from '@/hooks/usePhamVi'
 import type { QuyMoTruong, QuyMoLichSu, NoiDungQuyMo } from '@/types/quyMo'
 import { layNoiDung, soSanhNoiDung, tomTatNoiDung } from '@/utils/quyMoLichSu'
 import { choGhiXongVaKiemTra, lamMoiNgay } from '@/lib/supabase'
@@ -83,7 +86,25 @@ function useTenChucDanh() {
   }, [chucDanhs])
 }
 
+/** Cơ cấu VTVL: khối Trường học theo định mức của Bộ GD&ĐT; khối Cơ quan, Đơn vị sự nghiệp theo biên chế giao */
 export default function QuyMoDinhMucPage() {
+  const { khoi, khoiDangXem } = usePhamVi()
+  const [chonKhoi, setChonKhoi] = useState<KhoiDonVi>()
+  const khoiXem = khoi ?? (chonKhoi && khoiDangXem.includes(chonKhoi) ? chonKhoi : khoiDangXem[0])
+  return (
+    <>
+      {!khoi && (
+        <Segmented
+          style={{ marginBottom: 12 }} value={khoiXem} onChange={(v) => setChonKhoi(v as KhoiDonVi)}
+          options={KHOI_DON_VI.filter((k) => khoiDangXem.includes(k.key)).map((k) => ({ value: k.key, label: k.ten }))}
+        />
+      )}
+      {khoiXem === 'TRUONG_HOC' ? <QuyMoTruongHoc /> : <CoCauBienChe key={khoiXem} khoi={khoiXem} />}
+    </>
+  )
+}
+
+function QuyMoTruongHoc() {
   const { scopeDonViId, laQuanTri, isVHXH, isLanhDao } = useAuth()
   const donVis = useDanhMucStore((s) => s.donVis)
   const [params, setParams] = useSearchParams()

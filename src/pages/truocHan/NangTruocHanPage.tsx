@@ -6,6 +6,7 @@ import { PlusOutlined, SaveOutlined, DeleteOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { nanoid } from 'nanoid'
 import { useAuth } from '@/hooks/useAuth'
+import { usePhamVi } from '@/hooks/usePhamVi'
 import { useDeXuatCanXuLy } from '@/hooks/useDeXuatCanXuLy'
 import { useDeXuatStore } from '@/store/deXuatStore'
 import { useDanhMucStore } from '@/store/danhMucStore'
@@ -34,6 +35,7 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { scopeDonViId, hasPermission, laQuanTri } = useAuth()
+  const { trongPhamVi } = usePhamVi()
   const soCho = useDeXuatCanXuLy(LOAI_TRUOC_HAN)
   const deXuats = useDeXuatStore((s) => s.deXuats)
   const donVis = useDanhMucStore((s) => s.donVis)
@@ -43,8 +45,8 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
   const [nam, setNam] = useState(dayjs().year())
   const [the, setThe] = useState(['muc', 'da-nang', 'bo-sung'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'ho-so')
 
-  const truongs = useMemo(() => donVis.filter((d) => d.active && d.loai !== 'OTHER' && (!scopeDonViId || d.id === scopeDonViId)).sort(soSanhTruong), [donVis, scopeDonViId])
-  const hoSoNam = useMemo(() => deXuats.filter((d) => d.loai === 'NANG_TRUOC_HAN' && (d.namXet ?? Number(d.ngayDeXuat?.slice(0, 4))) === nam && (!scopeDonViId || d.donViId === scopeDonViId)), [deXuats, nam, scopeDonViId])
+  const truongs = useMemo(() => donVis.filter((d) => d.active && d.loai !== 'OTHER' && trongPhamVi(d.id)).sort(soSanhTruong), [donVis, trongPhamVi])
+  const hoSoNam = useMemo(() => deXuats.filter((d) => d.loai === 'NANG_TRUOC_HAN' && (d.namXet ?? Number(d.ngayDeXuat?.slice(0, 4))) === nam && trongPhamVi(d.donViId)), [deXuats, nam, trongPhamVi])
 
   // Mỗi trường một dòng: hồ sơ (nếu có), số người đề nghị, tỷ lệ
   type Dong = { key: string; ten: string; dx?: DeXuatLuong; soTraLuong: number; toiDa: number; kx: { tong: number; daNang: number; khong?: number } }

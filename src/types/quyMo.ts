@@ -68,6 +68,8 @@ export interface ChiTieuBienChe {
   donViId: string
   namHoc: string
   nhom: Partial<Record<NhomChiTieu, OChiTieu>>
+  /** Cơ quan UBND phường, đơn vị sự nghiệp: giao tổng số cho cả đơn vị theo năm dương lịch (namHoc = "2026"), không chia nhóm */
+  tong?: OChiTieu
   soQuyetDinh?: string
   ngayQuyetDinh?: string
   ghiChu?: string
@@ -86,5 +88,5 @@ export interface ChiTieuLichSu {
   thoiGian: string
   nguoiId?: string
   nguoiTen?: string
-  noiDung: Pick<ChiTieuBienChe, 'nhom' | 'soQuyetDinh' | 'ngayQuyetDinh' | 'ghiChu'>
+  noiDung: Pick<ChiTieuBienChe, 'nhom' | 'tong' | 'soQuyetDinh' | 'ngayQuyetDinh' | 'ghiChu'>
 }

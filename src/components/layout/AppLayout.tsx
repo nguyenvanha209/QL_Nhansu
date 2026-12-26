@@ -92,10 +92,8 @@ export default function AppLayout() {
   const { currentUser, logout, scopeDonViId, donViDuocXem, hasPermission } = useAuth()
   const datDonViXem = useDonViXemStore((s) => s.dat)
   const tenDonVis = useDanhMucStore((s) => s.donVis)
-  const { khoi, cacKhoiDuocXem, trongPhamVi } = usePhamVi()
+  const { khoi, cacKhoiDuocXem, trongPhamVi, laTruongHocKhoi: laDonViTruong, coChucNang } = usePhamVi()
   const datKhoi = useKhoiStore((s) => s.datKhoi)
-  // Tài khoản / khối không có trường học: ẩn các chức năng riêng của trường (quy mô, định mức, thông tin trường)
-  const laDonViTruong = khoi ? khoi === 'TRUONG_HOC' : (!cacKhoiDuocXem.length || cacKhoiDuocXem.includes('TRUONG_HOC'))
   // Truy lĩnh: người có quyền duyệt thấy số bảng chờ duyệt; đơn vị thấy số bảng bị trả lại
   const bangTruyLinh = useTruyLinhStore((s) => s.bangs)
   const coDuyetTruyLinh = hasPermission('truyLinh', 'approve')
@@ -112,7 +110,8 @@ export default function AppLayout() {
   const baoTangGiams = useDangKyLdtlStore((s) => s.baoTangGiams) ?? []
   // Đăng ký và báo tăng, giảm lao động tiền lương chờ chính tài khoản này xử lý
   const soDangKyCho = dangKys.filter((b) => choToiXuLy(b, quyenDangKy)).length + baoTangGiams.filter((b) => choToiXuLy(b as never, quyenDangKy)).length
-  const coChucNangTruong = (q: boolean) => q && laDonViTruong
+  // Chức năng hiện khi tài khoản có quyền xem và khối đang xem có dùng (utils/chucNangKhoi)
+  const xemDuoc = (chucNang: string) => hasPermission(chucNang, 'read') && coChucNang(chucNang)
   const soThongBaoMoi = useThongBaoMoi()
   const soDeXuatCho = useDeXuatCanXuLy()
   const soNangLuongCho = useDeXuatCanXuLy(LOAI_HO_SO_NANG_LUONG)
@@ -137,8 +136,7 @@ export default function AppLayout() {
     { key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' },
     nhom('Nhân sự', [
       hasPermission('vienChuc', 'read') && { key: '/vien-chuc', icon: <TeamOutlined />, label: 'Hồ sơ nhân sự' },
-      // Khối cơ quan, đơn vị sự nghiệp không dùng mục này (anh Hạ chốt 26/12/2026)
-      coChucNangTruong(hasPermission('bhxh', 'read')) && { key: '/vien-chuc/bhxh', icon: <SafetyCertificateOutlined />, label: 'Thông tin BHXH', title: 'Bổ sung thông tin đóng BHXH' },
+      xemDuoc('bhxh') && { key: '/vien-chuc/bhxh', icon: <SafetyCertificateOutlined />, label: 'Thông tin BHXH', title: 'Bổ sung thông tin đóng BHXH' },
       hasPermission('chuyenCongTac', 'read') && { key: '/chuyen-cong-tac', icon: <SwapOutlined />, label: 'Chuyển công tác' },
     ]),
     nhom('Lương và chế độ', [
@@ -151,7 +149,7 @@ export default function AppLayout() {
         label: <NhanMenu ten={laDonViTruong ? 'Nâng lương, PCTN' : 'Nâng lương'} soCho={soNangLuongCho} soTong={soNangLuongTong} />,
         title: nhanTitle(TEN_CHUC_NANG_NANG_LUONG, soNangLuongCho, soNangLuongTong),
       },
-      hasPermission('thongBao', 'read') && {
+      xemDuoc('thongBao') && {
         key: '/thong-bao-ket-qua', icon: <NotificationOutlined />,
         label: <NhanMenu ten="Thông báo kết quả" soCho={soThongBaoMoi} />,
         title: 'Thông báo kết quả nâng lương, phụ cấp thâm niên',
@@ -174,7 +172,10 @@ export default function AppLayout() {
       },
     ]),
     nhom('Theo dõi', [
-      coChucNangTruong(hasPermission('quyMo', 'read')) && { key: '/quy-mo', icon: <CalculatorOutlined />, label: 'Cơ cấu VTVL, định mức', title: 'Cơ cấu vị trí việc làm và định mức viên chức' },
+      xemDuoc('quyMo') && {
+        key: '/quy-mo', icon: <CalculatorOutlined />, label: laDonViTruong ? 'Cơ cấu VTVL, định mức' : 'Cơ cấu VTVL, biên chế',
+        title: laDonViTruong ? 'Cơ cấu vị trí việc làm và định mức viên chức' : 'Cơ cấu vị trí việc làm và biên chế giao',
+      },
       coXemBoNhiem && {
         key: '/bo-nhiem', icon: <SolutionOutlined />,
         label: <NhanMenu ten={laDonViTruong ? 'Bổ nhiệm, kế toán' : 'Bổ nhiệm, chuyển đổi VT'} soCho={boNhiem.canNhac.length + soKeToan} />,
@@ -197,7 +198,7 @@ export default function AppLayout() {
       const con = m.type === 'group' ? m.children : [m]
       for (const c of con) ds.push({ den: c.key, ten: BREADCRUMB_MAP[c.key] ?? c.title ?? String(c.label), nhom: m.type === 'group' ? m.label : undefined, icon: c.icon })
     }
-    if (coChucNangTruong(hasPermission('thongTinTruong', 'read'))) ds.push({ den: '/thong-tin-truong', ten: 'Thông tin trường', icon: <BankOutlined /> })
+    if (xemDuoc('thongTinTruong')) ds.push({ den: '/thong-tin-truong', ten: 'Thông tin trường', icon: <BankOutlined /> })
     ds.push({ den: '/huong-dan', ten: 'Hướng dẫn sử dụng', icon: <ReadOutlined /> }, { den: '/tai-khoan', ten: 'Thông tin tài khoản, đổi mật khẩu', icon: <IdcardOutlined /> })
     return ds
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -229,6 +230,7 @@ export default function AppLayout() {
   const breadcrumbTitle = useMemo(() => {
     const path = location.pathname
     const chon = getSelectedKey()
+    if (chon === '/quy-mo' && !laDonViTruong) return 'Cơ cấu VTVL và biên chế'
     if (chon === '/ho-so-nang-luong') return laDonViTruong ? BREADCRUMB_MAP[chon] : 'Lập hồ sơ nâng lương'
     for (const [key, label] of Object.entries(BREADCRUMB_MAP)) {
       if (path.startsWith(key)) return label
@@ -378,7 +380,7 @@ export default function AppLayout() {
               <span className="hd-btn-label hd-phim-tat" style={{ fontSize: 11, border: '1px solid #e2e8f0', borderRadius: 4, padding: '0 5px', marginLeft: 10, color: '#94a3b8' }}>Ctrl K</span>
             </Button>
             <ChiBaoDongBo />
-            {coChucNangTruong(hasPermission('thongTinTruong', 'read')) && (
+            {xemDuoc('thongTinTruong') && (
               <Tooltip title="Quy mô trường lớp từng năm học">
                 <Button
                   type={location.pathname === '/thong-tin-truong' ? 'primary' : 'text'}

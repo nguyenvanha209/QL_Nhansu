@@ -5,6 +5,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { FileExcelOutlined, SaveOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useAuth } from '@/hooks/useAuth'
+import { usePhamVi } from '@/hooks/usePhamVi'
 import { useChuyenDoiKeToan } from '@/hooks/useChuyenDoiKeToan'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { useVienChucStore } from '@/store/vienChucStore'
@@ -38,6 +39,7 @@ export default function ChuyenDoiKeToanTab() {
   const navigate = useNavigate()
   const { currentUser, scopeDonViId, hasPermission } = useAuth()
   const { tatCa, quyDinh } = useChuyenDoiKeToan(scopeDonViId)
+  const { laTruongHocKhoi, trongPhamVi } = usePhamVi()
   const donVis = useDanhMucStore((s) => s.donVis)
   const setQuyDinh = useDanhMucStore((s) => s.setQuyDinhKeToan)
   const tenDv = useMemo(() => new Map(donVis.map((d) => [d.id, d.ten])), [donVis])
@@ -45,7 +47,8 @@ export default function ChuyenDoiKeToanTab() {
   const suaDuoc = hasPermission('boNhiem', 'write')
   const suaQuyDinh = hasPermission('quyDinh', 'write')
   const [loc, setLoc] = useState<BoLoc>('CAN_NHAC')
-  const [donViId, setDonViId] = useState<string>()
+  const [donViChon, setDonViId] = useState<string>()
+  const donViId = donViChon && trongPhamVi(donViChon) ? donViChon : undefined
   const [nhap, setNhap] = useState<Record<string, Nhap>>({})
   const [qd, setQd] = useState(quyDinh)
 
@@ -168,7 +171,7 @@ export default function ChuyenDoiKeToanTab() {
       <Space wrap style={{ marginBottom: 8 }}>
         {!scopeDonViId && (
           <Select allowClear placeholder="Tất cả đơn vị" style={{ width: 260 }} value={donViId} onChange={setDonViId} showSearch optionFilterProp="label"
-            options={donVis.filter((d) => d.active).sort(soSanhTruong).map((d) => ({ value: d.id, label: d.ten }))} />
+            options={donVis.filter((d) => d.active && trongPhamVi(d.id)).sort(soSanhTruong).map((d) => ({ value: d.id, label: d.ten }))} />
         )}
         {suaDuoc && <Button type="primary" icon={<SaveOutlined />} disabled={!soThayDoi} onClick={luu}>Lưu {soThayDoi ? `${soThayDoi} thay đổi` : ''}</Button>}
         {soThayDoi > 0 && <Button onClick={() => setNhap({})}>Bỏ thay đổi</Button>}
@@ -177,7 +180,7 @@ export default function ChuyenDoiKeToanTab() {
         {loc !== 'CAN_NHAC' && <a onClick={() => setLoc('CAN_NHAC')}>Về danh sách cần nhắc</a>}
       </Space>
       <Table<TinhTrangKeToan> {...BANG_CHUAN} rowKey={(t) => t.vc.id} dataSource={ds} columns={columns} pagination={phanTrang('người', 50)}
-        locale={{ emptyText: loc === 'CAN_NHAC' ? 'Không có kế toán nào đến mốc nhắc' : 'Không có' }} />
+        locale={{ emptyText: loc === 'CAN_NHAC' && (laTruongHocKhoi || tatCa.length) ? 'Không có kế toán nào đến mốc nhắc' : 'Không có' + (laTruongHocKhoi || tatCa.length ? '' : ' - chọn "Kế toán" ở ô Làm kế toán trong hồ sơ để theo dõi') }} />
       <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 13 }}>
         Nghỉ hưu trước khi đủ thời hạn: không chuyển đổi. Trường hợp chưa chuyển đổi: ghi chú ở hồ sơ.
       </Text>

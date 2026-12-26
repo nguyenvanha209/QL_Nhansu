@@ -2,8 +2,9 @@ import { useCallback, useMemo } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { useKhoiStore } from '@/store/khoiStore'
 import { useDanhMucStore } from '@/store/danhMucStore'
-import { khoiCuaLoai } from '@/types/donVi'
+import { khoiCuaLoai, KHOI_DON_VI } from '@/types/donVi'
 import type { DonVi, KhoiDonVi } from '@/types/donVi'
+import { khoiCoChucNang } from '@/utils/chucNangKhoi'
 
 /**
  * Phạm vi dữ liệu đang xem:
@@ -44,8 +45,13 @@ export function usePhamVi() {
   /** Các khối được chọn ở ô đầu trang (rỗng = không giới hạn) */
   const cacKhoiDuocXem: KhoiDonVi[] = khoiPhuTrach
 
+  /** Các khối đang xem: khối của đơn vị, khối đang chọn, hoặc mọi khối được giao */
+  const khoiDangXem: KhoiDonVi[] = khoi ? [khoi] : khoiPhuTrach.length ? khoiPhuTrach : KHOI_DON_VI.map((k) => k.key)
+
   return {
-    scopeDonViId, khoi, trongPhamVi, donVisPhamVi, cacKhoiDuocXem,
+    scopeDonViId, khoi, trongPhamVi, donVisPhamVi, cacKhoiDuocXem, khoiDangXem,
+    /** Khối đang xem có dùng chức năng này không (bảng khai ở utils/chucNangKhoi) */
+    coChucNang: (chucNang: string) => khoiCoChucNang(chucNang, khoiDangXem),
     laTruongHocKhoi: khoi ? khoi === 'TRUONG_HOC' : (!khoiPhuTrach.length || khoiPhuTrach.includes('TRUONG_HOC')),
   }
 }

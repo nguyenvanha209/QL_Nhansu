@@ -5,6 +5,7 @@ import { persistStorage } from '@/lib/supabase'
 import type { DotRaSoat, XacNhanRaSoat } from '@/types/raSoatTt100'
 import { idXacNhan } from '@/types/raSoatTt100'
 import type { PhanCongTt99 } from '@/types/cheDoTt99'
+import { type BaoCao9530, type CauHinh9530, type DeXuatPhuong9530, cauHinh9530, idBaoCao9530 } from '@/types/cv9530'
 import { logAction } from '@/utils/auditLogger'
 import { useAuthStore } from './authStore'
 
@@ -16,6 +17,11 @@ interface RaSoatState {
   xacNhans: XacNhanRaSoat[]
   /** Bản khai chế độ làm việc TT 99 của từng trường theo đợt (cùng đợt với rà soát định mức TT 100) */
   phanCongTt99s: PhanCongTt99[]
+  /** Báo cáo nhân sự hỗ trợ giáo dục theo CV 9530 của từng trường (Mẫu số 01); không theo đợt */
+  baoCao9530s: BaoCao9530[]
+  cauHinh9530s: CauHinh9530[]
+  /** Lời văn mục 1.1 Mẫu số 02 do Phòng VHXH sửa */
+  deXuat9530s: DeXuatPhuong9530[]
   setDots: (v: DotRaSoat[]) => void
   setXacNhans: (v: XacNhanRaSoat[]) => void
   taoDot: (d: Pick<DotRaSoat, 'ten' | 'namHoc' | 'hanHoanThanh' | 'hanTt99' | 'ghiChu'>) => DotRaSoat
@@ -28,6 +34,12 @@ interface RaSoatState {
   luuPhanCongTt99: (b: Pick<PhanCongTt99, 'dotId' | 'donViId' | 'gv' | 'buoi2' | 'hopDong' | 'soVanBan' | 'ngayVanBan' | 'ghiChu'>, gui: boolean) => void
   /** Mở lại để trường sửa, gửi lại bản khai TT 99 */
   huyGuiTt99: (dotId: string, donViId: string) => void
+  /** Trường lưu tạm (gui = undefined) hoặc gửi kèm số người theo hồ sơ lúc gửi */
+  luu9530: (b: Pick<BaoCao9530, 'donViId' | 'viTri' | 'dieuTiet'>, gui?: Pick<BaoCao9530, 'soLieuGui' | 'loaiHinhGui'>) => void
+  /** Mở lại để trường sửa: trường tự rút về (không lý do) hoặc Phòng VHXH trả lại kèm lý do */
+  moLai9530: (donViId: string, lyDo?: string) => void
+  datCauHinh9530: (patch: Partial<Pick<CauHinh9530, 'han' | 'dangMo'>>) => void
+  luuDeXuat9530: (loaiHinh: string, v: Pick<DeXuatPhuong9530, 'chuyenTrach' | 'kiemNhiem' | 'dungChung'>) => void
 }
 
 const now = () => new Date().toISOString()
@@ -42,6 +54,9 @@ export const useRaSoatTt100Store = create<RaSoatState>()(
       dots: [],
       xacNhans: [],
       phanCongTt99s: [],
+      baoCao9530s: [],
+      cauHinh9530s: [],
+      deXuat9530s: [],
       setDots: (v) => set({ dots: v }),
       setXacNhans: (v) => set({ xacNhans: v }),
 
@@ -107,6 +122,44 @@ export const useRaSoatTt100Store = create<RaSoatState>()(
         const id = idXacNhan(dotId, donViId)
         set((s) => ({ phanCongTt99s: s.phanCongTt99s.map((v) => (v.id === id ? { ...v, guiLuc: undefined, nguoiGui: undefined, updatedAt: now() } : v)) }))
         logAction(uid, ten, 'UPDATE', 'RaSoatTt99', { entityId: id, donViId, moTa: 'Mở lại để trường sửa, gửi lại bản khai chế độ làm việc TT 99' })
+      },
+
+      luu9530: (b, gui) => {
+        const { id: uid, ten } = nguoi()
+        const id = idBaoCao9530(b.donViId)
+        const cu = get().baoCao9530s.find((v) => v.id === id)
+        const t = now()
+        const ban: BaoCao9530 = gui
+          ? { ...b, ...gui, id, nguoiLuu: ten, updatedAt: t, guiLuc: t, nguoiGui: ten }
+          : { ...b, id, nguoiLuu: ten, updatedAt: t, traLai: cu?.traLai }
+        set((s) => ({ baoCao9530s: cu ? s.baoCao9530s.map((v) => (v.id === id ? ban : v)) : [...s.baoCao9530s, ban] }))
+        logAction(uid, ten, cu ? 'UPDATE' : 'CREATE', 'BaoCao9530', { entityId: id, donViId: b.donViId, moTa: `${gui ? 'Gửi' : 'Lưu tạm'} báo cáo nhân sự hỗ trợ giáo dục theo CV 9530` })
+      },
+
+      moLai9530: (donViId, lyDo) => {
+        const { id: uid, ten } = nguoi()
+        const id = idBaoCao9530(donViId)
+        const t = now()
+        set((s) => ({
+          baoCao9530s: s.baoCao9530s.map((v) => (v.id !== id ? v : {
+            ...v, guiLuc: undefined, nguoiGui: undefined, soLieuGui: undefined, loaiHinhGui: undefined, updatedAt: t,
+            traLai: lyDo ? { lyDo, luc: t, nguoi: ten } : undefined,
+          })),
+        }))
+        logAction(uid, ten, 'UPDATE', 'BaoCao9530', { entityId: id, donViId, moTa: lyDo ? `Trả lại báo cáo CV 9530: ${lyDo}` : 'Rút báo cáo CV 9530 về để sửa' })
+      },
+
+      datCauHinh9530: (patch) => {
+        const { id: uid, ten } = nguoi()
+        const moi = { ...cauHinh9530(get().cauHinh9530s), ...patch, updatedAt: now() }
+        set((s) => ({ cauHinh9530s: [...s.cauHinh9530s.filter((x) => x.id !== moi.id), moi] }))
+        logAction(uid, ten, 'UPDATE', 'BaoCao9530', { entityId: moi.id, moTa: `Báo cáo CV 9530: hạn ${moi.han}, ${moi.dangMo ? 'đang nhận' : 'đã đóng'}` })
+      },
+
+      luuDeXuat9530: (loaiHinh, v) => {
+        const { id: uid, ten } = nguoi()
+        set((s) => ({ deXuat9530s: [...s.deXuat9530s.filter((x) => x.id !== loaiHinh), { ...v, id: loaiHinh, updatedAt: now() }] }))
+        logAction(uid, ten, 'UPDATE', 'BaoCao9530', { entityId: loaiHinh, moTa: 'Sửa lời đề xuất mục 1.1 biểu tổng hợp CV 9530' })
       },
     }),
     { name: 'ql-ra-soat-tt100', storage: persistStorage() },

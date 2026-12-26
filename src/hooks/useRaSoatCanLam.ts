@@ -6,6 +6,7 @@ import { useDanhMucStore } from '@/store/danhMucStore'
 import { useRaSoatTt100Store, dotDangMo } from '@/store/raSoatTt100Store'
 import { laCapHoc } from '@/utils/dinhMuc'
 import { hanTt99Cua, idXacNhan } from '@/types/raSoatTt100'
+import { cauHinh9530, idBaoCao9530 } from '@/types/cv9530'
 
 export interface ViecRaSoat {
   key: string
@@ -33,11 +34,27 @@ export function useRaSoatCanLam(): ViecRaSoat[] {
   const dots = useRaSoatTt100Store((s) => s.dots)
   const xacNhans = useRaSoatTt100Store((s) => s.xacNhans)
   const phanCongs = useRaSoatTt100Store((s) => s.phanCongTt99s)
+  const baoCao9530s = useRaSoatTt100Store((s) => s.baoCao9530s)
+  const cauHinh9530s = useRaSoatTt100Store((s) => s.cauHinh9530s)
   const donVis = useDanhMucStore((s) => s.donVis)
 
   return useMemo(() => {
     const truongs = donVis.filter((d) => d.active && laCapHoc(d.loai) && trongPhamVi(d.id))
-    return dotDangMo(dots).flatMap((dot): ViecRaSoat[] => {
+    // Báo cáo nhân sự hỗ trợ giáo dục theo CV 9530: hạn riêng, không theo đợt rà soát
+    const viec9530: ViecRaSoat[] = []
+    const ch = cauHinh9530(cauHinh9530s)
+    const chuaGui9530 = truongs.filter((t) => !baoCao9530s.some((b) => b.id === idBaoCao9530(t.id) && b.guiLuc))
+    if (ch.dangMo && chuaGui9530.length) {
+      const n = soNgayDenHan(ch.han)
+      const traLai = scopeDonViId ? baoCao9530s.find((b) => b.id === idBaoCao9530(scopeDonViId))?.traLai : undefined
+      viec9530.push({
+        key: 'ra-soat-cv9530', so: scopeDonViId ? 1 : chuaGui9530.length, mau: n < 0 || traLai ? 'red' : n <= 3 ? 'orange' : 'blue',
+        noiDung: scopeDonViId
+          ? `Báo cáo nhân sự hỗ trợ giáo dục theo CV 9530 (Mẫu số 01): ${traLai ? 'Phòng VHXH trả lại, cần sửa' : 'đơn vị chưa gửi'} (${chuHan(ch.han)})`
+          : `trường chưa gửi báo cáo nhân sự hỗ trợ giáo dục theo CV 9530 (${chuHan(ch.han)})`,
+      })
+    }
+    return viec9530.concat(dotDangMo(dots).flatMap((dot): ViecRaSoat[] => {
       const n = soNgayDenHan(dot.hanHoanThanh)
       const mau = n < 0 ? 'red' : n <= 3 ? 'orange' : 'blue'
       const chuaGui = truongs.filter((t) => !xacNhans.some((x) => x.id === idXacNhan(dot.id, t.id)))
@@ -58,6 +75,6 @@ export function useRaSoatCanLam(): ViecRaSoat[] {
           : { key: `ra-soat-tt99-${dot.id}`, so: chuaGui99.length, mau: mau99, noiDung: `trường chưa gửi rà soát chế độ làm việc TT 99 (${chuHan(han99)})` })
       }
       return viec
-    })
-  }, [dots, xacNhans, phanCongs, donVis, trongPhamVi, scopeDonViId])
+    }))
+  }, [dots, xacNhans, phanCongs, baoCao9530s, cauHinh9530s, donVis, trongPhamVi, scopeDonViId])
 }

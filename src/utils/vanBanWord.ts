@@ -77,6 +77,8 @@ export interface VanBanWord {
   nguoiKy: string
   /** Giãn dòng phần nội dung (mặc định 1,2); quyết định cá nhân theo mẫu QĐ 3025/QĐ-UBND dùng dòng đơn cho vừa 01 trang */
   gianDong?: number
+  /** Khổ A4 nằm ngang (báo cáo có bảng nhiều cột) */
+  ngang?: boolean
   /** Lề trên (cm), mặc định 2 cm - mẫu QĐ 3025/QĐ-UBND để 1 cm cho quyết định vừa 01 trang */
   leTren?: number
   /** Cỡ chữ phần nội dung (13 - 14 theo NĐ 30), mặc định 14 */
@@ -93,7 +95,8 @@ const LE = { tren: 1134, duoi: 1134, trai: 1701, phai: 1134, dauTrang: 567, chan
 const RONG_CHU = A4.rong - LE.trai - LE.phai // 9071 twip = 16 cm
 // Cột trái 6 cm, cột phải 10 cm: khổ A4 hẹp hơn khổ Letter của mẫu, chia 40/60 thì quốc hiệu cỡ 13 đậm bị xuống dòng
 const COT_TRAI = 3402
-const COT_PHAI = RONG_CHU - COT_TRAI
+/** Khổ chữ khi giấy nằm ngang: 14003 twip */
+export const RONG_CHU_NGANG = A4.cao - LE.trai - LE.phai
 const LE_O = 15 // lề trong ô bảng (twip), như mẫu
 const EMU = (twip: number) => twip * 635
 /** Độ dài các đường kẻ theo mẫu (EMU) */
@@ -146,7 +149,7 @@ const o = (rong: number, noiDung: string) =>
   `<w:tc><w:tcPr><w:tcW w:w="${rong}" w:type="dxa"/><w:tcMar><w:top w:w="${LE_O}" w:type="dxa"/><w:left w:w="${LE_O}" w:type="dxa"/><w:bottom w:w="${LE_O}" w:type="dxa"/><w:right w:w="${LE_O}" w:type="dxa"/></w:tcMar></w:tcPr>${noiDung}</w:tc>`
 const KHONG_VIEN = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((c) => `<w:${c} w:val="nil"/>`).join('')
 const bang2Cot = (rong: [number, number], trai: string, phai: string) =>
-  `<w:tbl><w:tblPr><w:tblW w:w="${RONG_CHU}" w:type="dxa"/><w:tblBorders>${KHONG_VIEN}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr>`
+  `<w:tbl><w:tblPr><w:tblW w:w="${rong[0] + rong[1]}" w:type="dxa"/><w:tblBorders>${KHONG_VIEN}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr>`
   + `<w:tblGrid><w:gridCol w:w="${rong[0]}"/><w:gridCol w:w="${rong[1]}"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${o(rong[0], trai)}${o(rong[1], phai)}</w:tr></w:tbl>`
 
 const VIEN = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((c) => `<w:${c} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')
@@ -182,9 +185,13 @@ function bangCoVien(b: BangWord): string {
 
 function noiDungVanBan(vb: VanBanWord): string {
   soHinh = 0
+  const rongChu = vb.ngang ? RONG_CHU_NGANG : RONG_CHU
+  // Khổ ngang: hai khối đầu văn bản giữ cân đối hai nửa trang
+  const cotTrai = vb.ngang ? 5400 : COT_TRAI
+  const cotPhai = rongChu - cotTrai
   const giua = (text: string, k: KieuChu, them: KieuDoan = {}) => doan(run(text, k), { can: 'center', co: k.co, ...them })
-  const rongTrai = COT_TRAI - 2 * LE_O
-  const rongPhai = COT_PHAI - 2 * LE_O
+  const rongTrai = cotTrai - 2 * LE_O
+  const rongPhai = cotPhai - 2 * LE_O
   // ── Phần đầu: cơ quan ban hành, số ký hiệu | quốc hiệu, tiêu ngữ, địa danh ngày tháng ──
   const trai = [
     ...(vb.coQuanChuQuan ? [giua(vb.coQuanChuQuan, { co: 13 })] : []),
@@ -202,7 +209,7 @@ function noiDungVanBan(vb: VanBanWord): string {
   const tieuDe = giua(vb.tenLoai, { co: 14, dam: true }, { truoc: 18, giuVoiSau: true })
     + vb.trichYeu.split('\n').map((d) => giua(d, { co: 14, dam: true }, { giuVoiSau: true })).join('')
     // Trích yếu hay có dấu nặng ở dòng cuối: kẻ cách thêm 2 pt cho khỏi chạm chữ
-    + doanKe(RONG_CHU, DAI_KE.trichYeu, { can: 'center', co: 4, sau: 6 }, 2 * KE_CACH)
+    + doanKe(rongChu, DAI_KE.trichYeu, { can: 'center', co: 4, sau: 6 }, 2 * KE_CACH)
   // ── Nội dung ──
   const coNd = vb.coNoiDung ?? 14
   const than = vb.doan.map((d0) => {
@@ -219,9 +226,9 @@ function noiDungVanBan(vb: VanBanWord): string {
   const ky = vb.ky.map((d, i) => giua(d, { co: 13, dam: true }, { truoc: i === 0 ? 12 : 0, giuVoiSau: true })).join('')
     + Array.from({ length: 4 }, () => doan('', { co: 13, giuVoiSau: true })).join('')
     + giua(vb.nguoiKy, { co: vb.coNgayKy ?? 13, dam: true })
-  const nua = Math.round(RONG_CHU / 2)
+  const nua = Math.round(rongChu / 2)
 
-  return bang2Cot([COT_TRAI, COT_PHAI], trai, phai) + tieuDe + than + bang2Cot([nua, RONG_CHU - nua], noiNhan, ky)
+  return bang2Cot([cotTrai, cotPhai], trai, phai) + tieuDe + than + bang2Cot([nua, rongChu - nua], noiNhan, ky)
 }
 
 const NS = 'xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" mc:Ignorable="w14 wp14"'
@@ -231,7 +238,7 @@ function cacTep(vb: VanBanWord): Record<string, string> {
   const document = `${XML}<w:document ${NS}><w:body>${noiDungVanBan(vb)}`
     // Đoạn cuối bắt buộc sau bảng chữ ký: cỡ 1 pt để không đẩy bảng chữ ký sang trang sau
     + '<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>'
-    + `<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:pgSz w:w="${A4.rong}" w:h="${A4.cao}"/>`
+    + `<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/>${vb.ngang ? `<w:pgSz w:w="${A4.cao}" w:h="${A4.rong}" w:orient="landscape"/>` : `<w:pgSz w:w="${A4.rong}" w:h="${A4.cao}"/>`}`
     + `<w:pgMar w:top="${vb.leTren != null ? Math.round(vb.leTren * 567) : LE.tren}" w:right="${LE.phai}" w:bottom="${LE.duoi}" w:left="${LE.trai}" w:header="${LE.dauTrang}" w:footer="${LE.chanTrang}" w:gutter="0"/>`
     + `<w:cols w:space="708"/><w:titlePg/><w:docGrid w:linePitch="360"/></w:sectPr></w:body></w:document>`
   // Số trang: giữa lề trên, chữ đứng cỡ 13, không hiện ở trang đầu (titlePg)

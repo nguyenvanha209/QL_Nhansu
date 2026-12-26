@@ -20,6 +20,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { adminDatMatKhau, adminXoaMatKhau } from '@/lib/auth'
 import { logAction } from '@/utils/auditLogger'
 import { soSanhTruong, thuTuTruong } from '@/utils/dinhMuc'
+import TaoTaiKhoanDonViModal from './TaoTaiKhoanDonViModal'
 
 const { Title, Text } = Typography
 
@@ -99,6 +100,7 @@ export default function UserManagePage() {
   const donVis = useMemo(() => allDonVis.filter((d) => d.active).sort(soSanhTruong), [allDonVis])
 
   const [open, setOpen] = useState(false)
+  const [moTaoDonVi, setMoTaoDonVi] = useState(false)
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState<any>(null)
   // Bảng tích chọn quyền; rỗng nghĩa là đang theo đúng mặc định của vai trò
@@ -353,7 +355,10 @@ export default function UserManagePage() {
     <Card>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <Title level={4} style={{ margin: 0 }}>Quản lý tài khoản</Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Tạo tài khoản</Button>
+        <Space wrap>
+          <Button onClick={() => setMoTaoDonVi(true)}>Tạo theo đơn vị</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Tạo tài khoản</Button>
+        </Space>
       </div>
 
       <div className="bang-cuon-ngang" style={{ marginBottom: 12 }}>
@@ -427,6 +432,8 @@ export default function UserManagePage() {
         pagination={{ pageSize: 20 }}
         rowClassName={(r) => !r.active ? 'ant-table-row-disabled' : ''}
       />
+
+      <TaoTaiKhoanDonViModal open={moTaoDonVi} onClose={() => setMoTaoDonVi(false)} />
 
       <Modal
         open={!!dangXoa}

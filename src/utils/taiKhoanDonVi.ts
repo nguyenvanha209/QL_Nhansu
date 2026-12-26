@@ -13,6 +13,13 @@ export function vietTatDonVi(d: Pick<DonVi, 'ma' | 'ten'>): string {
   return /^phòng\s/i.test(d.ten.trim()) && ma.length > 2 && ma.startsWith('p') ? ma.slice(1) : ma
 }
 
+/** Đơn vị theo dõi thêm: Văn phòng trả lương, theo dõi Lãnh đạo HĐND, UBND (anh Hạ xác nhận 26/12/2026) */
+export function donViTheoDoiThem(d: Pick<DonVi, 'ma'>, donVis: Pick<DonVi, 'id' | 'ma' | 'active'>[]): string[] | undefined {
+  if (d.ma !== 'VP') return undefined
+  const them = donVis.filter((x) => x.active && DON_VI_KHONG_TAI_KHOAN.has(x.ma)).map((x) => x.id)
+  return them.length ? them : undefined
+}
+
 const chucDanhDungDau = (ten: string) =>
   /^văn phòng/i.test(ten.trim()) ? 'Chánh Văn phòng' : /^phòng\s/i.test(ten.trim()) ? 'Trưởng phòng' : 'Giám đốc'
 

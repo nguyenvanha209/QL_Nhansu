@@ -21,6 +21,11 @@ export interface User {
   role: UserRole
   donViId: string | null
   /**
+   * Đơn vị theo dõi thêm ngoài đơn vị của tài khoản, cùng khối (VD kế toán Văn phòng theo dõi, trả lương Lãnh đạo HĐND, UBND).
+   * Chỉ quản trị viên gán; máy chủ mở quyền đọc, ghi theo trường này (tools/sql/13).
+   */
+  donViThem?: string[]
+  /**
    * Khối đơn vị được giao phụ trách - chỉ dùng cho tài khoản cấp phường (Cán bộ VHXH, Lãnh đạo Phòng).
    * Bỏ trống = cả ba khối. Máy chủ chặn đọc, ghi hồ sơ ngoài khối (tools/sql/11).
    */

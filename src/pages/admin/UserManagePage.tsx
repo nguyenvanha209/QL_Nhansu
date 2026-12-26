@@ -118,6 +118,10 @@ export default function UserManagePage() {
   const khoiTheoDonVi = useMemo(() => new Map(allDonVis.map((d) => [d.id, khoiCuaLoai(d.loai)])), [allDonVis])
   const khoiCua = (u: Pick<User, 'donViId' | 'role'>): KhoiTaiKhoan =>
     (u.donViId && (u.role === 'HIEU_TRUONG' || u.role === 'CB_TRUONG') ? khoiTheoDonVi.get(u.donViId) ?? 'TRUONG_HOC' : 'CAP_PHUONG')
+  const donViThemDuocChon = (id?: string) => {
+    const khoi = id ? khoiTheoDonVi.get(id) : undefined
+    return khoi && khoi !== 'TRUONG_HOC' ? donVis.filter((d) => d.id !== id && khoiCuaLoai(d.loai) === khoi) : []
+  }
   // Ô chọn đơn vị chia nhóm theo khối; đang xem một khối thì chỉ hiện đơn vị của khối đó
   const donViTheoKhoi = KHOI_DON_VI
     .filter((k) => khoiXem === 'ALL' || khoiXem === 'CAP_PHUONG' || k.key === khoiXem)
@@ -215,9 +219,14 @@ export default function UserManagePage() {
     const khoiChon: KhoiDonVi[] = capPhuong ? (values.khoiPhuTrach ?? []) : []
     const khoiPhuTrach = khoiChon.length && khoiChon.length < KHOI_DON_VI.length ? khoiChon : undefined
 
+    // Theo dõi thêm đơn vị: chỉ tài khoản đơn vị, chỉ đơn vị cùng khối và khác đơn vị của mình
+    const laDonVi = values.role === 'CB_TRUONG' || values.role === 'HIEU_TRUONG'
+    const themChon: string[] = laDonVi ? donViThemDuocChon(values.donViId).map((d) => d.id).filter((id) => values.donViThem?.includes(id)) : []
+    const donViThem = themChon.length ? themChon : undefined
+
     if (editing) {
       updateUser(editing.id, {
-        role: values.role, donViId: values.donViId ?? null, fullName: values.fullName, quyenRieng, khoiPhuTrach,
+        role: values.role, donViId: values.donViId ?? null, fullName: values.fullName, quyenRieng, khoiPhuTrach, donViThem,
       })
       message.success(
         (values.password ? 'Đã cập nhật tài khoản và đặt lại mật khẩu' : 'Đã cập nhật tài khoản')
@@ -226,7 +235,7 @@ export default function UserManagePage() {
     } else {
       addUser({
         username, fullName: values.fullName, role: values.role,
-        donViId: values.donViId ?? null, active: true, quyenRieng, khoiPhuTrach,
+        donViId: values.donViId ?? null, active: true, quyenRieng, khoiPhuTrach, donViThem,
       })
       message.success('Đã tạo tài khoản' + (soRieng ? ` - ${soRieng} quyền tùy chỉnh` : ''))
     }
@@ -310,7 +319,7 @@ export default function UserManagePage() {
     {
       title: 'Phạm vi', dataIndex: 'donViId', key: 'dv',
       render: (id: string | null, r: User) => id
-        ? (donVis.find((d) => d.id === id)?.ten ?? id)
+        ? [id, ...(r.donViThem ?? [])].map((x) => donVis.find((d) => d.id === x)?.ten ?? x).join('; ')
         : r.khoiPhuTrach?.length && r.role !== 'ADMIN'
           ? <Space size={4} wrap>{r.khoiPhuTrach.map((k) => <Tag key={k} style={{ marginInlineEnd: 0 }}>{KHOI_DON_VI.find((x) => x.key === k)?.ten ?? k}</Tag>)}</Space>
           : <Text type="secondary">Toàn phường</Text>,
@@ -563,6 +572,11 @@ export default function UserManagePage() {
           {(selectedRole === 'CB_TRUONG' || selectedRole === 'HIEU_TRUONG') && (
             <Form.Item name="donViId" label="Đơn vị phụ trách" rules={[{ required: true, message: 'Chọn đơn vị' }]} style={{ marginTop: 12 }}>
               <Select options={donViTheoKhoi} placeholder="Chọn đơn vị" showSearch optionFilterProp="label" />
+            </Form.Item>
+          )}
+          {(selectedRole === 'CB_TRUONG' || selectedRole === 'HIEU_TRUONG') && donViThemDuocChon(donViDangChon).length > 0 && (
+            <Form.Item name="donViThem" label="Theo dõi thêm đơn vị" extra="Bỏ trống: chỉ đơn vị phụ trách. VD Văn phòng theo dõi thêm Lãnh đạo HĐND, UBND">
+              <Select mode="multiple" allowClear options={donViThemDuocChon(donViDangChon).map((d) => ({ value: d.id, label: d.ten }))} />
             </Form.Item>
           )}
         </Form>

@@ -19,6 +19,8 @@ import { useChuyenDoiKeToan } from '@/hooks/useChuyenDoiKeToan'
 import { useAuth } from '@/hooks/useAuth'
 import { usePhamVi } from '@/hooks/usePhamVi'
 import { useKhoiStore } from '@/store/khoiStore'
+import { useDonViXemStore } from '@/store/donViXemStore'
+import { useDanhMucStore } from '@/store/danhMucStore'
 import { KHOI_DON_VI } from '@/types/donVi'
 import type { KhoiDonVi } from '@/types/donVi'
 import { useSalaryAlerts } from '@/hooks/useSalaryAlerts'
@@ -87,7 +89,9 @@ const nhanTitle = (ten: string, soCho: number, soTong: number) =>
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false)
-  const { currentUser, logout, scopeDonViId, hasPermission } = useAuth()
+  const { currentUser, logout, scopeDonViId, donViDuocXem, hasPermission } = useAuth()
+  const datDonViXem = useDonViXemStore((s) => s.dat)
+  const tenDonVis = useDanhMucStore((s) => s.donVis)
   const { khoi, cacKhoiDuocXem, trongPhamVi } = usePhamVi()
   const datKhoi = useKhoiStore((s) => s.datKhoi)
   // Tài khoản / khối không có trường học: ẩn các chức năng riêng của trường (quy mô, định mức, thông tin trường)
@@ -348,6 +352,18 @@ export default function AppLayout() {
                 />
               </Tooltip>
             )}
+            {/* Tài khoản được giao theo dõi thêm đơn vị khác (Văn phòng: Lãnh đạo HĐND, UBND) */}
+            {donViDuocXem.length > 1 && (
+              <Select
+                value={scopeDonViId}
+                // Về trang Tổng quan để không còn mở hồ sơ, ô nhập dở của đơn vị cũ
+                onChange={(v) => { navigate('/dashboard'); datDonViXem(v ?? null) }}
+                options={donViDuocXem.map((id) => ({ value: id, label: tenDonVis.find((d) => d.id === id)?.ten ?? id }))}
+                style={{ width: 220 }}
+                aria-label="Đơn vị đang xem"
+                popupMatchSelectWidth={false}
+              />
+            )}
             {!scopeDonViId && cacKhoiDuocXem.length === 1 && (
               <Tag color="blue" style={{ marginInlineEnd: 0 }}>{KHOI_DON_VI.find((k) => k.key === cacKhoiDuocXem[0])?.ten}</Tag>
             )}
@@ -425,7 +441,7 @@ export default function AppLayout() {
           <div className="qlvc-content-fade">
             {/* Trang tải theo nhu cầu: trong lúc tải mã trang vẫn giữ menu, đầu trang */}
             <Suspense fallback={<div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><Spin size="large" /></div>}>
-              <Outlet />
+              <Outlet key={scopeDonViId ?? 'tat-ca'} />
             </Suspense>
           </div>
         </Content>

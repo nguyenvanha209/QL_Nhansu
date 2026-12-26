@@ -26,7 +26,7 @@ async function lamMoiPhienTuMayChu() {
     useAuthStore.setState({ currentUser: null })
     return
   }
-  useAuthStore.setState({ currentUser: { ...cu, role: moi.role, donViId: moi.donViId, quyenRieng: moi.quyenRieng, fullName: moi.fullName, active: moi.active } })
+  useAuthStore.setState({ currentUser: { ...cu, role: moi.role, donViId: moi.donViId, donViThem: moi.donViThem, khoiPhuTrach: moi.khoiPhuTrach, quyenRieng: moi.quyenRieng, fullName: moi.fullName, active: moi.active } })
 }
 
 export default function App() {

@@ -8,7 +8,7 @@ import { logAction } from '@/utils/auditLogger'
 import { ROLE_LABELS } from '@/types/auth'
 import { KHOI_DON_VI, khoiCuaLoai } from '@/types/donVi'
 import type { DonVi } from '@/types/donVi'
-import { DON_VI_KHONG_TAI_KHOAN, taiKhoanCuaDonVi, vietTatDonVi } from '@/utils/taiKhoanDonVi'
+import { DON_VI_KHONG_TAI_KHOAN, donViTheoDoiThem, taiKhoanCuaDonVi, vietTatDonVi } from '@/utils/taiKhoanDonVi'
 
 /** Tạo một lượt tài khoản cho phòng, đơn vị sự nghiệp: 1 người đứng đầu và 2 chuyên viên mỗi đơn vị */
 export default function TaoTaiKhoanDonViModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -34,7 +34,7 @@ export default function TaoTaiKhoanDonViModal({ open, onClose }: { open: boolean
   const daCo = new Set(users.map((u) => u.username.toLowerCase()))
   const dsChon = donVis.filter((d) => chon.includes(d.id))
   const canTao = dsChon.flatMap((d) =>
-    taiKhoanCuaDonVi(d, vietTat(d)).filter((t) => !daCo.has(t.username)).map((t) => ({ ...t, donViId: d.id })))
+    taiKhoanCuaDonVi(d, vietTat(d)).filter((t) => !daCo.has(t.username)).map((t) => ({ ...t, donViId: d.id, donViThem: donViTheoDoiThem(d, allDonVis) })))
   const tatCaVietTat = dsChon.map(vietTat)
   const loiVietTat = tatCaVietTat.some((v) => !/^[a-z0-9]+$/.test(v)) || new Set(tatCaVietTat).size !== tatCaVietTat.length
 
@@ -121,7 +121,7 @@ export default function TaoTaiKhoanDonViModal({ open, onClose }: { open: boolean
       <Alert
         type="info" showIcon style={{ margin: '12px 0' }}
         title={`Vàng: ${ROLE_LABELS.HIEU_TRUONG} (duyệt). Xanh: ${ROLE_LABELS.CB_TRUONG} (nhập, lập hồ sơ).`}
-        description="Mỗi tài khoản chỉ gắn với đơn vị của mình. Tài khoản đã có được bỏ qua, không đổi mật khẩu. Nhắc người dùng đổi mật khẩu ngay sau lần đăng nhập đầu."
+        description="Mỗi tài khoản chỉ gắn với đơn vị của mình; riêng Văn phòng theo dõi thêm Lãnh đạo HĐND, UBND. Tài khoản đã có được bỏ qua, không đổi mật khẩu. Nhắc người dùng đổi mật khẩu ngay sau lần đăng nhập đầu."
       />
       {loiVietTat && <Alert type="error" showIcon style={{ marginBottom: 12 }} title="Viết tắt chỉ gồm chữ thường không dấu và số, không trùng nhau giữa các đơn vị" />}
       <Form layout="vertical">

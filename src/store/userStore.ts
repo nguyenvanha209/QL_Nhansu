@@ -16,6 +16,7 @@ const NHAN_TRUONG_USER: Record<string, string> = {
   fullName: 'Họ và tên',
   role: 'Vai trò',
   donViId: 'Đơn vị phụ trách',
+  donViThem: 'Đơn vị theo dõi thêm',
   active: 'Trạng thái hoạt động',
   quyenRieng: 'Quyền riêng',
 }

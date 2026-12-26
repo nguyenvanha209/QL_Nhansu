@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
-import { Row, Col, Card, Statistic, Table, Tag, Select, Typography, Space, Badge, Segmented } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
+import { Row, Col, Card, Statistic, Table, Tag, Select, Typography, Space, Badge, Segmented, Modal } from 'antd'
 import { TeamOutlined, FileTextOutlined, ClockCircleOutlined, WarningOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, LabelList } from 'recharts'
@@ -8,6 +8,7 @@ import { useDanhMucStore } from '@/store/danhMucStore'
 import { useDeXuatStore } from '@/store/deXuatStore'
 import { useSalaryAlerts } from '@/hooks/useSalaryAlerts'
 import DanhSachNangLuongModal from '@/components/DanhSachNangLuongModal'
+import BangCoCau, { demCoCau } from '@/components/BangCoCau'
 import ViecCanLam from '@/components/ViecCanLam'
 import { usePhamVi } from '@/hooks/usePhamVi'
 import { useAuth } from '@/hooks/useAuth'
@@ -18,10 +19,11 @@ import { formatDate } from '@/utils/helpers'
 import { TRANG_THAI_LABELS, TRANG_THAI_COLORS } from '@/types/deXuat'
 import { isDangCongTac, CHUC_VU_LABELS } from '@/types/vienChuc'
 import { useBoNhiem } from '@/hooks/useBoNhiem'
+import { khoiCuaLoai } from '@/types/donVi'
 import { moTaConLai } from '@/utils/boNhiem'
 import type { TinhTrangBoNhiem } from '@/utils/boNhiem'
 import { TagKeoDai, TagMucBoNhiem } from '@/components/BoNhiemTags'
-import { NHOM_VI_TRI, NGUON_BIEN_CHE, nguonBienChe, nhomViTri, nhomLoaiHinh, nhomViTriTheoKhoi, nhomLoaiHinhTheoKhoi } from '@/utils/nhomViTri'
+import { nhomViTri, nhomLoaiHinh, nhomViTriTheoKhoi, nhomLoaiHinhTheoKhoi } from '@/utils/nhomViTri'
 import type { NguonBienChe, NhomViTri, NhomLoaiHinh } from '@/utils/nhomViTri'
 
 const { Title, Text } = Typography
@@ -72,31 +74,17 @@ export default function DashboardPage() {
     [vienChucs, capHoc, scopeDonViId, loaiTruong, nhomCd],
   )
 
-  const coCau = useMemo(() => {
-    const dem = {} as Record<NhomViTri, Record<NhomLoaiHinh, number>>
-    for (const n of NHOM_VI_TRI) dem[n.key] = { BIEN_CHE: 0, HD_235: 0, HD_TRUONG: 0, HD_KHAC: 0 }
-    for (const x of nhanSu) dem[x.nhom][x.loaiHinh]++
-    return dem
-  }, [nhanSu])
-  // Biên chế tách theo nguồn trả lương: ngân sách, nguồn thu sự nghiệp (chưa ghi nguồn đứng riêng để kế toán bổ sung)
-  const theoNguon = useMemo(() => {
-    const dem = {} as Record<NhomViTri, Record<NguonBienChe, number>>
-    for (const n of NHOM_VI_TRI) dem[n.key] = { NGAN_SACH: 0, SU_NGHIEP: 0, CHUA: 0 }
-    for (const x of nhanSu) if (x.loaiHinh === 'BIEN_CHE') dem[x.nhom][nguonBienChe(x.v)]++
-    return dem
-  }, [nhanSu])
-  const tongNguon = (g: NguonBienChe) => dsNhom.reduce((s, n) => s + theoNguon[n.key][g], 0)
-  const dsNguon = NGUON_BIEN_CHE.filter((g) => g.key !== 'CHUA' || tongNguon('CHUA') > 0)
+  const { coCau, theoNguon } = useMemo(() => demCoCau(nhanSu), [nhanSu])
   const tongNhom = (n: NhomViTri) => dsLoaiHinh.reduce((s, l) => s + coCau[n][l.key], 0)
-  const tongLoaiHinh = (l: NhomLoaiHinh) => dsNhom.reduce((s, n) => s + coCau[n.key][l], 0)
 
   // Mở danh sách hồ sơ đúng ô vừa bấm
-  const moDanhSach = (nhom?: NhomViTri, loaiHinh?: NhomLoaiHinh, nguon?: NguonBienChe) => {
+  const moDanhSach = (nhom?: NhomViTri, loaiHinh?: NhomLoaiHinh, nguon?: NguonBienChe, donViId?: string) => {
     const q = new URLSearchParams()
     if (nhom) q.set('nhom', nhom)
     if (loaiHinh) q.set('loaiHinh', loaiHinh)
     if (nguon) q.set('nguon', nguon)
-    if (capHoc !== 'ALL' && !scopeDonViId) q.set('capHoc', capHoc)
+    if (donViId) q.set('donVi', donViId)
+    else if (capHoc !== 'ALL' && !scopeDonViId) q.set('capHoc', capHoc)
     navigate(`/vien-chuc?${q.toString()}`)
   }
 
@@ -113,7 +101,7 @@ export default function DashboardPage() {
       // Tên ngắn trên trục (MN / TH / THCS) để mỗi trường một dòng; tên đầy đủ hiện khi rê chuột
       const tenDu = dv.ten.replace(/^Trường\s+/i, '')
       const name = tenDu.replace(/^Mầm non\s+/i, 'MN ').replace(/^Tiểu học\s+/i, 'TH ').replace(/^Trung học cơ sở\s+/i, 'THCS ')
-      const row: Record<string, string | number> = { name, tenDu }
+      const row: Record<string, string | number> = { id: dv.id, name, tenDu }
       let total = 0
       for (const n of dsNhom) {
         const c = nhanSu.filter((x) => x.v.donViId === dv.id && x.nhom === n.key).length
@@ -125,6 +113,16 @@ export default function DashboardPage() {
       return row
     }).filter((d) => (d.total as number) > 0)
   }, [donVis, nhanSu, capHoc])
+
+  // Bấm cột của một đơn vị trên biểu đồ: mở bảng cơ cấu nhóm vị trí × loại hình của riêng đơn vị đó
+  const [donViXem, setDonViXem] = useState<string | null>(null)
+  const [moDonVi, setMoDonVi] = useState(false)
+  const dvXem = allDonVis.find((d) => d.id === donViXem)
+  const nhanSuDonVi = useMemo(() => nhanSu.filter((x) => x.v.donViId === donViXem), [nhanSu, donViXem])
+  const chonDonVi = (viTri: unknown) => {
+    const d = viTri == null || viTri === '' ? undefined : bySchoolData[Number(viTri)]
+    if (d) { setDonViXem(String(d.id)); setMoDonVi(true) }
+  }
 
   // Độ rộng trục tên trường theo tên dài nhất (~7px/ký tự ở cỡ 12.5), để tên không xuống dòng
   const doRongTruc = useMemo(() => Math.min(190, Math.max(90, 12 + 7 * Math.max(0, ...bySchoolData.map((d) => String(d.name).length)))), [bySchoolData])
@@ -152,6 +150,21 @@ export default function DashboardPage() {
         </Title>
         <Text type="secondary" style={{ fontSize: 14 }}>{dateStr}</Text>
       </div>
+
+      <Modal
+        open={moDonVi}
+        onCancel={() => setMoDonVi(false)}
+        footer={null}
+        width={900}
+        title={`Cơ cấu nhân sự - ${dvXem?.ten ?? ''} (${nhanSuDonVi.length} người)`}
+      >
+        <BangCoCau
+          nhanSu={nhanSuDonVi}
+          khoi={khoiCuaLoai(dvXem?.loai)}
+          onMo={(nhom, loaiHinh, nguon) => moDanhSach(nhom, loaiHinh, nguon, donViXem ?? undefined)}
+        />
+        <Text type="secondary" style={{ fontSize: 13, display: 'block', marginTop: 8 }}>Bấm vào số để mở danh sách hồ sơ tương ứng.</Text>
+      </Modal>
 
       <ViecCanLam />
 
@@ -246,53 +259,7 @@ export default function DashboardPage() {
       <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
         <Col xs={24} lg={12}>
           <Card title="Bảng cơ cấu: nhóm vị trí × loại hình" size="small" className="chart-card">
-            <Table<{ key: string; ten: string; mau: string }>
-              size="small"
-              pagination={false}
-              bordered
-              scroll={{ x: 600 }}
-              rowKey="key"
-              dataSource={[{ key: 'TONG', ten: 'Tổng cộng', mau: '' }, ...dsNhom.map((n) => ({ key: n.key, ten: n.ten, mau: n.mau }))]}
-              rowClassName={(r) => (r.key === 'TONG' ? 'dash-tong-row' : '')}
-              columns={[
-                {
-                  title: 'Nhóm vị trí', dataIndex: 'ten', key: 'ten', width: 210, onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-                  render: (v: string, r) => r.key === 'TONG'
-                    ? <b>{v}</b>
-                    : <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: r.mau, marginRight: 6 }} />{v}</span>,
-                },
-                ...dsLoaiHinh.map((l) => {
-                  const cot = (key: string, tieuDe: ReactNode, ten: string, dem: (r: { key: string }) => number, nguon?: NguonBienChe) => ({
-                    title: <span title={ten} style={{ whiteSpace: 'nowrap' }}>{tieuDe}</span>, key, align: 'right' as const,
-                    render: (_: unknown, r: { key: string }) => {
-                      const so = dem(r)
-                      if (!so) return <Text type="secondary">-</Text>
-                      const a = <a onClick={() => moDanhSach(r.key === 'TONG' ? undefined : (r.key as NhomViTri), l.key, nguon)}>{so}</a>
-                      return nguon ? a : <b>{a}</b>
-                    },
-                  })
-                  const demLh = (r: { key: string }) => (r.key === 'TONG' ? tongLoaiHinh(l.key) : coCau[r.key as NhomViTri][l.key])
-                  // Biên chế: tách theo nguồn trả lương, thêm cột cộng
-                  if (l.key === 'BIEN_CHE') {
-                    return {
-                      title: l.tenNgan, key: l.key, align: 'center' as const,
-                      children: [
-                        ...dsNguon.map((g) => cot(`BC_${g.key}`, g.tenNgan, g.ten, (r) => (r.key === 'TONG' ? tongNguon(g.key) : theoNguon[r.key as NhomViTri][g.key]), g.key)),
-                        cot(l.key, 'Cộng', 'Tổng biên chế', demLh),
-                      ],
-                    }
-                  }
-                  return { ...cot(l.key, l.tenNgan, l.ten, demLh), render: (_: unknown, r: { key: string }) => { const so = demLh(r); return so ? <a onClick={() => moDanhSach(r.key === 'TONG' ? undefined : (r.key as NhomViTri), l.key)}>{so}</a> : <Text type="secondary">-</Text> } }
-                }),
-                {
-                  title: 'Tổng', key: 'tong', align: 'right' as const,
-                  render: (_: unknown, r: { key: string }) => {
-                    const so = r.key === 'TONG' ? nhanSu.length : tongNhom(r.key as NhomViTri)
-                    return <a onClick={() => moDanhSach(r.key === 'TONG' ? undefined : (r.key as NhomViTri))}><b>{so}</b></a>
-                  },
-                },
-              ]}
-            />
+            <BangCoCau nhanSu={nhanSu} khoi={khoi} onMo={moDanhSach} />
             <Text type="secondary" style={{ fontSize: 13, display: 'block', marginTop: 8 }}>
               Nhân viên chia nhóm theo ô <i>Công việc cụ thể</i>.
             </Text>
@@ -302,7 +269,8 @@ export default function DashboardPage() {
         <Col xs={24} lg={12}>
           <Card title="Nhân sự theo đơn vị" size="small" className="chart-card">
             <ResponsiveContainer width="100%" height={Math.max(260, bySchoolData.length * 30 + 60)}>
-              <BarChart data={bySchoolData} layout="vertical" margin={{ top: 0, right: 36, left: 0, bottom: 0 }}>
+              <BarChart data={bySchoolData} layout="vertical" margin={{ top: 0, right: 36, left: 0, bottom: 0 }}
+                style={{ cursor: 'pointer' }} onClick={(e) => chonDonVi(e?.activeTooltipIndex)}>
                 <XAxis type="number" tick={{ fontSize: 12, fill: '#64748b' }} />
                 <YAxis type="category" dataKey="name" width={doRongTruc} interval={0} tick={{ fontSize: 12.5, fill: '#334155' }} tickLine={false} />
                 <Tooltip
@@ -318,6 +286,8 @@ export default function DashboardPage() {
                     name={n.ten}
                     stackId="nhom"
                     fill={n.mau}
+                    // Bấm thẳng vào cột (điện thoại không rê chuột trước) vẫn mở đúng đơn vị
+                    onClick={(d) => chonDonVi(bySchoolData.findIndex((x) => x.id === (d as { payload?: { id?: string } })?.payload?.id))}
                     radius={i === dsNhom.length - 1 ? [0, 3, 3, 0] : undefined}
                   />
                 ))}
@@ -328,6 +298,7 @@ export default function DashboardPage() {
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
+            <Text type="secondary" style={{ fontSize: 13, display: 'block', marginTop: 4 }}>Bấm vào cột của đơn vị để xem bảng cơ cấu chi tiết.</Text>
           </Card>
         </Col>
       </Row>

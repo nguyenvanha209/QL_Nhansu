@@ -112,6 +112,11 @@ export interface VienChuc {
   trinhDoChuyenMon?: string
   nhiemVuChinh?: string
   trinhDoKhac?: string
+  /** Bốn mục dưới chỉ khai ở khối Cơ quan UBND phường, Đơn vị sự nghiệp - danh sách giá trị ở utils/trinhDoCanBo.ts */
+  lyLuanChinhTri?: string
+  quanLyNhaNuoc?: string
+  tinHoc?: string
+  ngoaiNgu?: string
   laDangVien?: boolean
   /** Mốc hưởng phụ cấp thâm niên - căn cứ đề xuất nâng 1%/năm ở kỳ sau (chỉ CBQL và giáo viên) */
   mocHuongPctn?: string

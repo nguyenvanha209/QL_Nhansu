@@ -13,6 +13,8 @@ import type { TrangThaiCongTac } from '@/types/vienChuc'
 import ImportVienChucModal, { ExportExcelButton } from './ImportVienChucModal'
 import { NHOM_VI_TRI, NHOM_LOAI_HINH, NGUON_BIEN_CHE, nguonBienChe, nhomViTri, nhomLoaiHinh } from '@/utils/nhomViTri'
 import { soSanhTruong, thuTuTruong } from '@/utils/dinhMuc'
+import { laTruongHoc } from '@/types/donVi'
+import { CHUA_KHAI, COT_TRINH_DO, locTrinhDo, tenTrinhDo } from '@/utils/trinhDoCanBo'
 
 const TRANG_THAI_COLORS: Record<TrangThaiCongTac, string> = {
   DANG_LAM_VIEC: 'green',
@@ -42,15 +44,15 @@ export default function VienChucListPage() {
   const vtvls = useDanhMucStore((s) => s.vtvls)
 
   const [search, setSearch] = useState('')
-  const [filterDonVi, setFilterDonVi] = useState<string | undefined>(scopeDonViId ?? undefined)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [filterDonVi, setFilterDonVi] = useState<string | undefined>(scopeDonViId ?? searchParams.get('donVi') ?? undefined)
   // Đổi khối ở đầu trang mà đơn vị đang chọn không thuộc khối mới → bỏ chọn đơn vị ngoài khối
   useEffect(() => { if (filterDonVi && !trongPhamVi(filterDonVi)) setFilterDonVi(undefined) }, [filterDonVi, trongPhamVi])
   const [filterLoai, setFilterLoai] = useState<string | undefined>()
   // Mặc định chỉ hiện người đang công tác; hồ sơ Chuyển đi / Nghỉ hưu / Thôi việc xem qua bộ lọc
   const [filterTrangThai, setFilterTrangThai] = useState<string>(LOC_DANG_CONG_TAC)
   const [importOpen, setImportOpen] = useState(false)
-  // Bộ lọc mở từ Bảng cơ cấu trên Tổng quan: ?nhom=…&loaiHinh=…&capHoc=…
-  const [searchParams, setSearchParams] = useSearchParams()
+  // Bộ lọc mở từ Bảng cơ cấu trên Tổng quan: ?nhom=…&loaiHinh=…&capHoc=…&donVi=…
   const locNhom = searchParams.get('nhom')
   const locLoaiHinh = searchParams.get('loaiHinh')
   const locCapHoc = searchParams.get('capHoc')
@@ -80,6 +82,23 @@ export default function VienChucListPage() {
   const dvNameMap = useMemo(() => new Map(donVis.map((d) => [d.id, d.ten])), [donVis])
   const thuTu = useMemo(() => thuTuTruong(allDonVis), [allDonVis])
   const cdNameMap = useMemo(() => new Map(chucDanhs.map((c) => [c.id, c.ten])), [chucDanhs])
+
+  // Cơ quan UBND phường, đơn vị sự nghiệp: thêm cột trình độ, lọc được ngay ở tiêu đề cột
+  const loaiDvLoc = filterDonVi ? loaiTruong.get(filterDonVi) : undefined
+  const coCotTrinhDo = loaiDvLoc ? !laTruongHoc(loaiDvLoc) : !!khoi && khoi !== 'TRUONG_HOC'
+  const cotTrinhDo = !coCotTrinhDo ? [] : [
+    { title: 'Trình độ chuyên môn', dataIndex: 'trinhDoChuyenMon', key: 'tdcm', width: 260, render: (v?: string) => v || '-' },
+    ...COT_TRINH_DO.map((c) => ({
+      title: c.ten, dataIndex: c.key, key: c.key, width: c.rong + 20,
+      render: (v?: string) => tenTrinhDo(c.key, v) || <Typography.Text type="secondary">-</Typography.Text>,
+      filters: locTrinhDo(c.key, data),
+      onFilter: (g: unknown, r: any) => (g === CHUA_KHAI ? !r[c.key] : r[c.key] === g),
+      sorter: (a: any, b: any) => {
+        const vt = (x?: string) => (x ? (c.ds ? c.ds.findIndex((d) => d.key === x) + 1 : 1) : 0)
+        return vt(a[c.key]) - vt(b[c.key]) || (a[c.key] ?? '').localeCompare(b[c.key] ?? '', 'vi')
+      },
+    })),
+  ]
 
   const columns = [
     {
@@ -124,10 +143,11 @@ export default function VienChucListPage() {
       sorter: (a: any, b: any) => a.loaiLaoDong.localeCompare(b.loaiLaoDong),
     },
     {
-      title: 'VTVL', dataIndex: 'vtvl', key: 'vtvl', width: 130,
+      title: 'VTVL', dataIndex: 'vtvl', key: 'vtvl', width: coCotTrinhDo ? 175 : 130,
       render: (v?: string) => v ? <Tag color={v === 'CBQL' ? 'gold' : v === 'GIAO_VIEN' ? 'blue' : 'default'}>{vtvls.find((x) => x.ma === v)?.ten ?? VTVL_LABELS[v as keyof typeof VTVL_LABELS] ?? v}</Tag> : '-',
       sorter: (a: any, b: any) => (a.vtvl ?? '').localeCompare(b.vtvl ?? ''),
     },
+    ...cotTrinhDo,
     {
       title: 'Trạng thái', dataIndex: 'trangThai', key: 'trangThai', width: 140,
       render: (v?: TrangThaiCongTac) => {
@@ -234,7 +254,7 @@ export default function VienChucListPage() {
         columns={columns}
         rowKey="id"
         size="small"
-        scroll={{ x: 1555, y: 'calc(100vh - 290px)' }}
+        scroll={{ x: 1555 + (coCotTrinhDo ? 45 : 0) + cotTrinhDo.reduce((s, c) => s + c.width, 0), y: 'calc(100vh - 290px)' }}
         pagination={{ pageSize: 50, showSizeChanger: true, pageSizeOptions: [20, 50, 100], showTotal: (t) => `Tổng ${t} bản ghi` }}
       />
 

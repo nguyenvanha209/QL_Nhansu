@@ -134,6 +134,12 @@ thead.tieu-de-ghim > tr:last-child > th { box-shadow: 0 2px 4px rgba(15, 23, 42,
 }
 
 /* ── Dashboard chart card ────────────────────────────────────── */
+/* Bấm chuột vào biểu đồ không để lại khung viền đen của trình duyệt */
+.chart-card .recharts-wrapper *:focus:not(:focus-visible),
+.chart-card .recharts-surface:focus {
+  outline: none;
+}
+
 .chart-card .ant-card-head {
   border-bottom: none;
   padding-bottom: 0;

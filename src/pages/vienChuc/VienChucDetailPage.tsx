@@ -23,6 +23,8 @@ import { CONG_VIEC_LABELS } from '@/utils/nhomViTri'
 import { dangBaoLuuPccv, dangTinhTheoBaoLuu, tenHienThiLoaiPhuCap, TEN_PCCV_BAO_LUU } from '@/utils/baoLuuPccv'
 import { chonBanDangHuong, nhomTheoLoai } from '@/utils/phuCapDangHuong'
 import { useUserStore } from '@/store/userStore'
+import { laTruongHoc } from '@/types/donVi'
+import { COT_TRINH_DO, tenTrinhDo } from '@/utils/trinhDoCanBo'
 
 const { Title, Text } = Typography
 
@@ -290,6 +292,9 @@ export default function VienChucDetailPage() {
                 <Descriptions.Item label="Trình độ chuyên môn nghiệp vụ">{vc.trinhDoChuyenMon ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="Nhiệm vụ chính">{vc.nhiemVuChinh ?? '-'}</Descriptions.Item>
                 <Descriptions.Item label="Trình độ khác">{vc.trinhDoKhac ?? '-'}</Descriptions.Item>
+                {donVi && !laTruongHoc(donVi.loai) && COT_TRINH_DO.map((c) => (
+                  <Descriptions.Item key={c.key} label={c.ten}>{tenTrinhDo(c.key, vc[c.key]) || '-'}</Descriptions.Item>
+                ))}
                 {coPhuCapThamNien(vc.vtvl) && (
                   <Descriptions.Item label="Phụ cấp thâm niên">{pcTn ? `${String(pcTn.giaTri).replace('.', ',')}%` : 'Chưa hưởng'}</Descriptions.Item>
                 )}

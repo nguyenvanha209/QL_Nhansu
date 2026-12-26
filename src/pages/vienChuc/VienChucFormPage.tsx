@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import {
   Card, Form, Input, Select, DatePicker, Button, Row, Col,
   Space, Typography, Divider, InputNumber, Alert, App, Tag, Switch, Tooltip, Result, Checkbox,
+  AutoComplete,
 } from 'antd'
 import { ArrowLeftOutlined, SaveOutlined, PlusOutlined, MinusCircleOutlined, LockOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
@@ -16,6 +17,7 @@ import { chucDanhHopLeVoiVtvl } from '@/utils/vtvlRules'
 import type { ChucVu, LoaiLaoDong, HinhThucLuong } from '@/types/vienChuc'
 import { getPhuCapChucVuHeSo, HANG_TRUONG_LABELS, hangTruongTheoNamHoc, moTaHang, heSoPccvKhongHang } from '@/utils/hangTruong'
 import { khoiCuaLoai, laTruongHoc } from '@/types/donVi'
+import { COT_TRINH_DO } from '@/utils/trinhDoCanBo'
 import { apDungChoKhoi, khoiChucDanh, khoiChucVu, khoiVtvl, khoiPhuCap } from '@/utils/khoiDanhMuc'
 import { namHocHienHanh, soSanhTruong } from '@/utils/dinhMuc'
 import type { LoaiDonVi } from '@/types/donVi'
@@ -441,8 +443,8 @@ export default function VienChucFormPage() {
       hinhThucLuong: vc.hinhThucLuong ?? 'HE_SO',
       trangThai: vc.trangThai ?? 'DANG_LAM_VIEC',
       ngaySinh: dayjs(vc.ngaySinh),
-      ngayVaoNganh: dayjs(vc.ngayVaoNganh),
-      ngayVaoDonVi: dayjs(vc.ngayVaoDonVi),
+      ngayVaoNganh: vc.ngayVaoNganh ? dayjs(vc.ngayVaoNganh) : undefined,
+      ngayVaoDonVi: vc.ngayVaoDonVi ? dayjs(vc.ngayVaoDonVi) : undefined,
       ngayHetTapSu: vc.ngayHetTapSu ? dayjs(vc.ngayHetTapSu) : undefined,
       ngayVaoBienChe: vc.ngayVaoBienChe ? dayjs(vc.ngayVaoBienChe) : undefined,
       batDauBhxhGd: vc.batDauBhxhGd ? dayjs(`${vc.batDauBhxhGd}-01`) : undefined,
@@ -1224,9 +1226,19 @@ export default function VienChucFormPage() {
           </Col>
           <Col xs={24} sm={12} md={8}>
             <Form.Item name="trinhDoKhac" label="Trình độ khác">
-              <Input placeholder="VD: Chuyên môn khác, tin học, ngoại ngữ, LLCT..." />
+              <Input placeholder={laTruongForm ? 'VD: Chuyên môn khác, tin học, ngoại ngữ, LLCT...' : 'VD: Chứng chỉ, bồi dưỡng khác'} />
             </Form.Item>
           </Col>
+          {/* Cơ quan, đơn vị sự nghiệp: khai riêng từng mục để thống kê */}
+          {!laTruongForm && COT_TRINH_DO.map((c) => (
+            <Col key={c.key} xs={24} sm={12} md={6}>
+              <Form.Item name={c.key} label={c.ten}>
+                {c.ds
+                  ? <Select allowClear placeholder="Chưa khai" options={c.ds.map((x) => ({ value: x.key, label: x.ten }))} />
+                  : <AutoComplete allowClear placeholder="Chọn hoặc gõ" options={c.goiY?.map((x) => ({ value: x }))} />}
+              </Form.Item>
+            </Col>
+          ))}
         </Row>
 
         {/* ── Lương & Phụ cấp ── */}

@@ -36,6 +36,9 @@ import type { ChucDanhNgheNghiep, LoaiPhuCap } from '@/types/danhMuc'
 import { lamMoiNgay } from '@/lib/supabase'
 import { chonBanDangHuong, hoPhuCap } from '@/utils/phuCapDangHuong'
 import type { DonVi } from '@/types/donVi'
+import { laTruongHoc } from '@/types/donVi'
+import { COT_TRINH_DO, docTrinhDo, tenTrinhDo } from '@/utils/trinhDoCanBo'
+import type { TruongTrinhDo } from '@/utils/trinhDoCanBo'
 
 const { Text, Title } = Typography
 const { Dragger } = Upload
@@ -243,6 +246,7 @@ const FIELD_LABELS: Partial<Record<keyof VienChuc, string>> = {
   nguonKinhPhi: 'Nguồn kinh phí', laDangVien: 'Đảng viên',
   trinhDoChuyenMon: 'Trình độ CM', ghiChu: 'Ghi chú', congViec: 'Công việc cụ thể',
   hinhThucLuong: 'Hình thức lương', mucLuongTien: 'Mức lương theo tiền',
+  ...Object.fromEntries(COT_TRINH_DO.map((c) => [c.key, c.ten])),
 }
 
 function displayValue(field: keyof VienChuc, val: unknown, chucDanhs: ChucDanhNgheNghiep[]): string {
@@ -257,6 +261,7 @@ function displayValue(field: keyof VienChuc, val: unknown, chucDanhs: ChucDanhNg
     case 'laDangVien':   return val ? 'Có' : 'Không'
     case 'congViec':     return CONG_VIEC_LABELS[val as keyof typeof CONG_VIEC_LABELS] ?? String(val)
     case 'hinhThucLuong': return HINH_THUC_LUONG_LABELS[val as keyof typeof HINH_THUC_LUONG_LABELS] ?? String(val)
+    case 'lyLuanChinhTri': case 'quanLyNhaNuoc': return tenTrinhDo(field as TruongTrinhDo, String(val))
     case 'mucLuongTien': return `${Number(val).toLocaleString('vi-VN')} đ`
     case 'ngaySinh': case 'ngayVaoNganh': case 'ngayVaoDonVi':
     case 'ngayVaoBienChe': case 'thoiHanHopDong': return formatDate(String(val))
@@ -274,6 +279,9 @@ export function exportVienChucTemplate(
   phuCaps: PhuCapVienChuc[],
   loaiPhuCaps: LoaiPhuCap[],
 ) {
+  // Có người của cơ quan, đơn vị sự nghiệp thì thêm 4 cột trình độ ở cuối; file của trường giữ nguyên
+  const loaiDv = new Map(donVis.map((d) => [d.id, d.loai]))
+  const coTrinhDo = vienChucs.some((v) => loaiDv.has(v.donViId) && !laTruongHoc(loaiDv.get(v.donViId)))
   const rows = vienChucs.map((vc) => {
     const { snapshot: s, heSoRec } = readLuong(vc.id, heSos, phuCaps, loaiPhuCaps)
     return {
@@ -316,6 +324,7 @@ export function exportVienChucTemplate(
       [COL.PC_UD]:           s.ud || '',
       [COL.HE_SO_BAO_LUU]:   heSoRec?.heSoBaoLuu || '',
       [COL.GHI_CHU]:         vc.ghiChu ?? '',
+      ...(coTrinhDo ? Object.fromEntries(COT_TRINH_DO.map((c) => [c.ten, tenTrinhDo(c.key, vc[c.key])])) : {}),
     }
   })
 
@@ -330,6 +339,7 @@ export function exportVienChucTemplate(
     { wch: 15 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 16 },
     { wch: 14 },
     { wch: 34 },
+    ...(coTrinhDo ? COT_TRINH_DO.map(() => ({ wch: 22 })) : []),
   ].map((c) => c.wch)
 
   return xuatExcelA4(`HoSo_VienChuc_${dayjs().format('YYYYMMDD_HHmm')}`, [
@@ -475,6 +485,13 @@ export default function ImportVienChucModal({ open, onClose }: Props) {
           check('email',            str(row[COL.EMAIL]) || undefined)
           check('trinhDoChuyenMon', str(row[COL.TRINH_DO]) || undefined)
           check('ghiChu',           str(row[COL.GHI_CHU]) || undefined)
+          for (const c of COT_TRINH_DO) {
+            if (!(c.ten in row)) continue
+            const chu = str(row[c.ten])
+            const moi = docTrinhDo(c.key, chu)
+            if (chu && !moi) warns.push(`Dòng ${i + 2} (${vc.ho} ${vc.ten}): "${c.ten}" không nhận ra "${chu}" - giữ nguyên giá trị cũ`)
+            else check(c.key, moi)
+          }
 
           const gt = str(row[COL.GIOI_TINH]).toLowerCase()
           if (gt === 'nam') check('gioiTinh', 'NAM')

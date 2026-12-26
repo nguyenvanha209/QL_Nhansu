@@ -11,6 +11,8 @@ import { useSalaryAlerts } from '@/hooks/useSalaryAlerts'
 import { exportToExcel } from '@/utils/exportExcel'
 import { exportToPdf } from '@/utils/exportPdf'
 import { formatDate } from '@/utils/helpers'
+import { laTruongHoc } from '@/types/donVi'
+import ThongKeTrinhDoTab from './ThongKeTrinhDoTab'
 import { LOAI_LAO_DONG_LABELS, loaiLaoDongTheoKhoi, isDangCongTac, nhanLuongTheoTien } from '@/types/vienChuc'
 
 const { Title } = Typography
@@ -33,14 +35,19 @@ export default function BaoCaoPage() {
     const ob = ({ MAM_NON: 1, TIEU_HOC: 2, THCS: 3, OTHER: 4 } as Record<string, number>)[b.loai] ?? 4
     if (oa !== ob) return oa - ob
     return a.ten.localeCompare(b.ten, 'vi')
-  }), [allDonVis])
+  }), [allDonVis, trongPhamVi])
   const chucDanhs = useDanhMucStore((s) => s.chucDanhs)
   const heSoLuongs = useLuongStore((s) => s.heSoLuongs)
-  const salaryAlerts = useSalaryAlerts(scopeDonViId, 90)
+  const tatCaCanhBao = useSalaryAlerts(scopeDonViId, 90)
+  const salaryAlerts = useMemo(() => tatCaCanhBao.filter((a) => trongPhamVi(a.donViId)), [tatCaCanhBao, trongPhamVi])
 
   const filtered = useMemo(() => vienChucs.filter((v) =>
     (!filterDonVi || v.donViId === filterDonVi) && (!filterLoai || v.loaiLaoDong === filterLoai),
   ), [vienChucs, filterDonVi, filterLoai])
+
+  // Thống kê trình độ LLCT, QLNN, tin học, ngoại ngữ: chỉ cơ quan UBND phường và đơn vị sự nghiệp
+  const donViNgoaiTruong = useMemo(() => donVis.filter((d) => !laTruongHoc(d.loai)), [donVis])
+  const vcNgoaiTruong = useMemo(() => { const ids = new Set(donViNgoaiTruong.map((d) => d.id)); return filtered.filter((v) => ids.has(v.donViId)) }, [filtered, donViNgoaiTruong])
 
   const enriched = useMemo(() => filtered.map((vc) => {
     const dv = donVis.find((d) => d.id === vc.donViId)
@@ -163,6 +170,10 @@ export default function BaoCaoPage() {
             </Row>
           ),
         },
+        ...(khoi !== 'TRUONG_HOC' && vcNgoaiTruong.length ? [{
+          key: 'trinh-do', label: 'Trình độ LLCT, QLNN, tin học, ngoại ngữ',
+          children: <ThongKeTrinhDoTab vienChucs={vcNgoaiTruong} donVis={donViNgoaiTruong} />,
+        }] : []),
       ]} />
     </Card>
   )

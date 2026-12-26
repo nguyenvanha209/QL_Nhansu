@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { mucThucHuong } from '@/utils/mucPhuCap'
 import { Table, Card, Typography, Tag, Input, Select, Space } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
 import { useLuongStore } from '@/store/luongStore'
@@ -34,7 +35,7 @@ export default function PhuCapPage() {
         const vc = vienChucs.find((v) => v.id === p.vienChucId)
         const dv = donVis.find((d) => d.id === vc?.donViId)
         const lpc = loaiPhuCaps.find((l) => l.id === p.loaiPhuCapId)
-        const giaTri = p.giaTri > 0 ? p.giaTri : (lpc?.giaTri ?? 0)
+        const giaTri = mucThucHuong(p, lpc)
         return {
           ...p, giaTri, hoTen: vc ? `${vc.ho} ${vc.ten}` : '', donViId: vc?.donViId ?? '',
           donViTen: dv?.ten ?? '', loaiPhuCapTen: lpc?.ten ?? '', loaiCongThuc: lpc?.loaiCongThuc,

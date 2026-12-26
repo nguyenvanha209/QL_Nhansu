@@ -1,4 +1,5 @@
 import { pctnDangHuong } from '@/utils/mocPctn'
+import { mucThucHuong } from '@/utils/mucPhuCap'
 import { moTaLanNang } from '@/utils/nangTruocHan'
 import { useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
@@ -113,7 +114,7 @@ export default function VienChucDetailPage() {
   const mucPhuCap = (r: Pick<PhuCapVienChuc, 'loaiPhuCapId' | 'giaTri'>) => {
     const lpc = loaiPhuCaps.find((l) => l.id === r.loaiPhuCapId)
     if (!lpc) return ''
-    const giaTri = r.giaTri > 0 ? r.giaTri : lpc.giaTri
+    const giaTri = mucThucHuong(r, lpc)
     if (lpc.loaiCongThuc === 'TIEN_MAT') return `${giaTri.toLocaleString()}đ`
     if (lpc.loaiCongThuc === 'HE_SO') return `+${giaTri}`
     return `${giaTri}%`

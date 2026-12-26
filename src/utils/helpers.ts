@@ -53,9 +53,13 @@ export function vietHoaDauTu(s?: string): string {
 }
 
 // ── Thứ tự hiển thị danh sách viên chức: CBQL → Giáo viên → Nhân viên ──
-const VTVL_ORDER: Record<string, number> = { CBQL: 1, GIAO_VIEN: 2, NHAN_VIEN: 3 }
+const VTVL_ORDER: Record<string, number> = { CBQL: 1, GIAO_VIEN: 2, NHAN_VIEN: 3, LANH_DAO_QL: 1, CHUYEN_MON_NV: 2, HO_TRO_PV: 3 }
 const NHOM_ORDER: Record<string, number> = { QUAN_LY: 1, GIAO_VIEN: 2, NHAN_VIEN: 3 }
-const CHUC_VU_ORDER: Record<string, number> = { HT: 1, 'P.HT': 2, TTCM: 3, TPCM: 4 }
+const CHUC_VU_ORDER: Record<string, number> = {
+  HT: 1, 'P.HT': 2, TTCM: 3, TPCM: 4,
+  CT_HDND: 1, 'P.CT_HDND': 2, TB_HDND: 3, 'P.TB_HDND': 4, CT_UBND: 5, 'P.CT_UBND': 6,
+  TRP: 1, CVP: 1, GD: 1, 'P.TRP': 2, 'P.CVP': 2, 'P.GD': 2,
+}
 
 /** Hồ sơ cũ chưa gán VTVL thì suy từ nhóm ngạch/hạng đang xếp. */
 export function thuTuVtvl(vtvl?: string, nhomChucDanh?: string): number {

@@ -33,7 +33,7 @@ export interface DuLieuHoSo {
 
 /** Một dòng từ hồ sơ: lương, phụ cấp đang hưởng (cùng cách tính Bảng tổng hợp lương) */
 export function dongTuHoSo(v: VienChuc, d: DuLieuHoSo, nam: number, ky: KyDangKy, tuNgay?: string): DongBaoTangGiam {
-  const r = buildRow(1, v, d.heSos, d.phuCaps, d.loaiPhuCaps, d.chucDanhs)
+  const r = buildRow(1, v, d.heSos, d.phuCaps, d.loaiPhuCaps, d.chucDanhs, khoangKyDangKy(nam, ky).tu)
   const nen = r.tongHSLC + r.pcCV
   return {
     vienChucId: v.id,

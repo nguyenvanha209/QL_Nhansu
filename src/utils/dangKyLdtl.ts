@@ -38,7 +38,7 @@ export function lapDongDangKy(d: DuLieuLapDangKy): DongDangKy[] {
     .filter((v) => duocTinhSoLieu(v) && v.donViId === d.donViId)
     .sort((a, b) => Number(IS_BIEN_CHE[b.loaiLaoDong] ?? false) - Number(IS_BIEN_CHE[a.loaiLaoDong] ?? false) || theoVtvl(a, b))
   return ds.map((v, i) => {
-    const r = buildRow(i + 1, v, d.heSos, d.phuCaps, d.loaiPhuCaps, d.chucDanhs)
+    const r = buildRow(i + 1, v, d.heSos, d.phuCaps, d.loaiPhuCaps, d.chucDanhs, tu)
     const ghiChu: string[] = []
     if (v.ngaySinh && v.gioiTinh) {
       const huu = calcPensionStartDate(v.ngaySinh, v.gioiTinh)

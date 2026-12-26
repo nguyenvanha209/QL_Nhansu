@@ -5,6 +5,7 @@ import { CHUC_VU_LABELS, nhanLuongTheoTien } from '@/types/vienChuc'
 import { formatDate } from '@/utils/helpers'
 import { pccvThucHuong, dangBaoLuuPccv } from '@/utils/baoLuuPccv'
 import { chonBanDangHuong } from '@/utils/phuCapDangHuong'
+import { mucThucHuong } from '@/utils/mucPhuCap'
 
 // Hệ số lương, phụ cấp đang hưởng của một người - dùng chung cho Bảng tổng hợp lương và Đăng ký lao động tiền lương
 
@@ -58,6 +59,8 @@ export function buildRow(
   phuCaps: PhuCapVienChuc[],
   loaiPhuCaps: LoaiPhuCap[],
   chucDanhs: ChucDanhNgheNghiep[],
+  /** Ngày xét tỷ lệ của phụ cấp có mức theo thời gian (PC công vụ); mặc định hôm nay */
+  ngay?: string,
 ): RowData {
   // Lương theo mức tiền: không tính theo bậc, hệ số (kể cả khi còn sót bản ghi hệ số cũ)
   const theoTien = nhanLuongTheoTien(vc)
@@ -71,7 +74,7 @@ export function buildRow(
   const byMa = (ma: string) => {
     const loai = loaiPhuCaps.find((l) => l.ma === ma)
     const rec = loai ? chonBanDangHuong(mine.filter((p) => p.loaiPhuCapId === loai.id)) : undefined
-    const val = rec ? (rec.giaTri > 0 ? rec.giaTri : loai?.giaTri ?? 0) : 0
+    const val = mucThucHuong(rec, loai, ngay)
     return { loai, rec, val }
   }
 

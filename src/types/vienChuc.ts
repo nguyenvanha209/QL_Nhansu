@@ -1,5 +1,6 @@
 import type { KhoiDonVi } from './donVi'
 export type LoaiLaoDong =
+  | 'CAN_BO'
   | 'CONG_CHUC'
   | 'VIEN_CHUC'
   | 'TAP_SU'
@@ -163,6 +164,7 @@ export interface VienChuc {
 }
 
 export const LOAI_LAO_DONG_LABELS: Record<LoaiLaoDong, string> = {
+  CAN_BO: 'Cán bộ',
   CONG_CHUC: 'Công chức',
   VIEN_CHUC: 'Viên chức biên chế',
   TAP_SU: 'Viên chức tập sự',
@@ -179,15 +181,18 @@ export const LOAI_LAO_DONG_LABELS: Record<LoaiLaoDong, string> = {
  * và tập sự (không khai riêng). Nhãn đầy đủ vẫn giữ trong LOAI_LAO_DONG_LABELS để hiển thị hồ sơ cũ.
  */
 export const LOAI_LAO_DONG_DANG_DUNG: LoaiLaoDong[] = [
-  'CONG_CHUC', 'VIEN_CHUC', 'HOP_DONG_XDT', 'HOP_DONG_235', 'HOP_DONG_TRUONG', 'THINH_GIANG', 'KHAC',
+  'CAN_BO', 'CONG_CHUC', 'VIEN_CHUC', 'HOP_DONG_XDT', 'HOP_DONG_235', 'HOP_DONG_TRUONG', 'THINH_GIANG', 'KHAC',
 ]
 
-/** Loại hình dùng được ở từng khối đơn vị: phòng chuyên môn có công chức và hợp đồng; trường, ĐVSN không có công chức */
+/**
+ * Loại hình dùng được ở từng khối đơn vị: cơ quan có công chức, cán bộ (lãnh đạo HĐND, UBND) và hợp đồng; trường không có
+ * công chức; ĐVSN chủ yếu là viên chức, công chức chỉ khi có quyết định (anh Hạ chốt 26/12/2026)
+ */
 export function loaiLaoDongTheoKhoi(khoi?: KhoiDonVi): LoaiLaoDong[] {
   if (!khoi) return LOAI_LAO_DONG_DANG_DUNG
-  if (khoi === 'CO_QUAN') return ['CONG_CHUC', 'HOP_DONG_235', 'KHAC']
-  if (khoi === 'DVSN') return ['VIEN_CHUC', 'HOP_DONG_XDT', 'HOP_DONG_235', 'KHAC']
-  return LOAI_LAO_DONG_DANG_DUNG.filter((l) => l !== 'CONG_CHUC')
+  if (khoi === 'CO_QUAN') return ['CONG_CHUC', 'CAN_BO', 'HOP_DONG_235', 'KHAC']
+  if (khoi === 'DVSN') return ['VIEN_CHUC', 'CONG_CHUC', 'HOP_DONG_XDT', 'HOP_DONG_235', 'KHAC']
+  return LOAI_LAO_DONG_DANG_DUNG.filter((l) => l !== 'CONG_CHUC' && l !== 'CAN_BO')
 }
 export const LOAI_LAO_DONG_OPTIONS = LOAI_LAO_DONG_DANG_DUNG.map((k) => ({ value: k, label: LOAI_LAO_DONG_LABELS[k] }))
 
@@ -202,13 +207,24 @@ export const CHUC_VU_LABELS: Record<string, string> = {
   'P.CVP': 'Phó Chánh Văn phòng',
   GD: 'Giám đốc',
   'P.GD': 'Phó Giám đốc',
+  CT_HDND: 'Chủ tịch HĐND',
+  'P.CT_HDND': 'Phó Chủ tịch HĐND',
+  TB_HDND: 'Trưởng ban HĐND',
+  'P.TB_HDND': 'Phó Trưởng ban HĐND',
+  CT_UBND: 'Chủ tịch UBND',
+  'P.CT_UBND': 'Phó Chủ tịch UBND',
 }
 
-const CHUC_VU_QL = new Set(['HT', 'P.HT', 'TRP', 'P.TRP', 'CVP', 'P.CVP', 'GD', 'P.GD'])
+/** Lãnh đạo HĐND, UBND phường - giữ chức vụ theo nhiệm kỳ HĐND (không theo dõi bổ nhiệm 5 năm như cấp phòng) */
+export const CHUC_VU_HDND_UBND = ['CT_HDND', 'P.CT_HDND', 'TB_HDND', 'P.TB_HDND', 'CT_UBND', 'P.CT_UBND']
+/** Lãnh đạo, quản lý cấp phòng, trung tâm, đơn vị sự nghiệp thuộc UBND phường */
+export const CHUC_VU_CAP_PHONG = ['TRP', 'P.TRP', 'CVP', 'P.CVP', 'GD', 'P.GD']
+const CHUC_VU_QL = new Set(['HT', 'P.HT', ...CHUC_VU_CAP_PHONG, ...CHUC_VU_HDND_UBND])
 /** Viên chức giữ chức vụ lãnh đạo, quản lý (không gồm tổ trưởng, tổ phó) */
 export const laLanhDaoQuanLy = (vc?: Pick<VienChuc, 'chucVu'>) => !!vc?.chucVu && CHUC_VU_QL.has(vc.chucVu)
 
 export const IS_BIEN_CHE: Record<LoaiLaoDong, boolean> = {
+  CAN_BO: true,
   CONG_CHUC: true,
   VIEN_CHUC: true,
   TAP_SU: true,
@@ -269,9 +285,9 @@ export const HINH_THUC_LUONG_LABELS: Record<HinhThucLuong, string> = {
   TIEN: 'Theo mức tiền (VNĐ/tháng)',
 }
 
-/** Công chức, viên chức biên chế (kể cả tập sự): lương luôn theo ngạch, bậc */
+/** Cán bộ, công chức, viên chức biên chế (kể cả tập sự): lương luôn theo ngạch, bậc */
 export function laVienChucBienChe(loai?: LoaiLaoDong): boolean {
-  return loai === 'VIEN_CHUC' || loai === 'TAP_SU' || loai === 'CONG_CHUC'
+  return loai === 'VIEN_CHUC' || loai === 'TAP_SU' || loai === 'CONG_CHUC' || loai === 'CAN_BO'
 }
 
 /** Mọi loại hình trừ viên chức biên chế đều được chọn nhận lương theo mức tiền thay vì bậc/hệ số */

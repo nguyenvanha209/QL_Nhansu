@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import {
   Card, Table, Button, Modal, Form, Input, Select, Space, Tag, Popconfirm,
-  Typography, App, Row, Col, Alert, Badge, Tooltip, Checkbox, Switch,
+  Typography, App, Row, Col, Alert, Badge, Tooltip, Checkbox, Switch, Segmented,
 } from 'antd'
 import {
   PlusOutlined, EditOutlined, LockOutlined, UnlockOutlined, CheckOutlined, CloseOutlined, DeleteOutlined,
@@ -13,7 +13,7 @@ import type { User, UserRole } from '@/types/auth'
 import {
   RESOURCES, ROLE_DESC, khoaQuyen, quyenTheoVaiTro, tinhQuyenRieng, demQuyenRieng, can, tenQuyen,
 } from '@/utils/rbac'
-import { KHOI_DON_VI } from '@/types/donVi'
+import { KHOI_DON_VI, khoiCuaLoai } from '@/types/donVi'
 import type { KhoiDonVi } from '@/types/donVi'
 import { formatDate } from '@/utils/helpers'
 import { useAuth } from '@/hooks/useAuth'
@@ -27,15 +27,22 @@ const ROLE_COLOR: Record<UserRole, string> = {
   ADMIN: 'red', CB_VH_XH: 'blue', LANH_DAO: 'purple', HIEU_TRUONG: 'gold', CB_TRUONG: 'green',
 }
 
+// Tài khoản quản lý tách theo khối: cấp phường (quản trị, Phòng VHXH) và từng khối đơn vị
+type KhoiTaiKhoan = 'CAP_PHUONG' | KhoiDonVi
+const KHOI_TAI_KHOAN: { key: KhoiTaiKhoan; ten: string }[] = [{ key: 'CAP_PHUONG', ten: 'Cấp phường' }, ...KHOI_DON_VI]
+/** Chức năng chỉ có ở trường học - không hiện trong bảng quyền của tài khoản cơ quan, đơn vị sự nghiệp */
+const CHUC_NANG_RIENG_TRUONG = new Set(['quyMo', 'thongTinTruong'])
+
 // Bảng quyền: chỉ xem khi theo mặc định vai trò, tích chọn được khi bật tùy chỉnh.
 // Ô nào khác mặc định của vai trò được tô màu để thấy ngay đã sửa tay chỗ nào.
 function BangQuyen({
-  role, chon, onDoi, choSua,
+  role, chon, onDoi, choSua, khoi,
 }: {
   role: UserRole
   chon: Record<string, boolean>
   onDoi: (k: string, v: boolean) => void
   choSua: boolean
+  khoi?: KhoiDonVi
 }) {
   return (
     <div style={{ overflowX: 'auto', marginTop: 8 }}>
@@ -48,7 +55,7 @@ function BangQuyen({
           </tr>
         </thead>
         <tbody>
-          {RESOURCES.map((r) => (
+          {RESOURCES.filter((r) => !khoi || khoi === 'TRUONG_HOC' || !CHUC_NANG_RIENG_TRUONG.has(r.key)).map((r) => (
             <tr key={r.key} style={{ borderBottom: '1px solid #f5f5f5' }}>
               <td style={{ padding: '4px 8px', verticalAlign: 'top' }}>{r.label}</td>
               <td style={{ padding: '2px 8px' }}>
@@ -99,19 +106,30 @@ export default function UserManagePage() {
   const [chonQuyen, setChonQuyen] = useState<Record<string, boolean>>({})
   const [form] = Form.useForm()
   const [selectedRole, setSelectedRole] = useState<UserRole | undefined>()
+  const donViDangChon = Form.useWatch('donViId', form) as string | undefined
 
   // Bộ lọc
   const [filterRole, setFilterRole] = useState<UserRole | 'ALL'>('ALL')
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'active' | 'locked'>('ALL')
   const [filterDonVi, setFilterDonVi] = useState<string>('ALL')
+  const [khoiXem, setKhoiXem] = useState<KhoiTaiKhoan | 'ALL'>('ALL')
+  const khoiTheoDonVi = useMemo(() => new Map(allDonVis.map((d) => [d.id, khoiCuaLoai(d.loai)])), [allDonVis])
+  const khoiCua = (u: Pick<User, 'donViId' | 'role'>): KhoiTaiKhoan =>
+    (u.donViId && (u.role === 'HIEU_TRUONG' || u.role === 'CB_TRUONG') ? khoiTheoDonVi.get(u.donViId) ?? 'TRUONG_HOC' : 'CAP_PHUONG')
+  // Ô chọn đơn vị chia nhóm theo khối; đang xem một khối thì chỉ hiện đơn vị của khối đó
+  const donViTheoKhoi = KHOI_DON_VI
+    .filter((k) => khoiXem === 'ALL' || khoiXem === 'CAP_PHUONG' || k.key === khoiXem)
+    .map((k) => ({ label: k.ten, title: k.ten, options: donVis.filter((d) => khoiCuaLoai(d.loai) === k.key).map((d) => ({ value: d.id, label: d.ten })) }))
+    .filter((n) => n.options.length)
 
-  const filtered = useMemo(() => users.filter((u) => {
+  const filtered = users.filter((u) => {
+    if (khoiXem !== 'ALL' && khoiCua(u) !== khoiXem) return false
     if (filterRole !== 'ALL' && u.role !== filterRole) return false
     if (filterStatus === 'active' && !u.active) return false
     if (filterStatus === 'locked' && u.active) return false
     if (filterDonVi !== 'ALL' && u.donViId !== filterDonVi) return false
     return true
-  }), [users, filterRole, filterStatus, filterDonVi])
+  })
 
   // Trải quyền riêng đã lưu thành bảng tích chọn để hiển thị
   const trai = (role: UserRole | undefined, q: User['quyenRieng']) => {
@@ -284,6 +302,10 @@ export default function UserManagePage() {
       },
     },
     {
+      title: 'Khối', key: 'khoi', width: 150,
+      render: (_: unknown, r: User) => KHOI_TAI_KHOAN.find((k) => k.key === khoiCua(r))?.ten,
+    },
+    {
       title: 'Phạm vi', dataIndex: 'donViId', key: 'dv',
       render: (id: string | null, r: User) => id
         ? (donVis.find((d) => d.id === id)?.ten ?? id)
@@ -334,6 +356,17 @@ export default function UserManagePage() {
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Tạo tài khoản</Button>
       </div>
 
+      <div className="bang-cuon-ngang" style={{ marginBottom: 12 }}>
+        <Segmented
+          value={khoiXem}
+          onChange={(v) => { setKhoiXem(v as KhoiTaiKhoan | 'ALL'); setFilterDonVi('ALL') }}
+          options={[
+            { value: 'ALL', label: `Tất cả (${users.length})` },
+            ...KHOI_TAI_KHOAN.map((k) => ({ value: k.key, label: `${k.ten} (${users.filter((u) => khoiCua(u) === k.key).length})` })),
+          ]}
+        />
+      </div>
+
       {/* Thống kê nhanh */}
       <Row gutter={[8, 8]} style={{ marginBottom: 16 }}>
         {stats.byRole.map(({ role, count }) => count > 0 && (
@@ -376,7 +409,7 @@ export default function UserManagePage() {
           style={{ width: 200 }}
           options={[
             { value: 'ALL', label: 'Tất cả đơn vị' },
-            ...donVis.map((d) => ({ value: d.id, label: d.ten })),
+            ...donViTheoKhoi,
           ]}
         />
         {(filterRole !== 'ALL' || filterStatus !== 'ALL' || filterDonVi !== 'ALL') && (
@@ -497,6 +530,7 @@ export default function UserManagePage() {
               </div>
               <BangQuyen
                 role={selectedRole}
+                khoi={(selectedRole === 'CB_TRUONG' || selectedRole === 'HIEU_TRUONG') && donViDangChon ? khoiTheoDonVi.get(donViDangChon) : undefined}
                 chon={chonQuyen}
                 choSua={tuyChinhQuyen}
                 onDoi={(k, v) => setChonQuyen((s) => ({ ...s, [k]: v }))}
@@ -521,7 +555,7 @@ export default function UserManagePage() {
 
           {(selectedRole === 'CB_TRUONG' || selectedRole === 'HIEU_TRUONG') && (
             <Form.Item name="donViId" label="Đơn vị phụ trách" rules={[{ required: true, message: 'Chọn đơn vị' }]} style={{ marginTop: 12 }}>
-              <Select options={donVis.map((d) => ({ value: d.id, label: d.ten }))} placeholder="Chọn đơn vị" />
+              <Select options={donViTheoKhoi} placeholder="Chọn đơn vị" showSearch optionFilterProp="label" />
             </Form.Item>
           )}
         </Form>

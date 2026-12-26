@@ -1,5 +1,6 @@
 import type { KhoiDonVi, LoaiDonVi } from '@/types/donVi'
 import { khoiCuaLoai } from '@/types/donVi'
+import { CHUC_VU_HDND_UBND } from '@/types/vienChuc'
 import type { ChucDanhNgheNghiep, ChucVuDanhMuc, KhoiApDung, LoaiPhuCap, NhomChucDanh, VtvlDanhMuc } from '@/types/danhMuc'
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -17,7 +18,8 @@ export const KHOI_THEO_NHOM_CHUC_DANH: Record<NhomChucDanh, KhoiApDung> = {
   GIAO_VIEN: ['TRUONG_HOC'],
   QUAN_LY: ['TRUONG_HOC'],
   NHAN_VIEN: ['TRUONG_HOC', 'DVSN'],
-  CONG_CHUC: ['CO_QUAN'],
+  // ĐVSN: chỉ dùng khi người đó có quyết định là công chức
+  CONG_CHUC: ['CO_QUAN', 'DVSN'],
 }
 
 const KHOI_CHUC_VU: Record<string, KhoiApDung> = {
@@ -25,6 +27,7 @@ const KHOI_CHUC_VU: Record<string, KhoiApDung> = {
   TRP: ['CO_QUAN'], 'P.TRP': ['CO_QUAN'], CVP: ['CO_QUAN'], 'P.CVP': ['CO_QUAN'],
   // Giám đốc: Trung tâm Phục vụ HCC (khối cơ quan) và Ban QLDA, Trạm Y tế, Trung tâm Dịch vụ (ĐVSN)
   GD: ['CO_QUAN', 'DVSN'], 'P.GD': ['CO_QUAN', 'DVSN'],
+  ...Object.fromEntries(CHUC_VU_HDND_UBND.map((ma) => [ma, ['CO_QUAN'] as KhoiApDung])),
 }
 
 const KHOI_VTVL: Record<string, KhoiApDung> = {

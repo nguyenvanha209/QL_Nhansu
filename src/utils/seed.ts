@@ -539,12 +539,14 @@ function migrateNhatKySangKhoRieng() {
 // Chỉ THÊM mã còn thiếu, không sửa mục đã có - mã kế toán, văn thư có thể đang dùng cho nhân viên trường.
 // Căn cứ: ngạch công chức chuyên ngành hành chính, kế toán, văn thư (TT 02/2021/TT-BNV, TT 29/2022/TT-BTC...);
 // xếp lương theo bảng 2 NĐ 204/2004. PC chức vụ Trưởng/Phó phòng thuộc UBND cấp xã: 0,25 / 0,15 (địa bàn ngoài
-// Hà Nội, TP HCM) áp dụng từ 10/01/2026 - quản trị sửa được tại Danh mục nếu văn bản thay đổi.
+// Hà Nội, TP HCM) áp dụng từ 01/01/2026 - quản trị sửa được tại Danh mục nếu văn bản thay đổi.
 const NGACH_CONG_CHUC: { ma: string; ten: string; bangLuong: string; chung?: boolean }[] = [
+  { ma: '01.001', ten: 'Chuyên viên cao cấp', bangLuong: 'A3.1' },
   { ma: '01.002', ten: 'Chuyên viên chính', bangLuong: 'A2.1' },
   { ma: '01.003', ten: 'Chuyên viên', bangLuong: 'A1' },
   { ma: '01.004', ten: 'Cán sự', bangLuong: 'A0' },
   { ma: '01.005', ten: 'Nhân viên', bangLuong: 'B' },
+  { ma: '04.025', ten: 'Thanh tra viên', bangLuong: 'A1' },
   { ma: '06.030', ten: 'Kế toán viên chính', bangLuong: 'A2.1', chung: true },
   { ma: '06.031', ten: 'Kế toán viên', bangLuong: 'A1', chung: true },
   { ma: '06.032', ten: 'Kế toán viên trung cấp', bangLuong: 'A0', chung: true },
@@ -554,17 +556,25 @@ const NGACH_CONG_CHUC: { ma: string; ten: string; bangLuong: string; chung?: boo
 ]
 
 const CHUC_VU_CO_QUAN = [
-  { ma: 'TRP', ten: 'Trưởng phòng', apDung: 'Phòng chuyên môn thuộc UBND phường', canCu: 'NĐ 150/2025/NĐ-CP; PC chức vụ 0,25 từ 10/01/2026', moTa: 'Người đứng đầu phòng chuyên môn', active: true },
-  { ma: 'P.TRP', ten: 'Phó Trưởng phòng', apDung: 'Phòng chuyên môn thuộc UBND phường', canCu: 'NĐ 150/2025/NĐ-CP; PC chức vụ 0,15 từ 10/01/2026', moTa: 'Cấp phó của Trưởng phòng', active: true },
-  { ma: 'CVP', ten: 'Chánh Văn phòng', apDung: 'Văn phòng HĐND và UBND phường', canCu: 'Tương đương Trưởng phòng chuyên môn; PC chức vụ 0,25 từ 10/01/2026', moTa: 'Người đứng đầu Văn phòng HĐND và UBND', active: true },
-  { ma: 'P.CVP', ten: 'Phó Chánh Văn phòng', apDung: 'Văn phòng HĐND và UBND phường', canCu: 'Tương đương Phó Trưởng phòng chuyên môn; PC chức vụ 0,15 từ 10/01/2026', moTa: 'Cấp phó của Chánh Văn phòng', active: true },
+  { ma: 'TRP', ten: 'Trưởng phòng', apDung: 'Phòng chuyên môn thuộc UBND phường', canCu: 'NĐ 150/2025/NĐ-CP; PC chức vụ 0,25 từ 01/01/2026', moTa: 'Người đứng đầu phòng chuyên môn', active: true },
+  { ma: 'P.TRP', ten: 'Phó Trưởng phòng', apDung: 'Phòng chuyên môn thuộc UBND phường', canCu: 'NĐ 150/2025/NĐ-CP; PC chức vụ 0,15 từ 01/01/2026', moTa: 'Cấp phó của Trưởng phòng', active: true },
+  { ma: 'CVP', ten: 'Chánh Văn phòng', apDung: 'Văn phòng HĐND và UBND phường', canCu: 'Tương đương Trưởng phòng chuyên môn; PC chức vụ 0,25 từ 01/01/2026', moTa: 'Người đứng đầu Văn phòng HĐND và UBND', active: true },
+  { ma: 'P.CVP', ten: 'Phó Chánh Văn phòng', apDung: 'Văn phòng HĐND và UBND phường', canCu: 'Tương đương Phó Trưởng phòng chuyên môn; PC chức vụ 0,15 từ 01/01/2026', moTa: 'Cấp phó của Chánh Văn phòng', active: true },
   { ma: 'GD', ten: 'Giám đốc', apDung: 'Trung tâm Phục vụ Hành chính công; Ban Quản lý dự án; Trạm Y tế; Trung tâm Dịch vụ Sự nghiệp công', canCu: 'Theo quyết định thành lập, bổ nhiệm', moTa: 'Người đứng đầu trung tâm, ban, trạm - PC chức vụ nhập theo quyết định', active: true },
   { ma: 'P.GD', ten: 'Phó Giám đốc', apDung: 'Trung tâm Phục vụ Hành chính công; Ban Quản lý dự án; Trạm Y tế; Trung tâm Dịch vụ Sự nghiệp công', canCu: 'Theo quyết định thành lập, bổ nhiệm', moTa: 'Cấp phó của Giám đốc - PC chức vụ nhập theo quyết định', active: true },
+  { ma: 'CT_HDND', ten: 'Chủ tịch HĐND', apDung: 'HĐND phường', canCu: 'NQ 122/2026/UBTVQH15; PC chức vụ 0,60 từ 01/01/2026', moTa: 'Giữ nhiều chức vụ thì chỉ hưởng một mức phụ cấp', active: true },
+  { ma: 'P.CT_HDND', ten: 'Phó Chủ tịch HĐND', apDung: 'HĐND phường', canCu: 'NQ 122/2026/UBTVQH15; PC chức vụ 0,50 từ 01/01/2026', active: true },
+  { ma: 'TB_HDND', ten: 'Trưởng ban HĐND', apDung: 'Các ban của HĐND phường', canCu: 'NQ 122/2026/UBTVQH15; PC chức vụ 0,25 từ 01/01/2026', moTa: 'Trưởng ban chuyên trách', active: true },
+  { ma: 'P.TB_HDND', ten: 'Phó Trưởng ban HĐND', apDung: 'Các ban của HĐND phường', canCu: 'NQ 122/2026/UBTVQH15; PC chức vụ 0,15 từ 01/01/2026', moTa: 'Phó Trưởng ban chuyên trách', active: true },
+  { ma: 'CT_UBND', ten: 'Chủ tịch UBND', apDung: 'UBND phường', canCu: 'NĐ 07/2026/NĐ-CP; PC chức vụ 0,60 từ 01/01/2026', moTa: 'Giữ nhiều chức vụ thì chỉ hưởng một mức phụ cấp', active: true },
+  { ma: 'P.CT_UBND', ten: 'Phó Chủ tịch UBND', apDung: 'UBND phường', canCu: 'NĐ 07/2026/NĐ-CP; PC chức vụ 0,50 từ 01/01/2026', active: true },
 ]
 
 // Đơn vị thuộc UBND phường Gia Viên (không phải trường học) - anh Hạ cung cấp 22/11/2026.
 // Tự thêm khi chưa có đơn vị cùng tên (so không dấu, không phân biệt hoa thường); không sửa đơn vị đã có.
 const DON_VI_PHUONG: { ma: string; ten: string; loai: 'PHONG_CM' | 'DVSN' }[] = [
+  // Anh Hạ chốt 26/12/2026: 8 lãnh đạo HĐND, UBND để riêng, không tính vào biên chế các phòng
+  { ma: 'LDP', ten: 'Lãnh đạo HĐND, UBND', loai: 'PHONG_CM' },
   { ma: 'VP', ten: 'Văn phòng HĐND và UBND', loai: 'PHONG_CM' },
   { ma: 'PVHXH', ten: 'Phòng Văn hóa - Xã hội', loai: 'PHONG_CM' },
   { ma: 'PKT', ten: 'Phòng Kinh tế', loai: 'PHONG_CM' },
@@ -594,8 +604,9 @@ const VTVL_CO_QUAN = [
 ]
 
 const PC_CONG_VU = {
-  ma: 'PC_CONG_VU', ten: 'PC Công vụ 25%', loaiCongThuc: 'PHAN_TRAM_LUONG_CHINH' as const, giaTri: 25,
-  moTa: 'Công chức, người làm việc trong cơ quan hành chính (NĐ 34/2012/NĐ-CP): 25% mức lương ngạch bậc cộng PC chức vụ lãnh đạo và PC thâm niên vượt khung', active: true,
+  ma: 'PC_CONG_VU', ten: 'PC Công vụ', loaiCongThuc: 'PHAN_TRAM_LUONG_CHINH' as const, giaTri: 25,
+  mucTheoNgay: [{ tu: '2012-05-01', giaTri: 25, canCu: 'NĐ 34/2012/NĐ-CP; NĐ 381/2026/NĐ-CP' }],
+  moTa: 'Cán bộ, công chức (NĐ 34/2012/NĐ-CP, NĐ 381/2026/NĐ-CP): % trên lương ngạch bậc, PC chức vụ lãnh đạo và PC thâm niên vượt khung; không tính đóng, hưởng BHXH. Tỷ lệ khai theo ngày áp dụng', active: true,
 }
 
 // Thông tư 159/2026/TT-BTC: thời hạn chuyển đổi vị trí kế toán từ đủ 02 đến 05 năm (trước đây phần mềm mặc định 03 - 05 năm).
@@ -641,7 +652,20 @@ function ensureDanhMucCongChuc() {
   for (const c of CHUC_VU_CO_QUAN) if (!cv.has(c.ma)) s2.addChucVu(c)
   const vt = new Set(s2.vtvls.map((v) => v.ma))
   for (const v of VTVL_CO_QUAN) if (!vt.has(v.ma)) s2.addVtvl(v)
-  if (!s2.loaiPhuCaps.some((p) => p.ma === PC_CONG_VU.ma)) s2.addLoaiPhuCap(PC_CONG_VU)
+  // Căn cứ của chức vụ cấp phòng: ngày áp dụng 01/01/2026 (trước ghi 10/01/2026 là ngày ký NĐ 07/2026) - chỉ sửa câu chưa ai đổi
+  for (const c of s2.chucVus) {
+    const chuan = CHUC_VU_CO_QUAN.find((x) => x.ma === c.ma)
+    if (chuan && c.canCu?.endsWith('từ 10/01/2026') && c.canCu.replace('10/01/2026', '01/01/2026') === chuan.canCu) s2.updateChucVu(c.id, { canCu: chuan.canCu })
+  }
+  const cvu = s2.loaiPhuCaps.find((p) => p.ma === PC_CONG_VU.ma)
+  if (!cvu) s2.addLoaiPhuCap(PC_CONG_VU)
+  // Bản cũ chỉ có một tỷ lệ: chuyển sang mức theo thời gian (quản trị đã xóa hết mức thì để nguyên)
+  else if (cvu.mucTheoNgay === undefined) {
+    s2.updateLoaiPhuCap(cvu.id, {
+      mucTheoNgay: [{ ...PC_CONG_VU.mucTheoNgay[0], giaTri: cvu.giaTri || 25 }],
+      ...(cvu.ten === 'PC Công vụ 25%' ? { ten: PC_CONG_VU.ten, moTa: PC_CONG_VU.moTa } : {}),
+    })
+  }
 }
 
 export function initSeedData() {

@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Card, Tabs, Table, Button, Modal, Form, Input, InputNumber, Select, Space, Popconfirm, Tag, Descriptions, Typography, Grid, App, Tooltip } from 'antd'
+import { Card, Tabs, Table, Button, Modal, Form, Input, InputNumber, Select, Space, Popconfirm, Tag, Descriptions, Typography, Grid, App, Tooltip, DatePicker } from 'antd'
+import dayjs from 'dayjs'
 import {
   PlusOutlined, EditOutlined, DeleteOutlined, BankOutlined, IdcardOutlined,
   DollarOutlined, ProfileOutlined, ApartmentOutlined, SolutionOutlined, FlagOutlined,
 } from '@ant-design/icons'
 import { useDanhMucStore } from '@/store/danhMucStore'
-import { soSanhMaChucDanh } from '@/utils/helpers'
+import { formatDate, soSanhMaChucDanh } from '@/utils/helpers'
+import { coMucTheoNgay, mucDanhMuc } from '@/utils/mucPhuCap'
 import { NHOM_CHUC_DANH_LABELS, LOAI_VI_TRI_LABELS, CONG_THUC_LABELS } from '@/types/danhMuc'
 import { LOAI_DON_VI_LABELS, KHOI_DON_VI, khoiCuaLoai } from '@/types/donVi'
 import type { KhoiDonVi } from '@/types/donVi'
@@ -191,7 +193,10 @@ function PhuCapTab() {
   const [editing, setEditing] = useState<any>(null)
   const [form] = Form.useForm()
 
-  const onSave = (values: any) => {
+  const onSave = (nhap: any) => {
+    const mucTheoNgay = [...(nhap.mucTheoNgay ?? [])].sort((a: { tu: string }, b: { tu: string }) => a.tu.localeCompare(b.tu))
+    // Có mức theo thời gian thì giá trị chung là mức đang áp dụng
+    const values = { ...nhap, mucTheoNgay, giaTri: mucTheoNgay.length ? mucDanhMuc({ giaTri: 0, mucTheoNgay }) : nhap.giaTri }
     if (editing) { updateLoaiPhuCap(editing.id, values); message.success('Đã cập nhật') }
     else { addLoaiPhuCap({ ...values, active: true }); message.success('Đã thêm') }
     setOpen(false); setEditing(null); form.resetFields()
@@ -206,14 +211,22 @@ function PhuCapTab() {
     { title: 'Công thức', dataIndex: 'loaiCongThuc', key: 'ct', width: 270, render: (v: string) => CONG_THUC_LABELS[v as keyof typeof CONG_THUC_LABELS] ?? v ?? '-' },
     {
       title: 'Giá trị', dataIndex: 'giaTri', key: 'gt', width: 170,
-      render: (v: number | null, r: any) => {
+      render: (goc: number | null, r: any) => {
+        const v = mucDanhMuc({ giaTri: goc ?? 0, mucTheoNgay: r.mucTheoNgay })
+        if (coMucTheoNgay(r)) {
+          return (
+            <Tooltip title={[...r.mucTheoNgay].sort((a: any, b: any) => b.tu.localeCompare(a.tu)).map((m: any) => <div key={m.tu}>Từ {formatDate(m.tu)}: {String(m.giaTri).replace('.', ',')}{m.canCu ? ` (${m.canCu})` : ''}</div>)}>
+              <Space size={6}>{`${String(v).replace('.', ',')}%`}<Tag>Theo thời gian</Tag></Space>
+            </Tooltip>
+          )
+        }
         if (!v) return <Typography.Text type="secondary">Nhập theo từng người</Typography.Text>
         return r.loaiCongThuc === 'TIEN_MAT' ? `${v.toLocaleString()} đ` : r.loaiCongThuc === 'HE_SO' ? `+${v}` : `${v}%`
       },
     },
     { title: 'Đối tượng / Căn cứ', dataIndex: 'moTa', key: 'moTa', render: (v?: string) => v ?? '-' },
     cotKhoi(khoiPhuCap, coKhoiRieng),
-    { title: '', key: 'act', width: 60, render: (_: any, r: any) => <Button size="small" icon={<EditOutlined />} onClick={() => { setEditing(r); form.setFieldsValue(r); setOpen(true) }} /> },
+    { title: '', key: 'act', width: 60, render: (_: any, r: any) => <Button size="small" icon={<EditOutlined />} onClick={() => { setEditing(r); form.setFieldsValue({ ...r, mucTheoNgay: r.mucTheoNgay ?? [] }); setOpen(true) }} /> },
   ]
 
   return (
@@ -233,6 +246,30 @@ function PhuCapTab() {
             rules={[{ required: true }]}
             extra="Loại Hệ số nhập giá trị hệ số (VD 0,33), không nhập %. Để 0 nếu mỗi người một mức."
           ><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item
+            label="Mức theo thời gian (nếu có)"
+            tooltip="Dùng cho phụ cấp có tỷ lệ chung thay đổi theo thời kỳ, VD PC công vụ. Có khai thì mọi người hưởng theo mức này, số liệu các tháng trước không đổi."
+          >
+            <Form.List name="mucTheoNgay">
+              {(dong, { add, remove }) => (
+                <>
+                  {dong.map(({ key, name }) => (
+                    <Space key={key} align="start" style={{ display: 'flex', marginBottom: 4 }}>
+                      <Form.Item
+                        name={[name, 'tu']} noStyle rules={[{ required: true, message: 'Chọn ngày áp dụng' }]}
+                        getValueProps={(v?: string) => ({ value: v ? dayjs(v) : undefined })}
+                        normalize={(v?: dayjs.Dayjs) => v?.format('YYYY-MM-DD')}
+                      ><DatePicker format="DD/MM/YYYY" placeholder="Từ ngày" style={{ width: 130 }} /></Form.Item>
+                      <Form.Item name={[name, 'giaTri']} noStyle rules={[{ required: true, message: 'Nhập mức' }]}><InputNumber min={0} placeholder="Mức" style={{ width: 80 }} /></Form.Item>
+                      <Form.Item name={[name, 'canCu']} noStyle><Input placeholder="Căn cứ" style={{ width: 200 }} /></Form.Item>
+                      <Button icon={<DeleteOutlined />} aria-label="Bỏ mức này" onClick={() => remove(name)} />
+                    </Space>
+                  ))}
+                  <Button size="small" icon={<PlusOutlined />} onClick={() => add()}>Thêm mức</Button>
+                </>
+              )}
+            </Form.List>
+          </Form.Item>
           <Form.Item name="moTa" label="Mô tả"><Input.TextArea rows={2} /></Form.Item>
           {oKhoi}
         </Form>
@@ -315,7 +352,7 @@ function ChucVuTab() {
     <>
       <Descriptions size="small" column={1} bordered style={{ marginBottom: 16 }}>
         <Descriptions.Item label="Căn cứ">
-          TT 19/2023/TT-BGDĐT, TT 20/2023/TT-BGDĐT; phụ cấp chức vụ theo hạng trường: TT 33/2005/TT-BGDĐT (mã HT, P.HT, TTCM, TPCM).
+          TT 19/2023/TT-BGDĐT, TT 20/2023/TT-BGDĐT; phụ cấp chức vụ theo hạng trường: TT 33/2005/TT-BGDĐT (mã HT, P.HT, TTCM, TPCM); cơ quan UBND phường: NĐ 07/2026/NĐ-CP; HĐND phường: NQ 122/2026/UBTVQH15.
         </Descriptions.Item>
       </Descriptions>
       <Button type="primary" icon={<PlusOutlined />} style={{ marginBottom: 12 }} onClick={() => { setEditing(null); form.resetFields(); setOpen(true) }}>Thêm chức vụ</Button>

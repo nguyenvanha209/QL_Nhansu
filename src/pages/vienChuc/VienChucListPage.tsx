@@ -120,7 +120,7 @@ export default function VienChucListPage() {
       // Không đặt width thì cột này nuốt hết phần dư của bảng, kéo tiêu đề rộng
       // ra trong khi nội dung chỉ là một thẻ ngắn.
       title: 'Loại hình LĐ', dataIndex: 'loaiLaoDong', key: 'll', width: 190,
-      render: (v: string) => <Tag color={v === 'VIEN_CHUC' ? 'blue' : v === 'TAP_SU' ? 'cyan' : 'default'}>{LOAI_LAO_DONG_LABELS[v as keyof typeof LOAI_LAO_DONG_LABELS] ?? v}</Tag>,
+      render: (v: string) => <Tag color={v === 'VIEN_CHUC' || v === 'CONG_CHUC' ? 'blue' : v === 'CAN_BO' ? 'purple' : v === 'TAP_SU' ? 'cyan' : 'default'}>{LOAI_LAO_DONG_LABELS[v as keyof typeof LOAI_LAO_DONG_LABELS] ?? v}</Tag>,
       sorter: (a: any, b: any) => a.loaiLaoDong.localeCompare(b.loaiLaoDong),
     },
     {

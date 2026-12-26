@@ -2,7 +2,7 @@ import type { LoaiDonVi, HangTruong } from '@/types/donVi'
 import type { VienChuc } from '@/types/vienChuc'
 import type { QuyMoTruong } from '@/types/quyMo'
 import type { NhomChucDanh } from '@/types/danhMuc'
-import { duocTinhSoLieu } from '@/types/vienChuc'
+import { duocTinhSoLieu, laVienChucBienChe } from '@/types/vienChuc'
 import { getHangTruong } from './hangTruong'
 import { doanCongViec, nhomCoBan } from './nhomViTri'
 
@@ -387,8 +387,8 @@ export function chiaTheoTyLe(tong: number, trongSo: number[]): number[] {
   return nguyen.map((n) => n / 10)
 }
 
-/** Biên chế: công chức, viên chức (kể cả tập sự) */
-export const laBienChe = (vc: VienChuc) => vc.loaiLaoDong === 'VIEN_CHUC' || vc.loaiLaoDong === 'TAP_SU' || vc.loaiLaoDong === 'CONG_CHUC'
+/** Biên chế: cán bộ, công chức, viên chức (kể cả tập sự) */
+export const laBienChe = (vc: VienChuc) => laVienChucBienChe(vc.loaiLaoDong)
 
 const VTVL_CHUAN = ['CBQL', 'GIAO_VIEN', 'NHAN_VIEN']
 const laVtvlChuan = (vtvl?: string) => !!vtvl && VTVL_CHUAN.includes(vtvl)

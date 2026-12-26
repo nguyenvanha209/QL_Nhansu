@@ -59,6 +59,8 @@ export interface LoaiPhuCap {
   ten: string
   loaiCongThuc: CongThucPhuCap
   giaTri: number
+  /** Mức chung theo từng thời kỳ (VD PC công vụ): có khai thì áp dụng cho mọi người, thay cho `giaTri` */
+  mucTheoNgay?: { tu: string; giaTri: number; canCu?: string }[]
   moTa?: string
   khoi?: KhoiApDung
   active: boolean

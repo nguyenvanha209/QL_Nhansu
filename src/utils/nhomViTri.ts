@@ -1,5 +1,5 @@
 import type { CongViecNhanVien, LoaiLaoDong, VienChuc } from '@/types/vienChuc'
-import { VTVL_KHONG_NHA_GIAO } from '@/types/vienChuc'
+import { CHUC_VU_CAP_PHONG, CHUC_VU_HDND_UBND, VTVL_KHONG_NHA_GIAO, laLanhDaoQuanLy } from '@/types/vienChuc'
 import type { NhomChucDanh } from '@/types/danhMuc'
 
 // Chia nhân sự theo 2 chiều tách bạch để theo dõi cơ cấu:
@@ -20,7 +20,7 @@ export const NHOM_VI_TRI: { key: NhomViTri; ten: string; moTa: string; mau: stri
 ]
 
 export const NHOM_LOAI_HINH: { key: NhomLoaiHinh; ten: string; tenNgan: string; loai: LoaiLaoDong[] }[] = [
-  { key: 'BIEN_CHE', ten: 'Biên chế', tenNgan: 'Biên chế', loai: ['CONG_CHUC', 'VIEN_CHUC', 'TAP_SU'] },
+  { key: 'BIEN_CHE', ten: 'Biên chế', tenNgan: 'Biên chế', loai: ['CAN_BO', 'CONG_CHUC', 'VIEN_CHUC', 'TAP_SU'] },
   { key: 'HD_235', ten: 'HĐ NĐ 235', tenNgan: 'HĐ 235', loai: ['HOP_DONG_235', 'HOP_DONG_111'] },
   { key: 'HD_TRUONG', ten: 'HĐ trường tự ký', tenNgan: 'HĐ trường', loai: ['HOP_DONG_TRUONG'] },
   { key: 'HD_KHAC', ten: 'HĐ khác (XĐT, thỉnh giảng)', tenNgan: 'HĐ khác', loai: ['HOP_DONG_XDT', 'THINH_GIANG', 'KHAC'] },
@@ -28,7 +28,7 @@ export const NHOM_LOAI_HINH: { key: NhomLoaiHinh; ten: string; tenNgan: string; 
 
 /** Nhóm vị trí của cơ quan, đơn vị sự nghiệp (dùng lại khoá của nhóm trường để đếm chung một bảng) */
 export const NHOM_VI_TRI_CO_QUAN: typeof NHOM_VI_TRI = [
-  { key: 'CBQL', ten: 'Lãnh đạo, quản lý', moTa: 'Trưởng, Phó phòng; Giám đốc, Phó Giám đốc', mau: '#6366f1' },
+  { key: 'CBQL', ten: 'Lãnh đạo, quản lý', moTa: 'Lãnh đạo HĐND, UBND; Trưởng, Phó phòng; Giám đốc, Phó Giám đốc', mau: '#6366f1' },
   { key: 'NV_HO_TRO', ten: 'Chuyên môn, nghiệp vụ', moTa: 'Công chức, viên chức làm chuyên môn', mau: '#0891b2' },
   { key: 'NV_PHUC_VU', ten: 'Hỗ trợ, phục vụ', moTa: 'Văn thư, thủ quỹ, lái xe, bảo vệ, phục vụ', mau: '#d97706' },
 ]
@@ -62,8 +62,7 @@ export const CONG_VIEC_LABELS = Object.fromEntries(CONG_VIEC.map((c) => [c.key, 
 const NHOM_CUA_CONG_VIEC = Object.fromEntries(CONG_VIEC.map((c) => [c.key, c.nhom])) as Record<CongViecNhanVien, NhomViTri>
 
 const VTVL_CHUAN = ['CBQL', 'GIAO_VIEN', 'NHAN_VIEN']
-/** Chức vụ cấp trưởng, cấp phó đơn vị: HT, PHT (trường); Trưởng, Phó phòng; Giám đốc, Phó Giám đốc (ĐVSN) */
-const CHUC_VU_LANH_DAO = new Set(['HT', 'P.HT', 'TRP', 'P.TRP', 'CVP', 'P.CVP', 'GD', 'P.GD'])
+const CHUC_VU_NGOAI_TRUONG = new Set([...CHUC_VU_CAP_PHONG, ...CHUC_VU_HDND_UBND])
 
 /**
  * CBQL / giáo viên / nhân viên của một người. Hồ sơ nhập từ Excel có thể ghi ô VTVL bằng chữ
@@ -71,7 +70,7 @@ const CHUC_VU_LANH_DAO = new Set(['HT', 'P.HT', 'TRP', 'P.TRP', 'CVP', 'P.CVP', 
  * chức vụ HT/PHT, mã chuẩn, chữ trong ô, rồi nhóm ngạch.
  */
 export function nhomCoBan(vc: Pick<VienChuc, 'vtvl' | 'chucVu'>, nhomChucDanh?: NhomChucDanh): 'CBQL' | 'GIAO_VIEN' | 'NHAN_VIEN' {
-  if (vc.chucVu && CHUC_VU_LANH_DAO.has(vc.chucVu)) return 'CBQL'
+  if (laLanhDaoQuanLy(vc)) return 'CBQL'
   // VTVL của cơ quan, ĐVSN: lãnh đạo quản lý xếp nhóm CBQL, còn lại nhóm nhân viên (chuyên môn - hỗ trợ)
   if (vc.vtvl === 'LANH_DAO_QL') return 'CBQL'
   if (vc.vtvl === 'CHUYEN_MON_NV' || vc.vtvl === 'HO_TRO_PV') return 'NHAN_VIEN'
@@ -93,7 +92,7 @@ export function laDienPhuCapThamNien(vc: Pick<VienChuc, 'vtvl' | 'chucVu'>, nhom
   if (nhomChucDanh === 'NHAN_VIEN' || nhomChucDanh === 'CONG_CHUC') return false
   // Lãnh đạo phòng, ĐVSN và VTVL của cơ quan không phải nhà giáo
   if (vc.vtvl && VTVL_KHONG_NHA_GIAO.has(vc.vtvl)) return false
-  if (vc.chucVu && ['TRP', 'P.TRP', 'CVP', 'P.CVP', 'GD', 'P.GD'].includes(vc.chucVu)) return false
+  if (vc.chucVu && CHUC_VU_NGOAI_TRUONG.has(vc.chucVu)) return false
   const nhom = nhomCoBan(vc, nhomChucDanh)
   return nhom === 'CBQL' || nhom === 'GIAO_VIEN'
 }
@@ -130,7 +129,7 @@ export function chuanHoaChucVu(text?: string): 'HT' | 'P.HT' | 'TTCM' | 'TPCM' |
   return undefined
 }
 
-/** Nguồn trả lương của người biên chế: công chức luôn ngân sách; viên chức theo hồ sơ, chưa ghi = 'CHUA' */
+/** Nguồn trả lương của người biên chế: cán bộ, công chức luôn ngân sách; viên chức theo hồ sơ, chưa ghi = 'CHUA' */
 export type NguonBienChe = 'NGAN_SACH' | 'SU_NGHIEP' | 'CHUA'
 export const NGUON_BIEN_CHE: { key: NguonBienChe; ten: string; tenNgan: string }[] = [
   { key: 'NGAN_SACH', ten: 'Biên chế hưởng lương ngân sách', tenNgan: 'Ngân sách' },
@@ -138,7 +137,7 @@ export const NGUON_BIEN_CHE: { key: NguonBienChe; ten: string; tenNgan: string }
   { key: 'CHUA', ten: 'Biên chế chưa ghi nguồn kinh phí', tenNgan: 'Chưa ghi nguồn' },
 ]
 export const nguonBienChe = (v: Pick<VienChuc, 'loaiLaoDong' | 'nguonKinhPhi'>): NguonBienChe =>
-  v.loaiLaoDong === 'CONG_CHUC' ? 'NGAN_SACH' : v.nguonKinhPhi ?? 'CHUA'
+  v.loaiLaoDong === 'CONG_CHUC' || v.loaiLaoDong === 'CAN_BO' ? 'NGAN_SACH' : v.nguonKinhPhi ?? 'CHUA'
 
 export function nhomLoaiHinh(loai: LoaiLaoDong): NhomLoaiHinh {
   return NHOM_LOAI_HINH.find((n) => n.loai.includes(loai))?.key ?? 'HD_KHAC'

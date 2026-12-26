@@ -20,6 +20,7 @@ import { apDungChoKhoi, khoiChucDanh, khoiChucVu, khoiVtvl, khoiPhuCap } from '@
 import { namHocHienHanh, soSanhTruong } from '@/utils/dinhMuc'
 import type { LoaiDonVi } from '@/types/donVi'
 import { splitHoTen, toUpperName, soSanhMaChucDanh } from '@/utils/helpers'
+import { coMucTheoNgay, mucDanhMuc } from '@/utils/mucPhuCap'
 import { sapXepLoaiPhuCap } from '@/utils/phuCapThuTu'
 import { CONG_VIEC, NHOM_VI_TRI, laToTruongNuoiDuong } from '@/utils/nhomViTri'
 import { MON_GIANG_DAY, laCapHoc } from '@/utils/dinhMuc'
@@ -44,13 +45,15 @@ function PhuCapGiaTriInput({ value, onChange, fieldName, disabled }: { value?: n
   const loaiPhuCapId = Form.useWatch(['phuCaps', fieldName, 'loaiPhuCapId'], form)
   const loaiPhuCaps = useDanhMucStore.getState().loaiPhuCaps
   const selected = loaiPhuCaps.find((p) => p.id === loaiPhuCapId)
+  // Mức chung theo thời gian (PC công vụ): lấy từ Danh mục, không sửa riêng từng người
+  const mucChung = coMucTheoNgay(selected)
   const suffix = selected?.loaiCongThuc === 'TIEN_MAT' ? 'đ' : selected?.loaiCongThuc === 'HE_SO' ? 'hệ số' : '%'
   return (
     <Space.Compact style={{ width: '100%' }}>
       <InputNumber
-        value={value}
+        value={mucChung ? mucDanhMuc(selected) : value}
         onChange={onChange}
-        disabled={disabled}
+        disabled={disabled || mucChung}
         style={{ width: '100%' }}
         placeholder={selected?.loaiCongThuc === 'HE_SO' ? 'VD 0,33' : 'Giá trị'}
         min={0}
@@ -263,7 +266,7 @@ export default function VienChucFormPage() {
     // Phòng chuyên môn: mức cố định theo chức vụ, không xếp hạng
     if (dv && !laTruongHoc(dv.loai)) {
       const hs = heSoPccvKhongHang(dv.loai, watchChucVu)
-      return hs === undefined ? null : { hang: undefined, heSo: hs, loai: dv.loai, moTa: 'phòng chuyên môn thuộc UBND phường, từ 10/01/2026', canCu: '' }
+      return hs === undefined ? null : { hang: undefined, heSo: hs, loai: dv.loai, moTa: 'cơ quan HĐND, UBND phường, từ 01/01/2026', canCu: '' }
     }
     // Hạng trường theo quy mô năm học hiện hành (trang Thông tin trường)
     const h = hangTruongTheoNamHoc(dv, useDanhMucStore.getState().quyMoTruongs, namHocHienHanh())
@@ -402,7 +405,7 @@ export default function VienChucFormPage() {
   const watchLoaiLaoDong = Form.useWatch('loaiLaoDong', form) as LoaiLaoDong | undefined
   // Viên chức biên chế: bắt buộc khai mã ngạch, nguồn kinh phí, ngày vào biên chế, bậc lương.
   // Các loại hình hợp đồng: mã ngạch, bậc lương không bắt buộc; không có nguồn kinh phí / ngày biên chế.
-  const laBienChe = watchLoaiLaoDong === 'VIEN_CHUC' || watchLoaiLaoDong === 'CONG_CHUC'
+  const laBienChe = watchLoaiLaoDong === 'VIEN_CHUC' || watchLoaiLaoDong === 'CONG_CHUC' || watchLoaiLaoDong === 'CAN_BO'
   const watchTrangThai = Form.useWatch('trangThai', form) as string | undefined
   const watchHinhThucLuong = Form.useWatch('hinhThucLuong', form) as HinhThucLuong | undefined
   // Hợp đồng nhận lương theo mức tiền → không khai bậc lương, hệ số
@@ -410,7 +413,7 @@ export default function VienChucFormPage() {
   const nhanBienChe = (text: string) => (
     <Space size={6}>
       {text}
-      {laBienChe && <Tag color="blue" style={{ marginInlineEnd: 0, fontSize: 12, lineHeight: '16px' }}>{watchLoaiLaoDong === 'CONG_CHUC' ? 'Công chức' : 'VC biên chế'}</Tag>}
+      {laBienChe && <Tag color="blue" style={{ marginInlineEnd: 0, fontSize: 12, lineHeight: '16px' }}>{watchLoaiLaoDong === 'CAN_BO' ? 'Cán bộ' : watchLoaiLaoDong === 'CONG_CHUC' ? 'Công chức' : 'VC biên chế'}</Tag>}
     </Space>
   )
 
@@ -1460,7 +1463,7 @@ export default function VienChucFormPage() {
                             const selected = loaiPhuCaps.find((p) => p.id === val)
                             if (selected) {
                               const current = form.getFieldValue('phuCaps')
-                              current[name].giaTri = selected.giaTri
+                              current[name].giaTri = mucDanhMuc(selected)
                               form.setFieldsValue({ phuCaps: [...current] })
                             }
                           }}

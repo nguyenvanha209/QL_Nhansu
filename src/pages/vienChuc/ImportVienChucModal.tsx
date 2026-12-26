@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react'
+import { mucThucHuong } from '@/utils/mucPhuCap'
 import { lamTronExcel } from '@/utils/excelA4'
 import {
   Modal, Steps, Upload, Button, Table, Checkbox, Tag, Space, Typography,
@@ -145,8 +146,7 @@ function tien(v: unknown): number | undefined {
 
 /** Giá trị phụ cấp thực dùng: bản ghi cá nhân ưu tiên, không có thì lấy mặc định của loại */
 function pcValue(pc: PhuCapVienChuc | undefined, loai: LoaiPhuCap | undefined): number {
-  if (!pc) return 0
-  return pc.giaTri > 0 ? pc.giaTri : (loai?.giaTri ?? 0)
+  return mucThucHuong(pc, loai)
 }
 
 interface LuongSnapshot {

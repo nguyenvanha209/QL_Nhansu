@@ -47,9 +47,14 @@ export function getPhuCapChucVuHeSo(loai: LoaiDonVi, hang: HangTruong, chucVu: C
 
 // PC chức vụ ở phòng chuyên môn thuộc UBND cấp xã - không phụ thuộc hạng: Trưởng phòng (và Chánh Văn phòng HĐND và UBND,
 // tương đương) 0,25; cấp phó 0,15
-// (địa bàn ngoài Hà Nội, TP HCM; áp dụng từ 10/01/2026). Đơn vị sự nghiệp: theo quyết định riêng nên không tự tính.
+// (địa bàn ngoài Hà Nội, TP HCM; NĐ 07/2026/NĐ-CP, áp dụng từ 01/01/2026). Lãnh đạo HĐND: NQ 122/2026/UBTVQH15, từ 01/01/2026
+// (Trưởng ban, Phó Trưởng ban là chức danh chuyên trách). Giám đốc, Phó Giám đốc TT Phục vụ HCC: chưa có mức nên nhập theo quyết định. Đơn vị sự nghiệp: theo quyết định riêng nên không tự tính.
 const PCCV_KHONG_HANG: Partial<Record<LoaiDonVi, Record<string, number>>> = {
-  PHONG_CM: { TRP: 0.25, 'P.TRP': 0.15, CVP: 0.25, 'P.CVP': 0.15 },
+  PHONG_CM: {
+    TRP: 0.25, 'P.TRP': 0.15, CVP: 0.25, 'P.CVP': 0.15,
+    CT_UBND: 0.6, 'P.CT_UBND': 0.5,
+    CT_HDND: 0.6, 'P.CT_HDND': 0.5, TB_HDND: 0.25, 'P.TB_HDND': 0.15,
+  },
 }
 
 /** Hệ số PC chức vụ của đơn vị không xếp hạng (phòng chuyên môn); undefined khi không có mức chuẩn để tự tính */

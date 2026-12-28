@@ -41,6 +41,7 @@ const NHAN_DOI_TUONG: Record<string, string> = {
   TepKetXuat: 'Tệp tải về',
   ThongBaoKetQua: 'Thông báo kết quả',
   RaSoatQuyen: 'Rà soát quyền',
+  ViecDinhKy: 'Việc bảo mật định kỳ',
 }
 
 export default function AuditLogPage() {

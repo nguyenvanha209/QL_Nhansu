@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import {
   Card, Table, Button, Modal, Form, Input, Select, Space, Tag, Popconfirm,
   Typography, App, Row, Col, Alert, Badge, Tooltip, Checkbox, Switch, Segmented,
@@ -17,12 +17,15 @@ import { KHOI_DON_VI, khoiCuaLoai } from '@/types/donVi'
 import type { KhoiDonVi } from '@/types/donVi'
 import { formatDate } from '@/utils/helpers'
 import { useAuth } from '@/hooks/useAuth'
-import { adminDatMatKhau, adminXoaMatKhau } from '@/lib/auth'
+import { adminDatMatKhau, adminXoaMatKhau, layAnToanTaiKhoan, layViecDinhKy } from '@/lib/auth'
 import { luatMatKhau, QUY_TAC_MAT_KHAU } from '@/utils/matKhau'
 import { logAction } from '@/utils/auditLogger'
 import { soSanhTruong, thuTuTruong } from '@/utils/dinhMuc'
 import TaoTaiKhoanDonViModal from './TaoTaiKhoanDonViModal'
 import RaSoatTaiKhoanModal from './RaSoatTaiKhoanModal'
+import ViecDinhKyModal from './ViecDinhKyModal'
+import { lapSoViec } from '@/utils/viecDinhKy'
+import type { DongViec } from '@/utils/viecDinhKy'
 
 const { Title, Text } = Typography
 
@@ -104,6 +107,17 @@ export default function UserManagePage() {
   const [open, setOpen] = useState(false)
   const [moTaoDonVi, setMoTaoDonVi] = useState(false)
   const [moRaSoat, setMoRaSoat] = useState(false)
+  const [moViec, setMoViec] = useState(false)
+  // null = máy chủ chưa có sổ việc định kỳ (tools/sql/17): không hiện nút
+  const [soViec, setSoViec] = useState<DongViec[] | null>(null)
+  const taiSoViec = useCallback(async () => {
+    const [lan, at] = await Promise.all([layViecDinhKy(), layAnToanTaiKhoan()])
+    if (!lan) return
+    const quanTri = useUserStore.getState().users.filter((u) => u.active && u.role === 'ADMIN').map((u) => u.username)
+    setSoViec(lapSoViec(lan, at, quanTri))
+  }, [])
+  useEffect(() => { void taiSoViec() }, [taiSoViec])
+  const viecCanLam = soViec?.filter((v) => v.quaHan).length ?? 0
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState<any>(null)
   // Bảng tích chọn quyền; rỗng nghĩa là đang theo đúng mặc định của vai trò
@@ -368,6 +382,7 @@ export default function UserManagePage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <Title level={4} style={{ margin: 0 }}>Quản lý tài khoản</Title>
         <Space wrap>
+          {soViec && <Badge count={viecCanLam} size="small"><Button onClick={() => setMoViec(true)}>Việc bảo mật định kỳ</Button></Badge>}
           <Button onClick={() => setMoRaSoat(true)}>Rà soát quyền, bảo mật</Button>
           <Button onClick={() => setMoTaoDonVi(true)}>Tạo theo đơn vị</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Tạo tài khoản</Button>
@@ -446,7 +461,8 @@ export default function UserManagePage() {
         rowClassName={(r) => !r.active ? 'ant-table-row-disabled' : ''}
       />
 
-      <RaSoatTaiKhoanModal open={moRaSoat} onClose={() => setMoRaSoat(false)} />
+      <RaSoatTaiKhoanModal open={moRaSoat} onClose={() => { setMoRaSoat(false); void taiSoViec() }} />
+      {soViec && <ViecDinhKyModal open={moViec} onClose={() => setMoViec(false)} ds={soViec} taiLai={taiSoViec} />}
       <TaoTaiKhoanDonViModal open={moTaoDonVi} onClose={() => setMoTaoDonVi(false)} />
 
       <Modal

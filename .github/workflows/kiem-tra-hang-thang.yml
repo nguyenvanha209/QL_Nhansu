@@ -1,0 +1,31 @@
+# Kiểm tra bản vá hằng tháng (Quy chế an ninh mạng thành phố, Điều 9 khoản 2).
+# Có lỗ hổng mức cao trở lên hoặc không đóng gói được thì lượt chạy báo hỏng, GitHub gửi thư cho chủ kho mã.
+# GitHub tự tắt lịch này nếu kho mã 60 ngày không có thay đổi: khi đó bật lại ở thẻ Actions.
+name: Kiem tra ban va hang thang
+
+on:
+  schedule:
+    - cron: '0 1 1 * *' # 8 giờ sáng ngày 1 hằng tháng, giờ Việt Nam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kiem-tra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - name: Đóng gói thử
+        run: npm run build
+      - name: Thư viện có bản mới
+        if: always()
+        run: npm outdated || true
+      - name: Lỗ hổng trong thư viện
+        if: always()
+        run: npm audit --audit-level=high

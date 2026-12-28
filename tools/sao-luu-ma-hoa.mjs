@@ -3,6 +3,7 @@
 //   node tools/sao-luu-ma-hoa.mjs tao <thư mục>                 Tải dữ liệu, tệp minh chứng, nhật ký → tệp .qlns đã mã hóa
 //   node tools/sao-luu-ma-hoa.mjs kiem-tra <tệp.qlns>           Mở thử, đối chiếu từng tệp, KHÔNG ghi gì ra đĩa
 //   node tools/sao-luu-ma-hoa.mjs khoi-phuc <tệp.qlns> <thư mục trống>   Giải mã ra thư mục (không ghi lên máy chủ)
+//   node tools/sao-luu-ma-hoa.mjs dung-thu <tệp.qlns>           Thử khôi phục: dựng lại hệ thống trong bộ nhớ máy này, ghi biên bản cạnh tệp
 //
 // Mật khẩu của tệp được hỏi trên màn hình (từ 14 ký tự), không lưu ở đâu cả: QUÊN LÀ KHÔNG MỞ LẠI ĐƯỢC. Cất riêng với tệp.
 // Thư mục khôi phục chứa dữ liệu cá nhân chưa mã hóa: dùng xong phải xóa.
@@ -149,6 +150,27 @@ export function khoiPhuc(tep, thuMuc, matKhau) {
   return tomTat
 }
 
+/** Dựng thử và ghi kết quả cạnh tệp sao lưu (chỉ có số lượng, không có dữ liệu cá nhân) */
+export async function thuKhoiPhuc(tep, g, tomTat) {
+  const { dungThu } = await import('./dung-thu.mjs')
+  const { dong, giay } = await dungThu(g)
+  const hong = dong.filter((d) => !d.dat).length
+  const noiDung = [
+    'KẾT QUẢ THỬ KHÔI PHỤC PHẦN MỀM QUẢN LÝ NHÂN SỰ',
+    `Thời điểm thử: ${new Date().toLocaleString('vi-VN')}`,
+    `Tệp sao lưu: ${path.basename(tep)}`,
+    tomTat,
+    `Thời gian dựng lại: ${String(giay).replace('.', ',')} giây (chưa tính thời gian lập máy chủ mới và cấp lại mật khẩu)`,
+    '',
+    ...dong.map((d) => `${d.dat ? '[ĐẠT]     ' : '[KHÔNG ĐẠT]'} ${d.ten}${d.chiTiet ? ` (${d.chiTiet})` : ''}`),
+    '',
+    `Kết luận: ${hong ? `KHÔNG ĐẠT ${hong} nội dung` : 'khôi phục được'}`,
+  ].join('\n')
+  const f = `${tep.replace(/\.qlns$/, '')}-thu-khoi-phuc-${Date.now()}.txt`
+  fs.writeFileSync(f, `\uFEFF${noiDung}\n`, { flag: 'wx' })
+  return { f, noiDung, hong }
+}
+
 async function main() {
   const [, , lenh, a, b] = process.argv
   if (lenh === 'tao' && a) {
@@ -163,6 +185,12 @@ async function main() {
     console.log(`Đã tạo và mở thử được: ${f}\n${tomTat}`)
   } else if (lenh === 'kiem-tra' && a) {
     console.log(`Tệp tốt. ${kiemGoi(giaiMa(fs.readFileSync(a), await hoiMatKhau('Mật khẩu của tệp: ')))}`)
+  } else if (lenh === 'dung-thu' && a) {
+    const g = giaiMa(fs.readFileSync(a), await hoiMatKhau('Mật khẩu của tệp: '))
+    const tomTat = kiemGoi(g)
+    console.log('Đang dựng lại, khoảng một phút...')
+    const { f, noiDung } = await thuKhoiPhuc(a, g, tomTat)
+    console.log(`${noiDung}\nĐã ghi kết quả: ${f}`)
   } else if (lenh === 'khoi-phuc' && a && b) {
     console.log(`${khoiPhuc(a, b, await hoiMatKhau('Mật khẩu của tệp: '))}\nĐã giải mã vào ${path.resolve(b)}. Dữ liệu ở đây chưa mã hóa, dùng xong phải xóa.`)
   } else {

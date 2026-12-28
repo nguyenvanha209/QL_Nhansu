@@ -23,8 +23,13 @@ window.addEventListener('load', () => {
 
 // Dữ liệu cất trên máy (IndexedDB) phải lên bộ nhớ TRƯỚC khi tạo các store - store đọc kho ngay khi được
 // nạp - nên App (và các store) chỉ nạp sau bước này. Lỗi thì khoCucBo tự quay về localStorage.
+//
+// Trang khác nhúng phần mềm vào khung của họ để lừa bấm (clickjacking): không hiện gì. GitHub Pages không đặt được
+// tiêu đề frame-ancestors nên phải chặn ở đây.
+const biNhung = window.top !== window.self
 const root = ReactDOM.createRoot(document.getElementById('root')!)
-khoiTaoKhoCucBo()
+if (biNhung) root.render(<p style={{ padding: 24 }}>Phần mềm không hoạt động trong trang nhúng. Mở trực tiếp ql-nhansu.ngoquyen.edu.vn.</p>)
+else khoiTaoKhoCucBo()
   .finally(async () => {
     const { default: App } = await import('./App')
     root.render(

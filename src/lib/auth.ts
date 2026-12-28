@@ -267,6 +267,15 @@ export async function layAnToanTaiKhoan(): Promise<AnToanTaiKhoan | null> {
   return data as AnToanTaiKhoan
 }
 
+export interface LanLamViec { ma: string; luc: string; nguoi: string; ghi_chu: string }
+
+/** Lần làm gần nhất của từng việc bảo mật định kỳ (chỉ quản trị viên); null = máy chủ chưa chạy tools/sql/17 */
+export async function layViecDinhKy(): Promise<LanLamViec[] | null> {
+  if (!supabase) return null
+  const { data, error } = await supabase.rpc('viec_dinh_ky')
+  return error ? null : (data as LanLamViec[])
+}
+
 async function thaoTacQuanTri(ham: string, thamSo: Record<string, unknown>): Promise<string | null> {
   if (!supabase) return 'Chưa cấu hình máy chủ'
   const { data, error } = await supabase.rpc(ham, thamSo)

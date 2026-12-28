@@ -1,4 +1,4 @@
-import type { BaoCao9530, DieuTiet9530, KhaiViTri9530, PhuongAn9530, SoNguoi9530, Viec9530 } from '@/types/cv9530'
+import type { BaoCao9530, DieuTiet9530, DieuTietPhuong9530, KhaiViTri9530, PhuongAn9530, SoNguoi9530, Viec9530 } from '@/types/cv9530'
 import type { DonVi } from '@/types/donVi'
 import type { VienChuc } from '@/types/vienChuc'
 import { duocTinhSoLieu, laVienChucBienChe } from '@/types/vienChuc'
@@ -182,6 +182,14 @@ export const TEN_COT_DIEU_TIET: Record<keyof CotDieuTiet, string> = {
 export const congCot = (a: CotDieuTiet, b: CotDieuTiet): CotDieuTiet =>
   Object.fromEntries((Object.keys(COT_0) as (keyof CotDieuTiet)[]).map((k) => [k, lam2(a[k] + b[k])])) as unknown as CotDieuTiet
 
+/** Đổi phần khai mục 3 (giờ/ngày) thành các cột lên biểu (chia 8) */
+export function cotTuDieuTiet(bienChe: number, dt: DieuTiet9530): CotDieuTiet {
+  const c7 = dt.canHopDong ?? 0
+  const c8 = dt.canDieuChuyenDen ?? 0
+  const c9 = lam2((dt.gioCanDungChung ?? 0) / GIO_NGAY)
+  return { c1: bienChe, c2: dt.du ?? 0, c3: dt.chuaDu ?? 0, c4: lam2((dt.gioChuaDung ?? 0) / GIO_NGAY), c5: dt.dieuChuyenDi ?? 0, c6: lam2(c7 + c8 + c9), c7, c8, c9 }
+}
+
 export interface DongViTri { ma: string; bienChe: number; hopDong: number; dichVu: number; tong: number; chungCuaTruong: number; chungNoiKhac: number; kiemNhiem: string; gio: number; khai: ReturnType<typeof khaiCua> }
 export interface KetQua9530 { dong: DongViTri[]; tong: Omit<DongViTri, 'ma' | 'khai' | 'kiemNhiem'>; B: number; C: number; cot: CotDieuTiet; dieuTiet: DieuTiet9530; loi: string[]; luuY: string[]; kiemSoat: KiemSoat9530 }
 
@@ -204,13 +212,7 @@ export function tinh9530(cap: CapHoc, so: Record<string, SoNguoi9530>, bao: Pick
   const C = lam2(B / GIO_NGAY)
   // Vị trí đang do hợp đồng lao động đảm nhiệm tính vào cột (7) (anh Hạ chốt 26/12/2026); trường sửa được
   const dt: DieuTiet9530 = { ...bao.dieuTiet, canHopDong: bao.dieuTiet.canHopDong ?? tong.hopDong }
-  const c7 = dt.canHopDong ?? 0
-  const c8 = dt.canDieuChuyenDen ?? 0
-  const c9 = lam2((dt.gioCanDungChung ?? 0) / GIO_NGAY)
-  const cot: CotDieuTiet = {
-    c1: tong.bienChe, c2: dt.du ?? 0, c3: dt.chuaDu ?? 0, c4: lam2((dt.gioChuaDung ?? 0) / GIO_NGAY), c5: dt.dieuChuyenDi ?? 0,
-    c6: lam2(c7 + c8 + c9), c7, c8, c9,
-  }
+  const cot = cotTuDieuTiet(tong.bienChe, dt)
 
   const loi: string[] = []
   const luuY: string[] = []
@@ -222,7 +224,10 @@ export function tinh9530(cap: CapHoc, so: Record<string, SoNguoi9530>, bao: Pick
   them('Chưa liệt kê nhiệm vụ', thieu((d) => coViec(d) && !viec(d).length))
   them('Còn nhiệm vụ chưa ghi tên hoặc số giờ (việc không có ở trường thì xóa dòng)', thieu((d) => coViec(d) && viec(d).some((v) => !v.ten.trim() || !((v.gio ?? 0) > 0))))
   them('Có người giao kiêm nhiệm nhưng chưa ghi vị trí nào kiêm nhiệm', thieu((d) => d.khai.phuongAn !== 'KIEM_NHIEM' && !!d.khai.soKiemNhiem && !d.khai.kiemBoi.length))
-  them('Cột (6) nhiều hơn biên chế của vị trí. Cột này là người của trường đang làm thêm cho trường khác, không phải kiêm nhiệm trong trường', thieu((d) => d.chungCuaTruong > d.bienChe))
+  // Giáo viên, nhân viên của trường kiêm việc ngay tại trường thì ghi cột (8); nhiều trường ghi nhầm sang cột (6)
+  const nhamCot6 = (d: DongViTri) => d.chungCuaTruong > d.bienChe && d.khai.phuongAn === 'KIEM_NHIEM'
+  them('Ghi nhầm cột: người của trường kiêm việc tại trường thì xóa số ở cột (6), ghi số người vào cột (8)', thieu(nhamCot6))
+  them('Cột (6) nhiều hơn biên chế của vị trí. Cột này chỉ ghi người của trường đang làm thêm cho trường khác', thieu((d) => d.chungCuaTruong > d.bienChe && !nhamCot6(d)))
   const kiemSoat = kiemSoat9530(dong, dt, tenNguoiKiem)
   loi.push(...kiemSoat.loi)
   const chuaNeuLyDo = kiemSoat.giaiTrinh.filter((g) => !daGiaiTrinh(bao.giaiTrinh?.[g.ma])).length
@@ -248,10 +253,17 @@ export interface Truong9530 {
   daGui: boolean
   so: Record<string, SoNguoi9530>
   kq: KetQua9530
+  /** Phường đề xuất khác số trường khai */
+  phuong?: DieuTietPhuong9530
 }
+/** Đề xuất của phường còn dùng được: đúng bản trường đang gửi */
+export const phuongConDung = (t: Truong9530) => (t.daGui && t.phuong?.dieuTiet && t.phuong.theoBan === t.bao?.guiLuc ? t.phuong : undefined)
+/** Các cột lên Mẫu số 02 của một trường: số phường đề xuất, chưa có thì số trường khai */
+export const cotPhuong = (t: Truong9530): CotDieuTiet => { const p = phuongConDung(t); return p ? cotTuDieuTiet(t.kq.cot.c1, p.dieuTiet!) : t.kq.cot }
 export interface NhomLoaiHinh9530 { key: string; truongs: Truong9530[]; daGui: number; cot: CotDieuTiet; chuyenTrach: string; kiemNhiem: string; dungChung: string }
 export interface DongPhuong { ma: string; tong: number; bienChe: number; hopDong: number; dichVu: number; chung: number; kiemNhiem: string }
-export interface TongHop9530 { nhom: NhomLoaiHinh9530[]; tongCot: CotDieuTiet; dong: DongPhuong[]; tong: Omit<DongPhuong, 'ma' | 'kiemNhiem'>; soTruong: number; daGui: number }
+/** `tongKhai`: cộng số trường khai; `tongCot` và cột của từng nhóm: số lên Mẫu số 02, đã theo đề xuất của phường */
+export interface TongHop9530 { nhom: NhomLoaiHinh9530[]; tongKhai: CotDieuTiet; tongCot: CotDieuTiet; dong: DongPhuong[]; tong: Omit<DongPhuong, 'ma' | 'kiemNhiem'>; soTruong: number; daGui: number }
 
 /** Chỉ cộng phần khai của trường đã gửi; trường chưa gửi mới có số biên chế, hợp đồng theo hồ sơ ở mục 1.2 */
 export function tongHop9530(ds: Truong9530[]): TongHop9530 {
@@ -264,7 +276,7 @@ export function tongHop9530(ds: Truong9530[]): TongHop9530 {
       return sapViTri(dem.keys()).map((ma) => `${tenViTriNgan(ma)}${dem.get(ma)! < gui.length ? ` (${dem.get(ma)}/${gui.length} trường)` : ''}`).join('; ')
     }
     return {
-      key: l.key, truongs, daGui: gui.length, cot: gui.reduce((t, x) => congCot(t, x.kq.cot), COT_0),
+      key: l.key, truongs, daGui: gui.length, cot: gui.reduce((t, x) => congCot(t, cotPhuong(x)), COT_0),
       chuyenTrach: chu('CHUYEN_TRACH'), kiemNhiem: chu('KIEM_NHIEM'), dungChung: chu('DUNG_CHUNG'),
     }
   })
@@ -288,7 +300,7 @@ export function tongHop9530(ds: Truong9530[]): TongHop9530 {
   })
   const cong = (k: 'tong' | 'bienChe' | 'hopDong' | 'dichVu' | 'chung') => dong.reduce((t, d) => t + d[k], 0)
   return {
-    nhom, dong, tongCot: nhom.reduce((t, n) => congCot(t, n.cot), COT_0), soTruong: ds.length, daGui: ds.filter((t) => t.daGui).length,
+    nhom, dong, tongKhai: ds.filter((t) => t.daGui).reduce((t, x) => congCot(t, x.kq.cot), COT_0), tongCot: nhom.reduce((t, n) => congCot(t, n.cot), COT_0), soTruong: ds.length, daGui: ds.filter((t) => t.daGui).length,
     tong: { tong: cong('tong'), bienChe: cong('bienChe'), hopDong: cong('hopDong'), dichVu: cong('dichVu'), chung: cong('chung') },
   }
 }

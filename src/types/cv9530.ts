@@ -66,6 +66,18 @@ export interface CauHinh9530 { id: string; han: string; dangMo: boolean; updated
 /** Lời văn mục 1.1 Mẫu số 02 do Phòng VHXH sửa lại (id = mã loại hình); trống = lấy theo số tự tổng hợp */
 export interface DeXuatPhuong9530 { id: string; chuyenTrach?: string; kiemNhiem?: string; dungChung?: string; updatedAt: string }
 
+/** Phường đề xuất bố trí, điều tiết khác số trường khai (mục 2 Mẫu số 02); id = `dtp9530__${donViId}` */
+export interface DieuTietPhuong9530 {
+  id: string
+  /** Trống = đã bỏ, dùng lại số trường khai */
+  dieuTiet?: DieuTiet9530
+  lyDo: string
+  /** `guiLuc` của báo cáo lúc phường xem; trường gửi lại thì đề xuất cũ không còn dùng */
+  theoBan: string
+  nguoi: string
+  updatedAt: string
+}
+
 export const ID_CAU_HINH_9530 = 'cv9530'
 /** Anh Hạ chốt 26/12/2026: các trường nộp hết ngày 28/12/2026 */
 export const HAN_9530 = '2026-12-28'

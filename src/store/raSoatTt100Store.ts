@@ -5,7 +5,7 @@ import { persistStorage } from '@/lib/supabase'
 import type { DotRaSoat, XacNhanRaSoat } from '@/types/raSoatTt100'
 import { idXacNhan } from '@/types/raSoatTt100'
 import type { PhanCongTt99 } from '@/types/cheDoTt99'
-import { type BaoCao9530, type CauHinh9530, type DeXuatPhuong9530, cauHinh9530, idBaoCao9530 } from '@/types/cv9530'
+import { type BaoCao9530, type CauHinh9530, type DeXuatPhuong9530, type DieuTietPhuong9530, cauHinh9530, idBaoCao9530 } from '@/types/cv9530'
 import { logAction } from '@/utils/auditLogger'
 import { useAuthStore } from './authStore'
 
@@ -22,6 +22,8 @@ interface RaSoatState {
   cauHinh9530s: CauHinh9530[]
   /** Lời văn mục 1.1 Mẫu số 02 do Phòng VHXH sửa */
   deXuat9530s: DeXuatPhuong9530[]
+  /** Phường đề xuất điều tiết từng trường (mục 2 Mẫu số 02) */
+  dieuTietPhuong9530s: DieuTietPhuong9530[]
   setDots: (v: DotRaSoat[]) => void
   setXacNhans: (v: XacNhanRaSoat[]) => void
   taoDot: (d: Pick<DotRaSoat, 'ten' | 'namHoc' | 'hanHoanThanh' | 'hanTt99' | 'ghiChu'>) => DotRaSoat
@@ -40,6 +42,8 @@ interface RaSoatState {
   moLai9530: (donViId: string, lyDo?: string) => void
   datCauHinh9530: (patch: Partial<Pick<CauHinh9530, 'han' | 'dangMo'>>) => void
   luuDeXuat9530: (loaiHinh: string, v: Pick<DeXuatPhuong9530, 'chuyenTrach' | 'kiemNhiem' | 'dungChung'>) => void
+  /** Bỏ đề xuất thì không truyền `dieuTiet` */
+  luuDieuTietPhuong9530: (donViId: string, v: Pick<DieuTietPhuong9530, 'dieuTiet' | 'lyDo' | 'theoBan'>) => void
 }
 
 const now = () => new Date().toISOString()
@@ -57,6 +61,7 @@ export const useRaSoatTt100Store = create<RaSoatState>()(
       baoCao9530s: [],
       cauHinh9530s: [],
       deXuat9530s: [],
+      dieuTietPhuong9530s: [],
       setDots: (v) => set({ dots: v }),
       setXacNhans: (v) => set({ xacNhans: v }),
 
@@ -160,6 +165,13 @@ export const useRaSoatTt100Store = create<RaSoatState>()(
         const { id: uid, ten } = nguoi()
         set((s) => ({ deXuat9530s: [...s.deXuat9530s.filter((x) => x.id !== loaiHinh), { ...v, id: loaiHinh, updatedAt: now() }] }))
         logAction(uid, ten, 'UPDATE', 'BaoCao9530', { entityId: loaiHinh, moTa: 'Sửa lời đề xuất mục 1.1 biểu tổng hợp CV 9530' })
+      },
+
+      luuDieuTietPhuong9530: (donViId, v) => {
+        const { id: uid, ten } = nguoi()
+        const id = `dtp9530__${donViId}`
+        set((s) => ({ dieuTietPhuong9530s: [...s.dieuTietPhuong9530s.filter((x) => x.id !== id), { ...v, id, nguoi: ten, updatedAt: now() }] }))
+        logAction(uid, ten, 'UPDATE', 'BaoCao9530', { entityId: id, donViId, moTa: v.dieuTiet ? `Phường đề xuất điều tiết CV 9530: ${v.lyDo}` : 'Bỏ đề xuất điều tiết của phường CV 9530' })
       },
     }),
     { name: 'ql-ra-soat-tt100', storage: persistStorage() },

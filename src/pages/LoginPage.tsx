@@ -5,16 +5,30 @@ import { UserOutlined, LockOutlined } from '@ant-design/icons'
 import { useAuthStore } from '@/store/authStore'
 import { useUserStore } from '@/store/userStore'
 import { logAction } from '@/utils/auditLogger'
-import { dangNhap, dangXuatMayChu, layDangDonMay, ngheDangDonMay } from '@/lib/auth'
+import {
+  dangNhap, dangXuatMayChu, dangXuatVaDonMay, doiMatKhau, layDangDonMay, layTrangThaiPhien, ngheDangDonMay, nhapMaHaiLop,
+} from '@/lib/auth'
+import type { LyDoDoiMatKhau } from '@/lib/auth'
+import { luatMatKhau, QUY_TAC_MAT_KHAU } from '@/utils/matKhau'
 import { syncFromSupabase } from '@/lib/syncFromSupabase'
 import { initSeedData } from '@/utils/seed'
 
 const { Title, Text } = Typography
 
+const LY_DO_DOI: Record<LyDoDoiMatKhau, string> = {
+  DUOC_CAP: 'Mật khẩu này do quản trị viên cấp. Đặt mật khẩu riêng của bạn để tiếp tục.',
+  CHUA_DAT_CHUAN: 'Quy định mới yêu cầu mật khẩu từ 14 ký tự. Đặt mật khẩu mới để tiếp tục.',
+  QUA_60_NGAY: 'Tài khoản quản trị phải đổi mật khẩu 60 ngày một lần.',
+}
+
 export default function LoginPage() {
   const [form] = Form.useForm()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [buoc, setBuoc] = useState<'DANG_NHAP' | 'MA' | LyDoDoiMatKhau>('DANG_NHAP')
+  const [ma, setMa] = useState('')
+  // Giữ trong bộ nhớ tới khi vào xong: bước đổi mật khẩu cần mật khẩu vừa nhập
+  const [nhap, setNhap] = useState({ username: '', password: '' })
   const login = useAuthStore((s) => s.login)
   const users = useUserStore((s) => s.users)
   const navigate = useNavigate()
@@ -27,7 +41,7 @@ export default function LoginPage() {
     const kq = await dangNhap(username, password)
 
     if (!kq.ok) {
-      if (kq.lyDo === 'SAI' || kq.lyDo === 'KHOA') {
+      if ((kq.lyDo === 'SAI' || kq.lyDo === 'KHOA') && !kq.mayChuGhi) {
         const u = users.find((x) => x.username === username)
         logAction(u?.id ?? 'unknown', u?.fullName ?? username, 'LOGIN_FAIL', 'User', {
           entityId: u?.id,
@@ -53,10 +67,56 @@ export default function LoginPage() {
       return
     }
 
+    setNhap({ username, password })
+    await buocKeTiep(username)
+  }
+
+  /** Đã đúng mật khẩu: còn thiếu mã hai lớp hay đổi mật khẩu thì hỏi tiếp, đủ rồi thì vào phần mềm */
+  const buocKeTiep = async (username: string) => {
+    setLoading(true)
+    const tt = await layTrangThaiPhien()
+    if (tt === 'LOI') {
+      dangXuatMayChu()
+      setBuoc('DANG_NHAP')
+      setError('Không kết nối được máy chủ. Kiểm tra kết nối mạng rồi thử lại.')
+      setLoading(false)
+      return
+    }
+    if (tt !== 'CHUA_CO' && (tt.can_ma || tt.ly_do_doi)) {
+      setMa(''); setError('')
+      setBuoc(tt.can_ma ? 'MA' : tt.ly_do_doi!)
+      setLoading(false)
+      return
+    }
+    await vaoPhanMem(username)
+  }
+
+  const guiMa = async (v: string) => {
+    if (v.length !== 6 || loading) return
+    setLoading(true); setError('')
+    const loi = await nhapMaHaiLop(v)
+    if (loi) { setError(loi); setMa(''); setLoading(false); return }
+    await buocKeTiep(nhap.username)
+  }
+
+  const guiMatKhauMoi = async ({ moi }: { moi: string }) => {
+    setLoading(true); setError('')
+    const kq = await doiMatKhau(nhap.username, nhap.password, moi)
+    if (!kq.ok) {
+      setError(kq.lyDo === 'LOI' && /khoá|khóa|ký tự/i.test(kq.thongBao) ? kq.thongBao : 'Chưa đổi được mật khẩu, mật khẩu cũ vẫn còn hiệu lực. Kiểm tra mạng rồi thử lại.')
+      setLoading(false)
+      return
+    }
+    setNhap((s) => ({ ...s, password: moi }))
+    await buocKeTiep(nhap.username)
+  }
+
+  const vaoPhanMem = async (username: string) => {
     // Đã có phiên máy chủ → mới kéo được dữ liệu về (trước khi đăng nhập máy chủ không cho đọc)
     const dongBo = await syncFromSupabase()
     if (dongBo === 'error') {
       dangXuatMayChu()
+      setBuoc('DANG_NHAP')
       setError('Không tải được dữ liệu từ máy chủ. Kiểm tra kết nối mạng rồi thử lại.')
       setLoading(false)
       return
@@ -65,6 +125,7 @@ export default function LoginPage() {
     const user = useUserStore.getState().findByUsername(username)
     if (!user) {
       dangXuatMayChu()
+      setBuoc('DANG_NHAP')
       setError('Tài khoản đã bị khóa hoặc không còn hiệu lực.')
       setLoading(false)
       return
@@ -117,11 +178,40 @@ export default function LoginPage() {
           padding: '40px 48px', overflow: 'auto',
         }}>
           <div style={{ width: '100%', maxWidth: 520 }}>
-            <Title level={3} style={{ margin: '0 0 24px', fontWeight: 600 }}>Đăng nhập</Title>
+            <Title level={3} style={{ margin: '0 0 24px', fontWeight: 600 }}>{buoc === 'DANG_NHAP' ? 'Đăng nhập' : buoc === 'MA' ? 'Nhập mã trên điện thoại' : 'Đặt mật khẩu mới'}</Title>
 
             {error && <Alert type="error" title={error} showIcon style={{ marginBottom: 16, borderRadius: 8 }} />}
 
-            <Form form={form} onFinish={onFinish} size="large" layout="vertical">
+            {buoc === 'MA' && (
+              <div>
+                <Text style={{ display: 'block', marginBottom: 16 }}>Mở ứng dụng xác thực (Google Authenticator hoặc Microsoft Authenticator), nhập mã 6 số của "Nhan su Gia Vien".</Text>
+                <Input.OTP length={6} size="large" autoFocus value={ma} disabled={loading} onChange={(v) => { setMa(v); void guiMa(v) }} />
+                <Text type="secondary" style={{ display: 'block', margin: '16px 0' }}>Mất hoặc đổi điện thoại: báo quản trị viên gỡ giúp.</Text>
+                <Button onClick={dangXuatVaDonMay} disabled={loading}>Quay lại đăng nhập</Button>
+              </div>
+            )}
+
+            {buoc !== 'MA' && buoc !== 'DANG_NHAP' && (
+              <Form onFinish={guiMatKhauMoi} size="large" layout="vertical">
+                <Alert type="info" showIcon title={LY_DO_DOI[buoc]} style={{ marginBottom: 16, borderRadius: 8 }} />
+                <Form.Item name="moi" label="Mật khẩu mới" extra={QUY_TAC_MAT_KHAU} validateFirst rules={[
+                  { required: true, message: 'Nhập mật khẩu mới' }, luatMatKhau(() => nhap.username),
+                  { validator: (_, v) => (v === nhap.password ? Promise.reject(new Error('Phải khác mật khẩu đang dùng')) : Promise.resolve()) },
+                ]}>
+                  <Input.Password autoFocus prefix={<LockOutlined style={{ color: '#94a3b8' }} />} autoComplete="new-password" style={{ borderRadius: 8, height: 44 }} />
+                </Form.Item>
+                <Form.Item name="lai" label="Nhập lại mật khẩu mới" dependencies={['moi']} rules={[
+                  { required: true, message: 'Nhập lại mật khẩu mới' },
+                  ({ getFieldValue }) => ({ validator: (_, v) => (!v || v === getFieldValue('moi') ? Promise.resolve() : Promise.reject(new Error('Hai lần nhập không khớp'))) }),
+                ]}>
+                  <Input.Password prefix={<LockOutlined style={{ color: '#94a3b8' }} />} autoComplete="new-password" style={{ borderRadius: 8, height: 44 }} />
+                </Form.Item>
+                <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 44, borderRadius: 8, fontWeight: 600, marginBottom: 12 }}>Đổi mật khẩu và vào phần mềm</Button>
+                <Button block onClick={dangXuatVaDonMay} disabled={loading}>Quay lại đăng nhập</Button>
+              </Form>
+            )}
+
+            {buoc === 'DANG_NHAP' && <Form form={form} onFinish={onFinish} size="large" layout="vertical">
               <Form.Item name="username" label="Tên đăng nhập" rules={[{ required: true, message: 'Nhập tên đăng nhập' }]}>
                 <Input prefix={<UserOutlined style={{ color: '#94a3b8' }} />} placeholder="Nhập tên đăng nhập" autoComplete="username" style={{ borderRadius: 8, height: 44 }} />
               </Form.Item>
@@ -133,7 +223,7 @@ export default function LoginPage() {
                   Đăng nhập
                 </Button>
               </Form.Item>
-            </Form>
+            </Form>}
 
             {/* Không công khai danh sách tên đăng nhập (giúp kẻ xấu dò mật khẩu) - tên đăng nhập do Phòng VH-XH cấp riêng */}
             <Text type="secondary" style={{ fontSize: 13, display: 'block', textAlign: 'center' }}>

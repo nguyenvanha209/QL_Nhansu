@@ -5,6 +5,7 @@ import { useDanhMucStore } from '@/store/danhMucStore'
 import { useAuth } from '@/hooks/useAuth'
 import { adminDatMatKhau } from '@/lib/auth'
 import { logAction } from '@/utils/auditLogger'
+import { loiMatKhau, QUY_TAC_MAT_KHAU } from '@/utils/matKhau'
 import { ROLE_LABELS } from '@/types/auth'
 import { KHOI_DON_VI, khoiCuaLoai } from '@/types/donVi'
 import type { DonVi } from '@/types/donVi'
@@ -53,7 +54,7 @@ export default function TaoTaiKhoanDonViModal({ open, onClose }: { open: boolean
       const kq = await adminDatMatKhau(currentUser.username, mkAdmin, t.username, matKhau, false)
       if (!kq.ok) {
         loi = kq.lyDo === 'SAI_MK_ADMIN' ? 'Mật khẩu quản trị viên không đúng'
-          : kq.lyDo === 'LOI' && /khoá|ký tự/.test(kq.thongBao) ? kq.thongBao
+          : kq.lyDo === 'LOI' && /khoá|khóa|ký tự/i.test(kq.thongBao) ? kq.thongBao
             : 'Không kết nối được máy chủ'
         loi += ` (dừng ở ${t.username})`
         break
@@ -83,7 +84,7 @@ export default function TaoTaiKhoanDonViModal({ open, onClose }: { open: boolean
       okText={`Tạo ${canTao.length} tài khoản`}
       cancelText="Hủy"
       confirmLoading={dangTao}
-      okButtonProps={{ disabled: !canTao.length || loiVietTat || matKhau.length < 8 || !mkAdmin }}
+      okButtonProps={{ disabled: !canTao.length || loiVietTat || !!loiMatKhau(matKhau) || !mkAdmin }}
       destroyOnHidden
     >
       <Table<DonVi>
@@ -121,11 +122,11 @@ export default function TaoTaiKhoanDonViModal({ open, onClose }: { open: boolean
       <Alert
         type="info" showIcon style={{ margin: '12px 0' }}
         title={`Vàng: ${ROLE_LABELS.HIEU_TRUONG} (duyệt). Xanh: ${ROLE_LABELS.CB_TRUONG} (nhập, lập hồ sơ).`}
-        description="Mỗi tài khoản chỉ gắn với đơn vị của mình; riêng Văn phòng theo dõi thêm Lãnh đạo HĐND, UBND. Tài khoản đã có được bỏ qua, không đổi mật khẩu. Nhắc người dùng đổi mật khẩu ngay sau lần đăng nhập đầu."
+        description="Mỗi tài khoản chỉ gắn với đơn vị của mình; riêng Văn phòng theo dõi thêm Lãnh đạo HĐND, UBND. Tài khoản đã có được bỏ qua, không đổi mật khẩu. Mỗi người phải tự đổi mật khẩu ở lần đăng nhập đầu."
       />
       {loiVietTat && <Alert type="error" showIcon style={{ marginBottom: 12 }} title="Viết tắt chỉ gồm chữ thường không dấu và số, không trùng nhau giữa các đơn vị" />}
       <Form layout="vertical">
-        <Form.Item label="Mật khẩu mặc định cho các tài khoản này (tối thiểu 8 ký tự)">
+        <Form.Item label="Mật khẩu ban đầu cho các tài khoản này" extra={QUY_TAC_MAT_KHAU} validateStatus={matKhau && loiMatKhau(matKhau) ? 'error' : undefined} help={matKhau ? loiMatKhau(matKhau) ?? undefined : undefined}>
           <Input.Password value={matKhau} onChange={(e) => setMatKhau(e.target.value)} autoComplete="new-password" disabled={dangTao} />
         </Form.Item>
         <Form.Item label="Mật khẩu quản trị viên của bạn (xác nhận)" style={{ marginBottom: 0 }}>

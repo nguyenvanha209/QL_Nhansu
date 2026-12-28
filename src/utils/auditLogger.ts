@@ -1,9 +1,8 @@
-import { useNhatKyStore } from '@/store/nhatKyStore'
+import { nanoid } from 'nanoid'
+import { themNhatKy } from '@/lib/nhatKyMayChu'
 import type { HanhDongNhatKy, ThayDoiTruong } from '@/types/luong'
 
-// Nhật ký ghi thẳng vào kho riêng của nó. Trước đây phải nạp động luongStore để
-// tránh phụ thuộc vòng; nay kho nhật ký không phụ thuộc kho nào khác nên gọi
-// trực tiếp được, bỏ được độ trễ bất định của import động.
+// Nhật ký gửi vào bảng riêng trên máy chủ (lib/nhatKyMayChu), không đi qua kho dữ liệu chung.
 
 // Rút gọn trình duyệt và hệ điều hành để biết thao tác thực hiện từ máy nào.
 function motaThietBi(): string | undefined {
@@ -47,7 +46,8 @@ export function logAction(
       ? { entityId: entityIdHoacTuyChon, moTa }
       : entityIdHoacTuyChon
 
-  useNhatKyStore.getState().them({
+  themNhatKy({
+    id: nanoid(),
     userId,
     userFullName,
     action,

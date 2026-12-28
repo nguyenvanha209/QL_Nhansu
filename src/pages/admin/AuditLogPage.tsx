@@ -1,12 +1,13 @@
 import { ghiKetXuat } from '@/utils/nhatKyKetXuat'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import {
   Card, Table, Input, Select, Space, Typography, Tag, Drawer, Descriptions,
-  DatePicker, Button, Empty, Statistic, Row, Col,
+  DatePicker, Button, Empty, Statistic, Alert, Row, Col,
 } from 'antd'
 import { SearchOutlined, EyeOutlined, DownloadOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useNhatKyStore } from '@/store/nhatKyStore'
+import { docNhatKy } from '@/lib/nhatKyMayChu'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { formatDatetime, matchSearch } from '@/utils/helpers'
 import type { NhatKyThaoTac } from '@/types/luong'
@@ -39,10 +40,11 @@ const NHAN_DOI_TUONG: Record<string, string> = {
   DanhMuc: 'Danh mục',
   TepKetXuat: 'Tệp tải về',
   ThongBaoKetQua: 'Thông báo kết quả',
+  RaSoatQuyen: 'Rà soát quyền',
 }
 
 export default function AuditLogPage() {
-  const nhatKys = useNhatKyStore((s) => s.nhatKys)
+  const nhatKyCu = useNhatKyStore((s) => s.nhatKys)
   const donVis = useDanhMucStore((s) => s.donVis)
 
   const [search, setSearch] = useState('')
@@ -51,6 +53,24 @@ export default function AuditLogPage() {
   const [locNguoi, setLocNguoi] = useState<string | undefined>()
   const [khoang, setKhoang] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(null)
   const [xemChiTiet, setXemChiTiet] = useState<NhatKyThaoTac | null>(null)
+
+  // Nhật ký nằm ở bảng riêng trên máy chủ: chưa chọn khoảng ngày thì xem 90 ngày gần nhất.
+  // Máy chủ chưa có bảng này thì đọc kho nhật ký cũ.
+  const [mayChu, setMayChu] = useState<NhatKyThaoTac[] | null>(null)
+  const [dangTai, setDangTai] = useState(true)
+  const [loiTai, setLoiTai] = useState('')
+  const [lan, setLan] = useState(0)
+  const tu = khoang?.[0].startOf('day').valueOf()
+  const den = khoang?.[1].endOf('day').valueOf()
+  useEffect(() => {
+    let bo = false
+    docNhatKy(tu ? new Date(tu) : dayjs().subtract(90, 'day').startOf('day').toDate(), new Date(den ?? Date.now() + 60_000))
+      .then((ds) => { if (!bo) { setMayChu(ds); setLoiTai('') } })
+      .catch((e: Error) => { if (!bo) setLoiTai(e.message) })
+      .finally(() => { if (!bo) setDangTai(false) })
+    return () => { bo = true }
+  }, [tu, den, lan])
+  const nhatKys = mayChu ?? nhatKyCu
 
   const dsNguoi = useMemo(
     () => [...new Set(nhatKys.map((n) => n.userFullName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')),
@@ -89,7 +109,7 @@ export default function AuditLogPage() {
 
   const xuatCSV = () => {
     const dong = [
-      ['Thời gian', 'Người thực hiện', 'Hành động', 'Đối tượng', 'Đơn vị', 'Mô tả', 'Thiết bị'].join(','),
+      ['Thời gian', 'Người thực hiện', 'Hành động', 'Đối tượng', 'Đơn vị', 'Mô tả', 'Thiết bị', 'Địa chỉ mạng'].join(','),
       ...data.map((n) => [
         formatDatetime(n.thoiGian),
         n.userFullName,
@@ -98,6 +118,7 @@ export default function AuditLogPage() {
         tenDonVi(n.donViId),
         n.moTa,
         n.thietBi ?? '',
+        n.diaChi ?? '',
       ].map((o) => `"${String(o).replace(/"/g, '""')}"`).join(',')),
     ].join('\n')
 
@@ -159,9 +180,13 @@ export default function AuditLogPage() {
     <Card>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <Title level={4} style={{ margin: 0 }}>Nhật ký thao tác hệ thống</Title>
-        <Button icon={<DownloadOutlined />} onClick={xuatCSV} disabled={!data.length}>Xuất CSV</Button>
+        <Space>
+          <Button onClick={() => { setDangTai(true); setLan((n) => n + 1) }}>Tải lại</Button>
+          <Button icon={<DownloadOutlined />} onClick={xuatCSV} disabled={!data.length}>Xuất CSV</Button>
+        </Space>
       </div>
 
+      {loiTai && <Alert type="error" showIcon style={{ marginBottom: 12 }} title={`Không tải được nhật ký: ${loiTai}`} />}
       <Row gutter={12} style={{ marginBottom: 16 }}>
         <Col xs={12} sm={6}><Card size="small"><Statistic title="Tổng bản ghi" value={thongKe.tong} /></Card></Col>
         <Col xs={12} sm={6}><Card size="small"><Statistic title="Đăng nhập hôm nay" value={thongKe.dangNhapHomNay} styles={{ content: { color: '#722ed1' } }} /></Card></Col>
@@ -178,10 +203,10 @@ export default function AuditLogPage() {
           options={Object.entries(NHAN_DOI_TUONG).map(([k, v]) => ({ value: k, label: v }))} />
         <Select placeholder="Người thực hiện" style={{ width: 260 }} popupMatchSelectWidth={false} value={locNguoi} onChange={setLocNguoi} allowClear showSearch
           options={dsNguoi.map((v) => ({ value: v, label: v }))} />
-        <RangePicker format="DD/MM/YYYY" value={khoang} onChange={(v) => setKhoang(v as never)} />
+        <RangePicker format="DD/MM/YYYY" value={khoang} placeholder={mayChu ? ['90 ngày gần nhất', 'đến nay'] : undefined} onChange={(v) => { setDangTai(true); setKhoang(v as never) }} />
       </Space>
 
-      <Table dataSource={data} columns={cols} rowKey="id" size="small" scroll={{ x: 640 }}
+      <Table dataSource={data} columns={cols} rowKey="id" size="small" loading={dangTai} scroll={{ x: 640 }}
         pagination={{ pageSize: 50, showSizeChanger: true, pageSizeOptions: [20, 50, 100, 200], showTotal: (t) => `${t} bản ghi` }}
       />
 
@@ -207,6 +232,7 @@ export default function AuditLogPage() {
               <Descriptions.Item label="Đơn vị">{tenDonVi(xemChiTiet.donViId)}</Descriptions.Item>
               <Descriptions.Item label="Nội dung">{xemChiTiet.moTa}</Descriptions.Item>
               <Descriptions.Item label="Thiết bị">{xemChiTiet.thietBi ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label="Địa chỉ mạng (IP)">{xemChiTiet.diaChi ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="Mã bản ghi">
                 <Text code style={{ fontSize: 12 }}>{xemChiTiet.entityId ?? '-'}</Text>
               </Descriptions.Item>

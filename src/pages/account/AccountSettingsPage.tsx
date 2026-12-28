@@ -9,6 +9,8 @@ import type { User } from '@/types/auth'
 import { useDanhMucStore } from '@/store/danhMucStore'
 import { formatDate } from '@/utils/helpers'
 import { doiMatKhau } from '@/lib/auth'
+import { luatMatKhau, QUY_TAC_MAT_KHAU } from '@/utils/matKhau'
+import XacThucHaiLop from './XacThucHaiLop'
 
 const { Title, Text } = Typography
 
@@ -121,7 +123,8 @@ export default function AccountSettingsPage() {
             <Form.Item
               name="newPassword"
               label="Mật khẩu mới"
-              rules={[{ required: true }, { min: 8, message: 'Tối thiểu 8 ký tự' }]}
+              extra={QUY_TAC_MAT_KHAU}
+              rules={[{ required: true, message: 'Nhập mật khẩu mới' }, luatMatKhau(() => currentUser.username)]}
             >
               <Input.Password />
             </Form.Item>
@@ -146,6 +149,8 @@ export default function AccountSettingsPage() {
             </Space>
           </Form>
         )}
+
+        <XacThucHaiLop />
       </Card>
     </div>
   )

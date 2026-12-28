@@ -215,9 +215,10 @@ export default function HuongDanPage() {
       <Tabs activeKey={the} onChange={setThe} items={cacThe} />
 
       <div className="hd2-muc">An toàn tài khoản</div>
-      <Viec ten="Năm việc mỗi người dùng cần giữ" buoc={[
+      <Viec ten="Sáu việc mỗi người dùng cần giữ" buoc={[
         <>Mỗi người dùng tài khoản của mình, <b>không cho mượn, không dùng chung</b>. Nhật ký ghi mọi thao tác theo tên tài khoản.</>,
-        <>Đang dùng mật khẩu được cấp ban đầu thì đổi ngay: bấm tên ở góc phải → <M>Thông tin tài khoản</M>. Nên đặt từ <b>14 ký tự</b>, có chữ hoa, chữ thường, số và ký tự đặc biệt.</>,
+        <>Mật khẩu được cấp ban đầu phải đổi ở lần đăng nhập đầu; muốn đổi thêm thì bấm tên ở góc phải → <M>Thông tin tài khoản</M>. Mật khẩu từ <b>14 ký tự</b>, đủ chữ hoa, chữ thường, số và ký tự đặc biệt.</>,
+        <>Nên bật <b>xác thực hai lớp</b> ở trang Thông tin tài khoản: mỗi lần đăng nhập nhập thêm mã 6 số trên điện thoại, người khác biết mật khẩu cũng không vào được.</>,
         <>Làm xong bấm <N>Đăng xuất</N>, nhất là ở máy dùng chung. Tệp Excel, Word đã tải về vẫn nằm trong máy, dùng xong thì xóa hoặc cất nơi an toàn.</>,
         <>Không nhập, không đính kèm nội dung, tài liệu có dấu <b>MẬT, TỐI MẬT, TUYỆT MẬT</b>.</>,
         <>Nghi lộ mật khẩu, thấy phiếu hoặc hồ sơ bị sửa lạ: đổi mật khẩu và báo ngay Phòng Văn hóa - Xã hội.</>,

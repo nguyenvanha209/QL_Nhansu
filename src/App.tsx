@@ -10,7 +10,7 @@ import HoTroBang from '@/components/HoTroBang'
 import { useHydration } from '@/hooks/useHydration'
 import { initSeedData } from '@/utils/seed'
 import { isSupabaseEnabled, napPhienDangNhap, dangKyKhiHetPhien, supabase } from '@/lib/supabase'
-import { emailDangNhap, dangXuatVaDonMay, donNotNeuCon } from '@/lib/auth'
+import { emailDangNhap, dangXuatVaDonMay, donNotNeuCon, layTrangThaiPhien } from '@/lib/auth'
 import { quaHanNghi } from '@/hooks/useIdleTimeout'
 import { useUserStore } from '@/store/userStore'
 import { useAuthStore } from '@/store/authStore'
@@ -62,6 +62,17 @@ export default function App() {
       if (coPhien && !useAuthStore.getState().currentUser && donNotNeuCon(true)) {
         setReady(true)
         return
+      }
+
+      // Phiên còn nhưng chưa nhập mã hai lớp, hoặc đã tới ngày phải đổi mật khẩu → đăng nhập lại để làm bước đó
+      if (coPhien) {
+        const tt = await layTrangThaiPhien()
+        if (typeof tt === 'object' && (tt.can_ma || tt.ly_do_doi)) {
+          useAuthStore.setState({ currentUser: null })
+          dangXuatVaDonMay()
+          setReady(true)
+          return
+        }
       }
 
       // 1. Kéo dữ liệu mới nhất từ Supabase trước khi nghĩ đến việc seed

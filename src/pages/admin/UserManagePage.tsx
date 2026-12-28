@@ -18,9 +18,11 @@ import type { KhoiDonVi } from '@/types/donVi'
 import { formatDate } from '@/utils/helpers'
 import { useAuth } from '@/hooks/useAuth'
 import { adminDatMatKhau, adminXoaMatKhau } from '@/lib/auth'
+import { luatMatKhau, QUY_TAC_MAT_KHAU } from '@/utils/matKhau'
 import { logAction } from '@/utils/auditLogger'
 import { soSanhTruong, thuTuTruong } from '@/utils/dinhMuc'
 import TaoTaiKhoanDonViModal from './TaoTaiKhoanDonViModal'
+import RaSoatTaiKhoanModal from './RaSoatTaiKhoanModal'
 
 const { Title, Text } = Typography
 
@@ -101,6 +103,7 @@ export default function UserManagePage() {
 
   const [open, setOpen] = useState(false)
   const [moTaoDonVi, setMoTaoDonVi] = useState(false)
+  const [moRaSoat, setMoRaSoat] = useState(false)
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState<any>(null)
   // Bảng tích chọn quyền; rỗng nghĩa là đang theo đúng mặc định của vai trò
@@ -365,6 +368,7 @@ export default function UserManagePage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <Title level={4} style={{ margin: 0 }}>Quản lý tài khoản</Title>
         <Space wrap>
+          <Button onClick={() => setMoRaSoat(true)}>Rà soát quyền, bảo mật</Button>
           <Button onClick={() => setMoTaoDonVi(true)}>Tạo theo đơn vị</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Tạo tài khoản</Button>
         </Space>
@@ -442,6 +446,7 @@ export default function UserManagePage() {
         rowClassName={(r) => !r.active ? 'ant-table-row-disabled' : ''}
       />
 
+      <RaSoatTaiKhoanModal open={moRaSoat} onClose={() => setMoRaSoat(false)} />
       <TaoTaiKhoanDonViModal open={moTaoDonVi} onClose={() => setMoTaoDonVi(false)} />
 
       <Modal
@@ -499,7 +504,8 @@ export default function UserManagePage() {
           <Form.Item
             name="password"
             label={editing ? 'Mật khẩu mới (để trống = không đổi)' : 'Mật khẩu'}
-            rules={!editing ? [{ required: true, min: 8, message: 'Tối thiểu 8 ký tự' }] : [{ min: 8, message: 'Tối thiểu 8 ký tự' }]}
+            extra={`${QUY_TAC_MAT_KHAU}. Người dùng phải tự đổi ở lần đăng nhập kế tiếp.`}
+            rules={[...(!editing ? [{ required: true, message: 'Nhập mật khẩu' }] : []), luatMatKhau(() => editing?.username ?? form.getFieldValue('username'))]}
           >
             <Input.Password autoComplete="new-password" />
           </Form.Item>

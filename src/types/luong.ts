@@ -73,6 +73,8 @@ export interface NhatKyThaoTac {
   donViId?: string
   chiTiet?: ThayDoiTruong[]
   thietBi?: string
+  /** Địa chỉ mạng (IP) do máy chủ ghi */
+  diaChi?: string
 }
 
 export const LY_DO_LABELS: Record<LyDoNangLuong, string> = {

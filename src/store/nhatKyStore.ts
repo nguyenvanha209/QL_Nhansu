@@ -19,7 +19,7 @@ const GIOI_HAN = 5000
 interface NhatKyState {
   nhatKys: NhatKyThaoTac[]
   setNhatKys: (ds: NhatKyThaoTac[]) => void
-  them: (d: Omit<NhatKyThaoTac, 'id'>) => void
+  them: (d: Omit<NhatKyThaoTac, 'id'> & { id?: string }) => void
   xoaTruoc: (mocISO: string) => number
 }
 
@@ -29,7 +29,7 @@ export const useNhatKyStore = create<NhatKyState>()(
       nhatKys: [],
       setNhatKys: (ds) => set({ nhatKys: ds.slice(0, GIOI_HAN) }),
       them: (d) =>
-        set((s) => ({ nhatKys: [{ ...d, id: nanoid() }, ...s.nhatKys].slice(0, GIOI_HAN) })),
+        set((s) => ({ nhatKys: [{ ...d, id: d.id ?? nanoid() }, ...s.nhatKys].slice(0, GIOI_HAN) })),
       xoaTruoc: (mocISO) => {
         const truoc = get().nhatKys.length
         set((s) => ({ nhatKys: s.nhatKys.filter((n) => n.thoiGian >= mocISO) }))

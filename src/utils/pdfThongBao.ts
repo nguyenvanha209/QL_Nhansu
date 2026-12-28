@@ -2,6 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable, { type CellDef } from 'jspdf-autotable'
 import type { CapHocTB, LoaiThongBaoKQ, ThongBaoKetQua } from '@/types/thongBao'
 import { nhungPhong } from './exportPdf'
+import { ghiKetXuat } from '@/utils/nhatKyKetXuat'
 import { dongKemTheoTb, khoiDanhSach, tenTepDanhSach, type KhoiDanhSach } from './thongBaoKetQua'
 
 // Danh sách kèm thông báo kết quả ra PDF: cùng khối, cùng tiêu đề cột với bản Excel, A4 ngang.
@@ -107,5 +108,8 @@ export async function taoPdfThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB): Pro
 }
 
 export async function xuatPdfThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
-  (await taoPdfThongBao(tb, chiCap)).save(`${tenTepDanhSach(tb, chiCap)}.pdf`)
+  const ten = `${tenTepDanhSach(tb, chiCap)}.pdf`
+  const doc = await taoPdfThongBao(tb, chiCap)
+  doc.save(ten)
+  ghiKetXuat(ten)
 }

@@ -10,7 +10,8 @@ import HoTroBang from '@/components/HoTroBang'
 import { useHydration } from '@/hooks/useHydration'
 import { initSeedData } from '@/utils/seed'
 import { isSupabaseEnabled, napPhienDangNhap, dangKyKhiHetPhien, supabase } from '@/lib/supabase'
-import { emailDangNhap } from '@/lib/auth'
+import { emailDangNhap, dangXuatVaDonMay, donNotNeuCon } from '@/lib/auth'
+import { quaHanNghi } from '@/hooks/useIdleTimeout'
 import { useUserStore } from '@/store/userStore'
 import { useAuthStore } from '@/store/authStore'
 import { syncFromSupabase } from '@/lib/syncFromSupabase'
@@ -36,17 +37,29 @@ export default function App() {
 
   // Phiên máy chủ hết hạn / bị thu hồi trong lúc dùng → đăng xuất khỏi phần mềm
   useEffect(() => {
-    dangKyKhiHetPhien(() => { if (useAuthStore.getState().currentUser) useAuthStore.setState({ currentUser: null }) })
+    dangKyKhiHetPhien(() => {
+      // Chưa vào phần mềm (VD đăng nhập xong không tải được dữ liệu): giữ màn hình đăng nhập kèm báo lỗi
+      if (!useAuthStore.getState().currentUser) return
+      useAuthStore.setState({ currentUser: null })
+      dangXuatVaDonMay()
+    })
   }, [])
 
   useEffect(() => {
     if (!hydrated) return
 
+    const quaHan = isSupabaseEnabled && quaHanNghi()
     const init = async () => {
       // 0. Chưa có phiên máy chủ (chưa đăng nhập, phiên hết hạn, hoặc "phiên" tự tạo trong trình duyệt)
       //    → về màn hình đăng nhập; không đồng bộ, không tạo dữ liệu mẫu
-      if (isSupabaseEnabled && !(await napPhienDangNhap())) {
+      const coPhien = isSupabaseEnabled && (await napPhienDangNhap())
+      if (isSupabaseEnabled && !coPhien) {
         if (useAuthStore.getState().currentUser) useAuthStore.setState({ currentUser: null })
+        donNotNeuCon(false)
+        setReady(true)
+        return
+      }
+      if (coPhien && !useAuthStore.getState().currentUser && donNotNeuCon(true)) {
         setReady(true)
         return
       }
@@ -67,6 +80,9 @@ export default function App() {
       // 4. Vai trò, trường phụ trách lấy lại từ danh sách tài khoản trên máy chủ (máy chủ chỉ cho quản trị viên
       //    sửa phần này - tools/sql/08), không tin bản phiên lưu trong trình duyệt; phiên phải đúng tài khoản.
       if (isSupabaseEnabled) await lamMoiPhienTuMayChu()
+
+      // 5. Đóng trình duyệt không đăng xuất rồi mở lại sau quá thời gian nghỉ: cũng phải đăng nhập lại
+      if (quaHan && useAuthStore.getState().currentUser) useAuthStore.getState().logout(true)
       setReady(true)
     }
 

@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { ghiKetXuat } from '@/utils/nhatKyKetXuat'
 
 // Các phông chuẩn có sẵn của jsPDF (Helvetica, Times) là phông Type1 chỉ hỗ trợ
 // bảng mã Latin-1, không có ký tự tiếng Việt như ế, ộ, ữ, ạ. Xuất ra thì dấu bị
@@ -101,6 +102,7 @@ export async function exportToPdf(
   })
 
   doc.save(`${filename}.pdf`)
+  ghiKetXuat(`${filename}.pdf`)
 
   if (!coPhong) {
     throw new Error('Đã xuất PDF nhưng không tải được phông tiếng Việt nên dấu có thể bị mất.')

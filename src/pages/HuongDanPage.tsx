@@ -182,6 +182,7 @@ export default function HuongDanPage() {
     ['Vì sao họ tên trên màn hình IN HOA?', <>Phần mềm tự đổi để thống nhất. Danh sách, biểu mẫu xuất ra tự viết hoa chữ cái đầu mỗi từ.</>],
     ['Bảng truy lĩnh thiếu người?', <>Mở bảng → <N>Cập nhật từ phiếu đã phê duyệt</N> → <N>Lưu</N>.</>],
     ['Đang làm thì bị đăng xuất?', <>Để lâu không thao tác, phần mềm tự đăng xuất để bảo mật. Đăng nhập lại, dữ liệu đã lưu không mất.</>],
+    ['Đóng trình duyệt rồi mở lại phải đăng nhập lại?', <>Đúng, nếu đã quá 10 phút. Khi đăng xuất, phần mềm xóa hồ sơ, lương cất trên máy nên lần đăng nhập sau tải lại từ máy chủ, có thể chậm hơn vài giây.</>],
   ]
 
   const cacThe = [
@@ -212,6 +213,15 @@ export default function HuongDanPage() {
 
       <div className="hd2-muc">Việc theo vai trò</div>
       <Tabs activeKey={the} onChange={setThe} items={cacThe} />
+
+      <div className="hd2-muc">An toàn tài khoản</div>
+      <Viec ten="Năm việc mỗi người dùng cần giữ" buoc={[
+        <>Mỗi người dùng tài khoản của mình, <b>không cho mượn, không dùng chung</b>. Nhật ký ghi mọi thao tác theo tên tài khoản.</>,
+        <>Đang dùng mật khẩu được cấp ban đầu thì đổi ngay: bấm tên ở góc phải → <M>Thông tin tài khoản</M>. Nên đặt từ <b>14 ký tự</b>, có chữ hoa, chữ thường, số và ký tự đặc biệt.</>,
+        <>Làm xong bấm <N>Đăng xuất</N>, nhất là ở máy dùng chung. Tệp Excel, Word đã tải về vẫn nằm trong máy, dùng xong thì xóa hoặc cất nơi an toàn.</>,
+        <>Không nhập, không đính kèm nội dung, tài liệu có dấu <b>MẬT, TỐI MẬT, TUYỆT MẬT</b>.</>,
+        <>Nghi lộ mật khẩu, thấy phiếu hoặc hồ sơ bị sửa lạ: đổi mật khẩu và báo ngay Phòng Văn hóa - Xã hội.</>,
+      ]} />
 
       <div className="hd2-muc">Hỏi nhanh</div>
       <Collapse

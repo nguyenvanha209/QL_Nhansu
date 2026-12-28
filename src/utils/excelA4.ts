@@ -3,6 +3,7 @@
 // Mọi nút "Xuất Excel" của hệ thống dùng chung hàm này.
 import type { Borders, Cell, Workbook, Worksheet } from 'exceljs'
 import { vietHoaDauTu } from './helpers'
+import { ghiKetXuat } from '@/utils/nhatKyKetXuat'
 
 /**
  * Ô công thức Excel: `f` là công thức (không có dấu =, địa chỉ theo ô Excel như B5), `kq` là kết quả phần mềm đã
@@ -437,6 +438,7 @@ export async function xuatExcelA4(tenFile: string, trangs: TrangA4[]) {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+  ghiKetXuat(a.download)
 }
 
 /**

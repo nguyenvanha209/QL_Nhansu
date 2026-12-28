@@ -1,3 +1,4 @@
+import { ghiKetXuat } from '@/utils/nhatKyKetXuat'
 import { useState, useMemo } from 'react'
 import {
   Card, Table, Input, Select, Space, Typography, Tag, Drawer, Descriptions,
@@ -36,6 +37,8 @@ const NHAN_DOI_TUONG: Record<string, string> = {
   HeSoLuong: 'Hệ số lương',
   PhuCap: 'Phụ cấp',
   DanhMuc: 'Danh mục',
+  TepKetXuat: 'Tệp tải về',
+  ThongBaoKetQua: 'Thông báo kết quả',
 }
 
 export default function AuditLogPage() {
@@ -104,6 +107,7 @@ export default function AuditLogPage() {
     a.download = `nhat-ky-thao-tac-${dayjs().format('YYYYMMDD-HHmm')}.csv`
     a.click()
     URL.revokeObjectURL(a.href)
+    ghiKetXuat(a.download)
   }
 
   const cols = [

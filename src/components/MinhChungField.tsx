@@ -92,7 +92,7 @@ export default function MinhChungField({ value, onChange, taiLenBoi, compact }: 
         </Button>
         {!compact && (
           <Text type="secondary" style={{ fontSize: 13 }}>
-            PDF, JPG, PNG - tối đa 3 MB/file.
+            PDF, JPG, PNG - tối đa 3 MB/file. Không đính kèm tài liệu có dấu mật.
           </Text>
         )}
       </Space>

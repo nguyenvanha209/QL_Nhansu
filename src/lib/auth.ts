@@ -1,4 +1,5 @@
-import { supabase, napPhienDangNhap, dayGhiNgay } from './supabase'
+import { supabase, napPhienDangNhap, dayGhiNgay, choGhiXong } from './supabase'
+import { conDuLieuTrenMay, xoaDuLieuTrenMay } from './khoCucBo'
 
 // Mật khẩu không còn nằm trong ql-users. Chúng được băm bcrypt và lưu ở bảng
 // mat_khau trên Supabase - bảng này bật RLS và không có policy nào, nên không
@@ -14,6 +15,57 @@ export function dangXuatMayChu() {
   // Lệnh ghi đang chờ gom (VD nhật ký đăng xuất) phải gửi trước khi mất phiên
   dayGhiNgay()
   supabase?.auth.signOut().catch(() => {})
+}
+
+const toiDa = (viec: Promise<unknown>, ms: number) =>
+  Promise.race([viec.catch(() => {}), new Promise((r) => setTimeout(r, ms))])
+
+const KHOA_DA_DON = 'ql-da-don-may'
+let dangDon = false
+const ngheDangDon = new Set<() => void>()
+/** Đang đăng xuất và xoá dữ liệu trên máy (màn hình đăng nhập chờ xong mới cho nhập) */
+export const layDangDonMay = () => dangDon
+export function ngheDangDonMay(fn: () => void) {
+  ngheDangDon.add(fn)
+  return () => { ngheDangDon.delete(fn) }
+}
+
+/**
+ * Đăng xuất: gửi nốt thay đổi lên máy chủ → bỏ phiên → xoá dữ liệu cất trên máy → tải lại trang (xoá cả bộ nhớ).
+ * Chạy chung cho tự đăng xuất, bấm đăng xuất, phiên bị thu hồi và tab khác vừa đăng xuất; gọi nhiều lần chỉ chạy một.
+ * Bản chạy thử không có máy chủ: dữ liệu chỉ nằm trên máy nên không xoá.
+ */
+export function dangXuatVaDonMay() {
+  if (!supabase || dangDon) return
+  dangDon = true
+  ngheDangDon.forEach((fn) => fn())
+  const may = supabase
+  void (async () => {
+    await toiDa(choGhiXong(), 8000)
+    await toiDa(may.auth.signOut(), 4000)
+    // Mất mạng thì signOut không bỏ phiên trên máy: tự bỏ
+    try {
+      for (const k of Object.keys(localStorage)) if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k)
+    } catch { /* trình duyệt chặn localStorage */ }
+    await toiDa(xoaDuLieuTrenMay(), 4000)
+    // Chỉ ghi dấu khi đã dọn xong: trang bị đóng giữa chừng thì lần mở sau còn dọn nốt
+    try { sessionStorage.setItem(KHOA_DA_DON, String(Date.now())) } catch { /* bỏ qua */ }
+    window.location.reload()
+  })()
+}
+
+/**
+ * Mở trang mà không ai đang đăng nhập nhưng máy còn phiên hoặc còn dữ liệu: lần đăng xuất trước bị đứt giữa chừng
+ * (tắt trình duyệt đúng lúc), phiên hết hạn, hoặc đăng xuất từ bản phần mềm cũ → dọn nốt.
+ * Vừa dọn trong 30 giây mà vẫn còn (trình duyệt không cho xoá) thì thôi, tránh tải lại trang mãi.
+ */
+export function donNotNeuCon(conPhien: boolean): boolean {
+  if (!supabase || (!conPhien && !conDuLieuTrenMay())) return false
+  let lanTruoc = 0
+  try { lanTruoc = Number(sessionStorage.getItem(KHOA_DA_DON)) } catch { /* bỏ qua */ }
+  if (Date.now() - lanTruoc < 30_000) return false
+  dangXuatVaDonMay()
+  return true
 }
 
 export type KetQuaDangNhap =

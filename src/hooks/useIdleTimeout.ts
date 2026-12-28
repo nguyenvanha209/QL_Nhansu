@@ -8,6 +8,12 @@ const BAO_TRUOC = 60 * 1000 // cảnh báo trước khi thoát 1 phút
 const NHIP_KIEM = 5 * 1000 // nhịp kiểm tra
 const KHOA_MOC = 'ql-moc-hoat-dong' // dùng chung giữa các tab
 
+/** Lần thao tác cuối đã quá thời gian nghỉ chưa (dùng lúc mở trang, trước khi đặt mốc mới) */
+export const quaHanNghi = () => {
+  const moc = Number(khoCucBo.getItem(KHOA_MOC))
+  return moc > 0 && Date.now() - moc >= HAN_NGHI
+}
+
 // So sánh theo MỐC THỜI GIAN thay vì đếm bằng setTimeout. setTimeout bị trình
 // duyệt bóp nghẹt ở tab nền và không đáng tin sau khi máy ngủ - đóng nắp máy
 // hai tiếng rồi mở lại vẫn có thể không đăng xuất. Mốc thời gian thì luôn đúng.

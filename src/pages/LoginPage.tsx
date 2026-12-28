@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Form, Input, Button, Typography, Alert } from 'antd'
+import { Form, Input, Button, Typography, Alert, Spin } from 'antd'
 import { UserOutlined, LockOutlined } from '@ant-design/icons'
 import { useAuthStore } from '@/store/authStore'
 import { useUserStore } from '@/store/userStore'
 import { logAction } from '@/utils/auditLogger'
-import { dangNhap, dangXuatMayChu } from '@/lib/auth'
+import { dangNhap, dangXuatMayChu, layDangDonMay, ngheDangDonMay } from '@/lib/auth'
 import { syncFromSupabase } from '@/lib/syncFromSupabase'
 import { initSeedData } from '@/utils/seed'
 
@@ -18,6 +18,7 @@ export default function LoginPage() {
   const login = useAuthStore((s) => s.login)
   const users = useUserStore((s) => s.users)
   const navigate = useNavigate()
+  const dangDonMay = useSyncExternalStore(ngheDangDonMay, layDangDonMay)
 
   const onFinish = async ({ username, password }: { username: string; password: string }) => {
     setLoading(true)
@@ -76,6 +77,15 @@ export default function LoginPage() {
       donViId: user.donViId ?? undefined,
     })
     navigate('/dashboard')
+  }
+
+  if (dangDonMay) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: '#f1f5f9' }}>
+        <Spin size="large" />
+        <Text type="secondary">Đang đăng xuất, xóa dữ liệu trên máy này...</Text>
+      </div>
+    )
   }
 
   return (

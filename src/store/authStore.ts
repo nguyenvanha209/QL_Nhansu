@@ -3,7 +3,7 @@ import { khoCucBo } from '@/lib/khoCucBo'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import type { User } from '@/types/auth'
 import { logAction } from '@/utils/auditLogger'
-import { dangXuatMayChu } from '@/lib/auth'
+import { dangXuatVaDonMay } from '@/lib/auth'
 
 interface AuthState {
   currentUser: User | null
@@ -34,7 +34,7 @@ export const useAuthStore = create<AuthState>()(
           })
         }
         set({ currentUser: null })
-        dangXuatMayChu()
+        dangXuatVaDonMay()
       },
     }),
     { name: 'ql-auth', storage: createJSONStorage(() => khoCucBo) }

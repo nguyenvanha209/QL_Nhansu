@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, Suspense } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import {
   Layout, Menu, Avatar, Dropdown, Badge, Space, Typography, Button, theme, Tooltip,
-  Breadcrumb, Spin, Select, Tag,
+  Breadcrumb, Spin, Select, Tag, App as AntApp,
 } from 'antd'
 import {
   DashboardOutlined, TeamOutlined, FileTextOutlined,
@@ -26,6 +26,7 @@ import type { KhoiDonVi } from '@/types/donVi'
 import { useSalaryAlerts } from '@/hooks/useSalaryAlerts'
 import { ROLE_LABELS } from '@/types/auth'
 import ChiBaoDongBo from './ChiBaoDongBo'
+import { layTrangThaiGhi } from '@/lib/supabase'
 import { useThongBaoMoi } from '@/hooks/useThongBaoMoi'
 import { useDeXuatCanXuLy, useDeXuatDangXuLy } from '@/hooks/useDeXuatCanXuLy'
 import { useDeXuatStore } from '@/store/deXuatStore'
@@ -89,6 +90,7 @@ const nhanTitle = (ten: string, soCho: number, soTong: number) =>
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false)
+  const { modal } = AntApp.useApp()
   const { currentUser, logout, scopeDonViId, donViDuocXem, hasPermission } = useAuth()
   const datDonViXem = useDonViXemStore((s) => s.dat)
   const tenDonVis = useDanhMucStore((s) => s.donVis)
@@ -238,6 +240,18 @@ export default function AppLayout() {
     return 'Tổng quan'
   }, [location.pathname, location.search, laDonViTruong])
 
+  const thoat = () => { logout(); navigate('/login') }
+  // Đăng xuất xoá dữ liệu trên máy: còn thay đổi chưa lên được máy chủ thì hỏi lại trước
+  const bamDangXuat = () => {
+    if (!layTrangThaiGhi().loi.length) return thoat()
+    modal.confirm({
+      title: 'Còn thay đổi chưa lưu được lên máy chủ',
+      content: 'Đăng xuất bây giờ sẽ mất phần chưa lưu. Nên kiểm tra mạng, chờ phần mềm báo đã lưu rồi đăng xuất.',
+      okText: 'Vẫn đăng xuất', okButtonProps: { danger: true }, cancelText: 'Ở lại',
+      onOk: thoat,
+    })
+  }
+
   const userMenu = {
     items: [
       { key: 'info', label: <Text type="secondary">{currentUser?.fullName}</Text>, disabled: true },
@@ -247,7 +261,7 @@ export default function AppLayout() {
       { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', danger: true },
     ],
     onClick: ({ key }: { key: string }) => {
-      if (key === 'logout') { logout(); navigate('/login') }
+      if (key === 'logout') bamDangXuat()
       if (key === 'tai-khoan') navigate('/tai-khoan')
     },
   }

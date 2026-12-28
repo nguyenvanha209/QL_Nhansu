@@ -27,6 +27,7 @@ const boNho = new Map<string, string>()
 let db: IDBDatabase | null = null
 let dungIdb = false
 let daHetCho = false
+let daXoaMay = false // đã xoá dữ liệu khi đăng xuất, chờ tải lại trang: không cất thêm gì xuống máy
 
 // ───────────────────────────── Sổ phiên bản ─────────────────────────────
 
@@ -110,6 +111,7 @@ function xaGhi(): Promise<void> {
 }
 
 function henXa() {
+  if (daXoaMay) return
   if (henGhi === undefined) henGhi = window.setTimeout(() => { void xaGhi() }, 300)
 }
 
@@ -225,6 +227,7 @@ export const khoCucBo = {
   },
 
   setItem(k: string, v: string): void {
+    if (daXoaMay && laKhoDuLieu(k)) return
     if (dungIdb && laKhoDuLieu(k)) {
       boNho.set(k, v)
       choGhi.set(k, v)
@@ -306,6 +309,37 @@ export function soDanhDauChuaGui(ten: string, chuaGui: boolean) {
 /** Đọc sổ: phiên bản máy chủ mà bản trên máy đang khớp, và kho còn thay đổi chưa gửi */
 export function soDoc(): { phienBan: Readonly<Record<string, string>>; chuaGui: ReadonlySet<string> } {
   return { phienBan: so.phienBan, chuaGui: new Set(so.chuaGui) }
+}
+
+/** Máy còn cất kho dữ liệu nào không (hồ sơ, lương...) */
+export const conDuLieuTrenMay = () => [...KHO_DU_LIEU].some((k) => khoCucBo.getItem(k) != null)
+
+/**
+ * Đăng xuất: xoá hồ sơ, lương... cất trên máy để người dùng chung máy không đọc được (Quy chế ANM, Điều 16).
+ * Sau hàm này phải tải lại trang; lần đăng nhập sau tải lại dữ liệu từ máy chủ như máy mới.
+ */
+export async function xoaDuLieuTrenMay(): Promise<void> {
+  daXoaMay = true
+  window.clearTimeout(henGhi)
+  henGhi = undefined
+  choGhi.clear()
+  boNho.clear()
+  so = { phienBan: {}, chuaGui: [] }
+  for (const k of KHO_DU_LIEU) goi(() => localStorage.removeItem(k), undefined)
+  await dangGhi
+  const d = db ?? (await moDb().catch(() => null))
+  if (!d) return
+  await new Promise<void>((ok) => {
+    try {
+      const tx = d.transaction(BANG, 'readwrite')
+      tx.objectStore(BANG).clear()
+      tx.oncomplete = () => ok()
+      tx.onerror = tx.onabort = () => { console.warn('[Bộ nhớ máy] Chưa xoá được dữ liệu trên máy -', tx.error); ok() }
+    } catch (e) {
+      console.warn('[Bộ nhớ máy] Chưa xoá được dữ liệu trên máy -', e)
+      ok()
+    }
+  })
 }
 
 /** Có đang phải giữ dữ liệu trong bộ nhớ phiên vì localStorage hết chỗ không */

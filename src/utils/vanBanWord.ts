@@ -1,3 +1,4 @@
+import { ghiKetXuat } from '@/utils/nhatKyKetXuat'
 /**
  * Văn bản Word (.docx) đúng thể thức Nghị định 30/2020/NĐ-CP, theo mẫu thông báo của Phòng VHXH (anh Hạ gửi 09/12/2026):
  * - Khổ A4, lề trên 2 cm, dưới 2 cm, trái 3 cm, phải 2 cm; Times New Roman; số trang ở giữa lề trên, từ trang 2.
@@ -335,6 +336,7 @@ export const taiBlob = (blob: Blob, tenFile: string) => {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  ghiKetXuat(tenFile)
 }
 const DUOI_DOCX = (ten: string) => (ten.endsWith('.docx') ? ten : `${ten}.docx`)
 

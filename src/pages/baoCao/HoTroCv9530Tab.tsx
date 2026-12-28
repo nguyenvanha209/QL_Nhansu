@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import dayjs from 'dayjs'
-import { Alert, App, Button, Card, Collapse, DatePicker, Drawer, Empty, Input, InputNumber, Modal, Popconfirm, Space, Switch, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Collapse, DatePicker, Drawer, Empty, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography } from 'antd'
 import { DeleteOutlined, FileWordOutlined, PlusOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '@/hooks/useAuth'
@@ -14,15 +14,16 @@ import { type BaoCao9530, type DeXuatPhuong9530, type DieuTiet9530, type KhaiViT
 import { duocTinhSoLieu } from '@/types/vienChuc'
 import {
   type CotDieuTiet, type DongPhuong, type DongViTri, type NhomLoaiHinh9530, type Truong9530,
-  LOAI_HINH_9530, PHUONG_AN_9530, TEN_COT_DIEU_TIET, laNgoaiTt100, loaiHinhCua, so2, soNguoiHoTro, tenLoaiHinh, tenViTri9530, tenViTriNgan, tinh9530, tongHop9530, viTriTheoPhuongAn,
+  LOAI_HINH_9530, PHUONG_AN_9530, TEN_COT_DIEU_TIET, daGiaiTrinh, laNgoaiTt100, loaiHinhCua, so2, soNguoiHoTro, tenLoaiHinh, tenNguoiKiem, tenViTri9530, tenViTriNgan, tinh9530, tongHop9530, viTriTheoPhuongAn,
 } from '@/utils/cv9530'
 import { loiDeXuat, taiMau01, taiMau02 } from '@/utils/cv9530Word'
 import { type CapHoc, type ChucDanhTra, idQuyMo, laCapHoc, namHocHienHanh, soSanhTruong } from '@/utils/dinhMuc'
 import { phanHieuMacDinh } from '@/utils/dinhMucTt100'
 import { formatDatetime, vietHoaDauTu } from '@/utils/helpers'
+import { NGUOI_KIEM_KHAC } from '@/utils/kiemSoat9530'
 
 const { Text } = Typography
-type NoiDung = Pick<BaoCao9530, 'viTri' | 'dieuTiet'>
+type NoiDung = Pick<BaoCao9530, 'viTri' | 'dieuTiet' | 'giaiTrinh'>
 const TRONG: NoiDung = { viTri: {}, dieuTiet: {} }
 const COT = Object.keys(TEN_COT_DIEU_TIET) as (keyof CotDieuTiet)[]
 
@@ -54,8 +55,9 @@ function DsViec({ ten, ds, doi, xem }: { ten: string; ds: Viec9530[]; doi: (ds: 
 const daKhaiViec = (d: DongViTri) => [...d.khai.thuongXuyen, ...d.khai.phatSinh].some((v) => v.gio)
 
 /** Nội dung Mẫu số 01 của một trường: nhập (tài khoản trường) hoặc xem */
-function Mau01({ t, xem, doiViTri, doiDieuTiet }: {
+function Mau01({ t, xem, doiViTri, doiDieuTiet, giaiTrinh, doiGiaiTrinh }: {
   t: Truong9530; xem: boolean; doiViTri: (ma: string, p: Partial<KhaiViTri9530>) => void; doiDieuTiet: (p: Partial<DieuTiet9530>) => void
+  giaiTrinh?: Record<string, string>; doiGiaiTrinh?: (ma: string, chu: string) => void
 }) {
   const { kq } = t
   const cot = (title: string, key: string, width: number, render: (d: DongViTri) => React.ReactNode) => ({ title, key, width, align: 'center' as const, render: (_: unknown, d: DongViTri) => render(d) })
@@ -72,13 +74,37 @@ function Mau01({ t, xem, doiViTri, doiDieuTiet }: {
       render: (_, d) => (xem ? d.kiemNhiem : (
         <Space.Compact style={{ width: '100%' }}>
           <InputNumber size="small" min={0} precision={0} controls={false} style={{ width: 54 }} aria-label="Số người kiêm nhiệm" value={d.khai.soKiemNhiem} onChange={(v) => doiViTri(d.ma, { soKiemNhiem: v ?? undefined })} />
-          <Input size="small" placeholder="VD: Kế toán kiêm" value={d.khai.ghiKiemNhiem} onChange={(e) => doiViTri(d.ma, { ghiKiemNhiem: e.target.value })} />
+          <Select
+            size="small" mode="multiple" style={{ flex: 1, minWidth: 0 }} placeholder="Ai kiêm việc này" aria-label="Vị trí kiêm việc này" value={d.khai.kiemBoi} onChange={(v) => doiViTri(d.ma, { kiemBoi: v, ghiKiemNhiem: undefined })} popupMatchSelectWidth={260}
+            options={[...Object.keys(NGUOI_KIEM_KHAC), ...kq.dong.filter((x) => x.ma !== d.ma && (x.tong > 0 || x.khai.phuongAn === 'CHUYEN_TRACH')).map((x) => x.ma)].map((value) => ({ value, label: tenNguoiKiem(value) }))}
+          />
         </Space.Compact>
       )),
     },
   ]
   const tong = [kq.tong.tong, kq.tong.bienChe, kq.tong.hopDong, kq.tong.dichVu, kq.tong.chungCuaTruong, kq.tong.chungNoiKhac]
   const dt = kq.dieuTiet
+  const { xong, tinh, giaiTrinh: canLyDo, tach } = kq.kiemSoat
+  // Cột "Theo mục 1, 2": số phần mềm tính lại; khác số khai thì tô màu
+  const soTinh: Record<string, number> = {
+    '(1)': kq.cot.c1, '(2)': tinh.du, '(3)': tinh.chuaDu, '(4)': xem ? tinh.gioChuaDung / 8 : tinh.gioChuaDung, '(5)': tinh.dieuChuyenDi,
+    '(6)': tinh.can + tinh.gioCanDungChung / 8, '(9)': xem ? tinh.gioCanDungChung / 8 : tinh.gioCanDungChung,
+  }
+  const soKhai: Record<string, number> = {
+    '(1)': kq.cot.c1, '(2)': kq.cot.c2, '(3)': kq.cot.c3, '(4)': xem ? kq.cot.c4 : dt.gioChuaDung ?? 0, '(5)': kq.cot.c5, '(6)': kq.cot.c6, '(9)': xem ? kq.cot.c9 : dt.gioCanDungChung ?? 0,
+  }
+  const oTinh = (so: string) => {
+    if (!xong) return { children: '-', props: {} }
+    if (so === '(7)' || so === '(8)') {
+      return so === '(7)' ? { children: <Text type={tinh.can !== kq.cot.c7 + kq.cot.c8 ? 'danger' : undefined}>{so2(tinh.can)}</Text>, props: { rowSpan: 2 } } : { children: null, props: { rowSpan: 0 } }
+    }
+    return { children: <Text type={Math.abs(soTinh[so] - soKhai[so]) >= 0.01 ? 'danger' : undefined}>{so2(soTinh[so])}</Text>, props: {} }
+  }
+  // Giữ cách chia cột (7), (8) trường đã khai nếu tổng đã đúng
+  const dienTheoTinh = () => doiDieuTiet({
+    du: tinh.du, chuaDu: tinh.chuaDu, gioChuaDung: tinh.gioChuaDung, dieuChuyenDi: tinh.dieuChuyenDi, gioCanDungChung: tinh.gioCanDungChung,
+    ...(kq.cot.c7 + kq.cot.c8 === tinh.can ? {} : { canHopDong: tinh.can, canDieuChuyenDen: 0 }),
+  })
   const dongDt = (nhan: string, so: string, o: React.ReactNode, ghi?: string) => ({ key: so, nhan, so, o, ghi })
   const nguoi = (k: keyof DieuTiet9530) => <OSo xem={xem} v={dt[k]} doi={(v) => doiDieuTiet({ [k]: v ?? 0 })} />
   const gio = (k: keyof DieuTiet9530, quy: number) => (xem ? so2(quy) : <OSo xem={false} le v={dt[k]} doi={(v) => doiDieuTiet({ [k]: v ?? 0 })} />)
@@ -154,14 +180,36 @@ function Mau01({ t, xem, doiViTri, doiDieuTiet }: {
           {PHUONG_AN_9530.filter((p) => p.key !== 'KHONG').map((p) => <div key={p.key}><Text strong>{p.ten}:</Text> {viTriTheoPhuongAn(kq, p.key).join('; ') || '-'}</div>)}
         </div>
       </Card>
-      <Card size="small" title="3. Đề xuất bố trí, điều tiết (người)">
+      <Card
+        size="small" title="3. Đề xuất bố trí, điều tiết (người)"
+        extra={!xem && <Button size="small" disabled={!xong} title={xong ? undefined : 'Khai xong mục 2 trước'} onClick={dienTheoTinh}>Điền theo số phần mềm tính</Button>}
+      >
+        {!xem && <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>Khai xong mục 1, 2 rồi mới làm mục này. Phần mềm tính lại từ số người, số giờ: từ 7 giờ/ngày là đủ việc; vị trí chuyên trách chưa có người là còn thiếu. Khai khác số tính thì phải ghi lý do.</Text>}
         <Table
-          className="bang-gon" size="small" bordered pagination={false} dataSource={cacDong} scroll={{ x: 640 }}
+          className="bang-gon" size="small" bordered pagination={false} dataSource={cacDong} scroll={{ x: 860 }}
           columns={[
             { title: 'Cột', dataIndex: 'so', width: 48, align: 'center' }, { title: 'Nội dung', dataIndex: 'nhan', width: 330 },
-            { title: xem ? 'Số người' : 'Số khai', dataIndex: 'o', width: 90, align: 'center' }, { title: 'Ghi chú', dataIndex: 'ghi', width: 300 },
+            { title: xem ? 'Số người' : 'Số khai', dataIndex: 'o', width: 90, align: 'center' },
+            { title: 'Theo mục 1, 2', key: 'tinh', width: 90, align: 'center', onCell: (d) => oTinh(d.so).props, render: (_, d) => oTinh(d.so).children }, { title: 'Ghi chú', dataIndex: 'ghi', width: 300 },
           ]}
         />
+        <Text style={{ display: 'block', marginTop: 8 }}>Cột (7) + (8) gồm: {tach.dangHopDong} người đang hợp đồng lao động, {tach.thayDichVu} thay hợp đồng dịch vụ, <b>{tach.tangThem} tăng thêm</b>.</Text>
+        {canLyDo.length > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <Text strong>Nội dung cần ghi lý do</Text>
+            {canLyDo.map((g) => (
+              <div key={g.ma} style={{ marginTop: 8 }}>
+                <div>{g.chu}</div>
+                {xem ? <Text type={daGiaiTrinh(giaiTrinh?.[g.ma]) ? 'secondary' : 'danger'}>Lý do: {giaiTrinh?.[g.ma]?.trim() || 'trường chưa ghi'}</Text> : (
+                  <Input.TextArea
+                    autoSize aria-label={`Lý do: ${g.chu}`} placeholder="Ghi lý do, hoặc sửa số cho khớp" value={giaiTrinh?.[g.ma]} status={daGiaiTrinh(giaiTrinh?.[g.ma]) ? undefined : 'warning'}
+                    onChange={(e) => doiGiaiTrinh?.(g.ma, e.target.value)}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
     </Space>
   )
@@ -198,6 +246,10 @@ function TongHopPhuong9530({ ds, nguoiKy }: { ds: Truong9530[]; nguoiKy: (donViI
   const [sua, setSua] = useState<string>()
   const th = useMemo(() => tongHop9530(ds), [ds])
   const nhom = th.nhom.filter((n) => n.truongs.length)
+  const tachPhuong = ds.filter((t) => t.daGui).reduce((s, { kq: { kiemSoat: { tach } } }) => ({
+    dangHopDong: s.dangHopDong + tach.dangHopDong, thayDichVu: s.thayDichVu + tach.thayDichVu, tangThem: s.tangThem + tach.tangThem,
+  }), { dangHopDong: 0, thayDichVu: 0, tangThem: 0 })
+  const canTraLai = ds.filter((t) => t.daGui && t.kq.kiemSoat.loi.length)
   const xem = ds.find((t) => t.dv.id === xemId)
   const nhomSua = th.nhom.find((n) => n.key === sua)
   const quaHan = soNgayDenHan(ch.han) < 0
@@ -219,9 +271,10 @@ function TongHopPhuong9530({ ds, nguoiKy }: { ds: Truong9530[]; nguoiKy: (donViI
         <Button type="primary" icon={<FileWordOutlined />} onClick={() => taiMau02(th, deXuat)}>Xuất Word Mẫu số 02</Button>
       </Space>
       {th.daGui < th.soTruong && <Alert type="warning" showIcon title={`Còn ${th.soTruong - th.daGui} trường chưa gửi: biểu mới có số biên chế, hợp đồng theo hồ sơ của các trường này, chưa có phần trường khai.`} />}
-      <Card size="small" title="Tình hình nộp và đề xuất của từng trường">
+      {canTraLai.length > 0 && <Alert type="error" showIcon title={`Mục 3 còn mâu thuẫn, cần trả lại để sửa: ${canTraLai.map((t) => t.dv.ten).join('; ')}. Bấm tên trường để xem chỗ sai.`} />}
+      <Card size="small" title="Tình hình nộp và đề xuất của từng trường" extra={<Text>Cột (7) + (8): {tachPhuong.dangHopDong} đang hợp đồng lao động, {tachPhuong.thayDichVu} thay hợp đồng dịch vụ, <b>{tachPhuong.tangThem} tăng thêm</b></Text>}>
         <Table<Truong9530>
-          {...bang} rowKey={(t) => t.dv.id} dataSource={ds} scroll={{ x: 1446 }}
+          {...bang} rowKey={(t) => t.dv.id} dataSource={ds} scroll={{ x: 1650 }}
           columns={[
             { title: 'Trường', key: 'ten', width: 170, fixed: 'left', render: (_, t) => <a onClick={() => setXemId(t.dv.id)}>{t.dv.ten}</a> },
             {
@@ -229,18 +282,27 @@ function TongHopPhuong9530({ ds, nguoiKy }: { ds: Truong9530[]; nguoiKy: (donViI
               render: (_, t) => (t.daGui ? <Tag color="success">Đã gửi {dayjs(t.bao!.guiLuc!).format('HH:mm DD/MM')}</Tag> : t.bao?.traLai ? <Tag color="error">Đã trả lại</Tag> : <Tag color={quaHan ? 'error' : 'warning'}>{t.bao ? 'Đang khai' : 'Chưa khai'}</Tag>),
             },
             { title: 'Số người theo giờ (B/8)', key: 'C', width: 80, align: 'center', render: (_, t) => (t.daGui ? so2(t.kq.C) : '-') },
+            {
+              title: 'Kiểm tra mục 3', key: 'kt', width: 120,
+              render: (_, t) => {
+                if (!t.daGui) return '-'
+                const { loi, giaiTrinh } = t.kq.kiemSoat
+                return loi.length ? <Tag color="error">{loi.length} chỗ sai</Tag> : giaiTrinh.length ? <Tag color="warning">{giaiTrinh.length} giải trình</Tag> : <Tag color="success">Khớp</Tag>
+              },
+            },
             ...cotDt<Truong9530>((t) => (t.daGui ? t.kq.cot : undefined)),
+            { title: 'Trong (7) + (8): tăng thêm', key: 'tang', width: 84, align: 'center', render: (_, t) => (t.daGui ? t.kq.kiemSoat.tach.tangThem : '-') },
             {
               title: '', key: 'nut', width: 180,
               render: (_, t) => (
                 <Space size={4}>
                   <Button size="small" icon={<FileWordOutlined />} onClick={() => taiMau01(t, nguoiKy(t.dv.id))}>Mẫu 01</Button>
-                  {coSua && t.daGui && <Button size="small" danger onClick={() => setTra({ t, lyDo: '' })}>Trả lại</Button>}
+                  {coSua && t.daGui && <Button size="small" danger onClick={() => setTra({ t, lyDo: t.kq.kiemSoat.loi.join('\n') })}>Trả lại</Button>}
                 </Space>
               ),
             },
           ]}
-          summary={() => dongTong(<><Table.Summary.Cell index={0} colSpan={2}>Tổng cộng (trường đã gửi)</Table.Summary.Cell><Table.Summary.Cell index={2} align="center">{so2(ds.reduce((s, t) => s + (t.daGui ? t.kq.C : 0), 0))}</Table.Summary.Cell>{tongDt(3)}<Table.Summary.Cell index={12} /></>)}
+          summary={() => dongTong(<><Table.Summary.Cell index={0} colSpan={2}>Tổng cộng (trường đã gửi)</Table.Summary.Cell><Table.Summary.Cell index={2} align="center">{so2(ds.reduce((s, t) => s + (t.daGui ? t.kq.C : 0), 0))}</Table.Summary.Cell><Table.Summary.Cell index={3} />{tongDt(4)}<Table.Summary.Cell index={13} align="center">{tachPhuong.tangThem}</Table.Summary.Cell><Table.Summary.Cell index={14} /></>)}
         />
       </Card>
       <Card size="small" title="Mẫu số 02, mục 1.1. Đề xuất phương án theo loại hình">
@@ -286,8 +348,9 @@ function TongHopPhuong9530({ ds, nguoiKy }: { ds: Truong9530[]; nguoiKy: (donViI
         {xem && (
           <>
             {!xem.daGui && <Alert type="info" showIcon style={{ marginBottom: 12 }} title="Trường chưa gửi: đây là bản đang khai." />}
+            {xem.kq.kiemSoat.loi.map((x) => <Alert key={x} type="error" showIcon style={{ marginBottom: 8 }} title={x} />)}
             {xem.kq.luuY.map((x) => <Alert key={x} type="warning" showIcon style={{ marginBottom: 8 }} title={x} />)}
-            <Mau01 t={xem} xem doiViTri={() => {}} doiDieuTiet={() => {}} />
+            <Mau01 t={xem} xem doiViTri={() => {}} doiDieuTiet={() => {}} giaiTrinh={xem.bao?.giaiTrinh} />
           </>
         )}
       </Drawer>
@@ -350,14 +413,16 @@ export default function HoTroCv9530Tab() {
   if (!t) return <Empty description="Báo cáo chỉ áp dụng cho trường mầm non, tiểu học, THCS" />
 
   const hienTai: NoiDung = nhap?.donViId === scopeDonViId ? nhap : t.bao ?? TRONG
-  const doi = (p: Partial<NoiDung>) => setNhap({ viTri: hienTai.viTri, dieuTiet: hienTai.dieuTiet, ...p, donViId: scopeDonViId })
+  const doi = (p: Partial<NoiDung>) => setNhap({ viTri: hienTai.viTri, dieuTiet: hienTai.dieuTiet, giaiTrinh: hienTai.giaiTrinh, ...p, donViId: scopeDonViId })
   const khoa = t.daGui || !ch.dangMo
   const chuaLuu = !khoa && nhap?.donViId === scopeDonViId
-  const luuTam = () => { luu({ donViId: scopeDonViId, viTri: hienTai.viTri, dieuTiet: hienTai.dieuTiet }); setNhap(undefined); message.success('Đã lưu tạm') }
+  const luuTam = () => { luu({ donViId: scopeDonViId, viTri: hienTai.viTri, dieuTiet: hienTai.dieuTiet, giaiTrinh: hienTai.giaiTrinh }); setNhap(undefined); message.success('Đã lưu tạm') }
   const gui = () => {
     // Gửi thì ghi đủ mọi vị trí (cả phần gợi ý đang hiện) để bản gửi không đổi theo phần mềm
     const viTri = Object.fromEntries(t.kq.dong.map((d) => [d.ma, d.khai]))
-    luu({ donViId: scopeDonViId, viTri, dieuTiet: t.kq.dieuTiet }, { soLieuGui: t.so, loaiHinhGui: t.loaiHinh })
+    // Lý do của nội dung nay đã khớp thì bỏ
+    const giaiTrinh = Object.fromEntries(t.kq.kiemSoat.giaiTrinh.map((g) => [g.ma, hienTai.giaiTrinh?.[g.ma]?.trim() ?? '']))
+    luu({ donViId: scopeDonViId, viTri, dieuTiet: t.kq.dieuTiet, giaiTrinh }, { soLieuGui: t.so, loaiHinhGui: t.loaiHinh })
     setNhap(undefined)
     message.success('Đã gửi báo cáo về Phòng Văn hóa - Xã hội')
   }
@@ -390,6 +455,7 @@ export default function HoTroCv9530Tab() {
         t={t} xem={khoa}
         doiViTri={(ma, p) => doi({ viTri: { ...hienTai.viTri, [ma]: { ...hienTai.viTri[ma], ...p } } })}
         doiDieuTiet={(p) => doi({ dieuTiet: { ...hienTai.dieuTiet, ...p } })}
+        giaiTrinh={hienTai.giaiTrinh} doiGiaiTrinh={(ma, chu) => doi({ giaiTrinh: { ...hienTai.giaiTrinh, [ma]: chu } })}
       />
     </Space>
   )

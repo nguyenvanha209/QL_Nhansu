@@ -35,7 +35,7 @@ interface RaSoatState {
   /** Mở lại để trường sửa, gửi lại bản khai TT 99 */
   huyGuiTt99: (dotId: string, donViId: string) => void
   /** Trường lưu tạm (gui = undefined) hoặc gửi kèm số người theo hồ sơ lúc gửi */
-  luu9530: (b: Pick<BaoCao9530, 'donViId' | 'viTri' | 'dieuTiet'>, gui?: Pick<BaoCao9530, 'soLieuGui' | 'loaiHinhGui'>) => void
+  luu9530: (b: Pick<BaoCao9530, 'donViId' | 'viTri' | 'dieuTiet' | 'giaiTrinh'>, gui?: Pick<BaoCao9530, 'soLieuGui' | 'loaiHinhGui'>) => void
   /** Mở lại để trường sửa: trường tự rút về (không lý do) hoặc Phòng VHXH trả lại kèm lý do */
   moLai9530: (donViId: string, lyDo?: string) => void
   datCauHinh9530: (patch: Partial<Pick<CauHinh9530, 'han' | 'dangMo'>>) => void

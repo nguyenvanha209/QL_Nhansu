@@ -3,6 +3,7 @@ import type { DonVi } from '@/types/donVi'
 import type { VienChuc } from '@/types/vienChuc'
 import { duocTinhSoLieu, laVienChucBienChe } from '@/types/vienChuc'
 import type { CapHoc, ChucDanhTra } from './dinhMuc'
+import { type KiemSoat9530, NGUOI_KIEM_KHAC, kiemSoat9530 } from './kiemSoat9530'
 import { doanCongViec, nhomCoBan } from './nhomViTri'
 
 // Công văn 9530/BGDĐT-NGCBQLGD ngày 24/12/2026: danh mục vị trí, gợi ý nhiệm vụ, phép tính và kiểm tra của Mẫu số 01, 02.
@@ -142,11 +143,19 @@ const GOI_Y: Record<string, [string[], string[]]> = {
   ],
 }
 const viecGoiY = (ds: string[] | undefined): Viec9530[] => (ds ?? []).map((ten) => ({ ten }))
+/** Bản khai cũ ghi vị trí kiêm bằng lời: nhận ra tên vị trí trong câu */
+const CHU_KIEM: [RegExp, string][] = [
+  [/kế toán/i, 'KE_TOAN'], [/văn thư/i, 'VAN_THU'], [/thủ quỹ/i, 'THU_QUY'], [/thư viện/i, 'THU_VIEN'], [/giáo vụ/i, 'GIAO_VU'], [/thiết bị/i, 'THIET_BI'],
+  [/y tế/i, 'Y_TE'], [/giáo viên|\bGV|tổng phụ trách/i, 'GIAO_VIEN'], [/hiệu trưởng|hiệu phó|quản lý trường/i, 'CBQL'],
+]
+const doanKiemBoi = (chu = '') => CHU_KIEM.filter(([mau]) => mau.test(chu)).map(([, ma]) => ma)
+export const tenNguoiKiem = (ma: string) => NGUOI_KIEM_KHAC[ma] ?? tenViTriNgan(ma)
+const ghiKiem = (k: KhaiViTri9530) => (k.ghiKiemNhiem?.trim() || (k.kiemBoi ?? []).map(tenNguoiKiem).join(', '))
 /** Phần khai của một vị trí; việc chưa khai lần nào thì hiện gợi ý */
-export const khaiCua = (b: Pick<BaoCao9530, 'viTri'>, ma: string): KhaiViTri9530 & Required<Pick<KhaiViTri9530, 'thuongXuyen' | 'phatSinh'>> => {
+export const khaiCua = (b: Pick<BaoCao9530, 'viTri'>, ma: string): KhaiViTri9530 & Required<Pick<KhaiViTri9530, 'thuongXuyen' | 'phatSinh' | 'kiemBoi'>> => {
   const k = b.viTri[ma] ?? {}
   const g = GOI_Y[maGoc(ma)]
-  return { ...k, thuongXuyen: k.thuongXuyen ?? viecGoiY(g?.[0]), phatSinh: k.phatSinh ?? viecGoiY(g?.[1]) }
+  return { ...k, thuongXuyen: k.thuongXuyen ?? viecGoiY(g?.[0]), phatSinh: k.phatSinh ?? viecGoiY(g?.[1]), kiemBoi: k.kiemBoi ?? doanKiemBoi(k.ghiKiemNhiem).filter((m) => m !== ma) }
 }
 
 export const PHUONG_AN_9530: { key: PhuongAn9530; ten: string }[] = [
@@ -174,16 +183,19 @@ export const congCot = (a: CotDieuTiet, b: CotDieuTiet): CotDieuTiet =>
   Object.fromEntries((Object.keys(COT_0) as (keyof CotDieuTiet)[]).map((k) => [k, lam2(a[k] + b[k])])) as unknown as CotDieuTiet
 
 export interface DongViTri { ma: string; bienChe: number; hopDong: number; dichVu: number; tong: number; chungCuaTruong: number; chungNoiKhac: number; kiemNhiem: string; gio: number; khai: ReturnType<typeof khaiCua> }
-export interface KetQua9530 { dong: DongViTri[]; tong: Omit<DongViTri, 'ma' | 'khai' | 'kiemNhiem'>; B: number; C: number; cot: CotDieuTiet; dieuTiet: DieuTiet9530; loi: string[]; luuY: string[] }
+export interface KetQua9530 { dong: DongViTri[]; tong: Omit<DongViTri, 'ma' | 'khai' | 'kiemNhiem'>; B: number; C: number; cot: CotDieuTiet; dieuTiet: DieuTiet9530; loi: string[]; luuY: string[]; kiemSoat: KiemSoat9530 }
 
-export function tinh9530(cap: CapHoc, so: Record<string, SoNguoi9530>, bao: Pick<BaoCao9530, 'viTri' | 'dieuTiet'>): KetQua9530 {
+/** Lý do phải là một câu có nội dung, không chỉ vài ký tự */
+export const daGiaiTrinh = (chu?: string) => (chu ?? '').trim().length >= 10
+
+export function tinh9530(cap: CapHoc, so: Record<string, SoNguoi9530>, bao: Pick<BaoCao9530, 'viTri' | 'dieuTiet' | 'giaiTrinh'>): KetQua9530 {
   const dong = dsViTri(cap, so).map((ma): DongViTri => {
     const khai = khaiCua(bao, ma)
     const { bienChe, hopDong } = so[ma] ?? { bienChe: 0, hopDong: 0 }
     const dichVu = khai.hdDichVu ?? 0
     return {
       ma, khai, bienChe, hopDong, dichVu, tong: bienChe + hopDong + dichVu, chungCuaTruong: khai.chungCuaTruong ?? 0, chungNoiKhac: khai.chungNoiKhac ?? 0,
-      kiemNhiem: khai.soKiemNhiem ? `${khai.soKiemNhiem} người${khai.ghiKiemNhiem?.trim() ? `: ${khai.ghiKiemNhiem.trim()}` : ''}` : '', gio: gioViTri(khai),
+      kiemNhiem: khai.soKiemNhiem ? [`${khai.soKiemNhiem} người`, ghiKiem(bao.viTri[ma] ?? {})].filter(Boolean).join(': ') : '', gio: gioViTri(khai),
     }
   })
   const cong = (k: 'bienChe' | 'hopDong' | 'dichVu' | 'tong' | 'chungCuaTruong' | 'chungNoiKhac' | 'gio') => lam2(dong.reduce((t, d) => t + d[k], 0))
@@ -209,21 +221,19 @@ export function tinh9530(cap: CapHoc, so: Record<string, SoNguoi9530>, bao: Pick
   them('Chưa chọn phương án bố trí', thieu((d) => !d.khai.phuongAn))
   them('Chưa liệt kê nhiệm vụ', thieu((d) => coViec(d) && !viec(d).length))
   them('Còn nhiệm vụ chưa ghi tên hoặc số giờ (việc không có ở trường thì xóa dòng)', thieu((d) => coViec(d) && viec(d).some((v) => !v.ten.trim() || !((v.gio ?? 0) > 0))))
-  them('Có người giao kiêm nhiệm nhưng chưa ghi vị trí nào kiêm nhiệm', thieu((d) => !!d.khai.soKiemNhiem && !d.khai.ghiKiemNhiem?.trim()))
-  them('Số người dùng chung nhiều hơn biên chế của vị trí', thieu((d) => d.chungCuaTruong > d.bienChe))
-  if (cot.c2 + cot.c3 + cot.c5 !== cot.c1) loi.push(`Mục 3: đủ việc (${cot.c2}) + chưa đủ việc (${cot.c3}) + cần điều chuyển đi (${cot.c5}) = ${cot.c2 + cot.c3 + cot.c5}, phải bằng số biên chế hiện có mặt (${cot.c1})`)
-  if (cot.c3 > 0 && !(dt.gioChuaDung! > 0)) loi.push('Mục 3: có người chưa đủ việc nhưng chưa ghi số giờ chưa dùng hết')
-  if ((dt.gioChuaDung ?? 0) > cot.c3 * GIO_NGAY) loi.push(`Mục 3: số giờ chưa dùng hết vượt quá ${cot.c3 * GIO_NGAY} giờ của ${cot.c3} người chưa đủ việc`)
+  them('Có người giao kiêm nhiệm nhưng chưa ghi vị trí nào kiêm nhiệm', thieu((d) => d.khai.phuongAn !== 'KIEM_NHIEM' && !!d.khai.soKiemNhiem && !d.khai.kiemBoi.length))
+  them('Cột (6) nhiều hơn biên chế của vị trí. Cột này là người của trường đang làm thêm cho trường khác, không phải kiêm nhiệm trong trường', thieu((d) => d.chungCuaTruong > d.bienChe))
+  const kiemSoat = kiemSoat9530(dong, dt, tenNguoiKiem)
+  loi.push(...kiemSoat.loi)
+  const chuaNeuLyDo = kiemSoat.giaiTrinh.filter((g) => !daGiaiTrinh(bao.giaiTrinh?.[g.ma])).length
+  if (chuaNeuLyDo) loi.push(`Mục 3: còn ${chuaNeuLyDo} nội dung chưa ghi lý do`)
+  luuY.push(...kiemSoat.luuY)
 
   const coNguoiKhongViec = thieu((d) => d.khai.phuongAn === 'KHONG' && d.tong > 0)
   if (coNguoiKhongViec) luuY.push(`Đang có người nhưng chọn không phát sinh công việc: ${coNguoiKhongViec}`)
   const chuaRo = so[`${NGOAI}KHAC`]
   if (chuaRo) luuY.push(`${chuaRo.bienChe + chuaRo.hopDong} nhân viên chưa rõ công việc: chọn "Công việc cụ thể" trong hồ sơ để đếm đúng vị trí`)
-  const dapUng = lam2(cot.c2 + cot.c3 - cot.c4 + cot.c6)
-  if (B > 0 && Math.abs(dapUng - C) >= 1) {
-    luuY.push(`Theo số giờ khai cần ${so2(C)} người; biên chế đang làm và số còn thiếu ở mục 3 tương đương ${so2(dapUng)} người. Phần chênh cần có lý do (VD giao kiêm nhiệm, hợp đồng dịch vụ)`)
-  }
-  return { dong, tong, B, C, cot, dieuTiet: dt, loi, luuY }
+  return { dong, tong, B, C, cot, dieuTiet: dt, loi, luuY, kiemSoat }
 }
 
 /** Ba dòng đề xuất cuối mục 2 Mẫu số 01 */
@@ -270,7 +280,7 @@ export function tongHop9530(ds: Truong9530[]): TongHop9530 {
       if (!t.daGui) continue
       o.dichVu += d.dichVu
       o.chung += d.chungCuaTruong
-      if (d.khai.soKiemNhiem) { soKn += d.khai.soKiemNhiem; kn.push(`${t.dv.ten}: ${d.khai.soKiemNhiem} người${d.khai.ghiKiemNhiem?.trim() ? ` (${d.khai.ghiKiemNhiem.trim()})` : ''}`) }
+      if (d.khai.soKiemNhiem) { soKn += d.khai.soKiemNhiem; kn.push(`${t.dv.ten}: ${d.kiemNhiem.replace(/: (.*)$/s, ' ($1)')}`) }
     }
     o.tong = o.bienChe + o.hopDong + o.dichVu
     o.kiemNhiem = soKn ? `Tổng ${soKn} người\n${kn.join('\n')}` : ''

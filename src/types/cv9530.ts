@@ -22,6 +22,8 @@ export interface KhaiViTri9530 {
   /** Số người giao kiêm nhiệm và vị trí kiêm nhiệm - cột (8) */
   soKiemNhiem?: number
   ghiKiemNhiem?: string
+  /** Mã vị trí (hoặc GIAO_VIEN, CBQL) kiêm việc này; bản khai cũ chỉ có `ghiKiemNhiem` */
+  kiemBoi?: string[]
   phuongAn?: PhuongAn9530
   thuongXuyen?: Viec9530[]
   phatSinh?: Viec9530[]
@@ -46,6 +48,8 @@ export interface BaoCao9530 {
   donViId: string
   viTri: Record<string, KhaiViTri9530>
   dieuTiet: DieuTiet9530
+  /** Lý do mục 3 khác số phần mềm tính, theo mã mục cần giải trình */
+  giaiTrinh?: Record<string, string>
   guiLuc?: string
   nguoiGui?: string
   /** Số người theo hồ sơ và loại hình lúc gửi - biểu tổng hợp không đổi khi hồ sơ đổi sau đó */

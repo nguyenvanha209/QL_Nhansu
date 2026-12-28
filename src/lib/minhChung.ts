@@ -84,13 +84,19 @@ export async function taiLenMinhChung(file: File, taiLenBoi: string): Promise<Mi
   return { path, ten: file.name, kichThuoc: noiDung.size, loai, taiLenLuc: new Date().toISOString(), taiLenBoi }
 }
 
+// Máy chủ trả "not found" cả khi tệp có thật nhưng tài khoản không được xem (tools/sql/14)
+const lyDoKhongMo = (loi?: string) =>
+  /not.?found/i.test(loi ?? '')
+    ? 'không có tệp hoặc tài khoản không được xem tệp này. Nếu vừa đính kèm vào phiếu thì lưu phiếu rồi mở lại'
+    : loi ?? 'lỗi không rõ'
+
 /** Link xem/tải tạm thời (1 giờ) - bucket riêng tư nên không có link công khai */
 export async function linkMinhChung(mc: MinhChung, taiVe = false): Promise<string> {
   if (!supabase) throw new Error('Chưa kết nối máy chủ lưu trữ')
   const { data, error } = await supabase.storage
     .from(BUCKET_MINH_CHUNG)
     .createSignedUrl(mc.path, 3600, taiVe ? { download: mc.ten } : undefined)
-  if (error || !data) throw new Error(`Không mở được "${mc.ten}": ${error?.message ?? 'lỗi không rõ'}`)
+  if (error || !data) throw new Error(`Không mở được "${mc.ten}": ${lyDoKhongMo(error?.message)}`)
   return data.signedUrl
 }
 
@@ -98,6 +104,6 @@ export async function linkMinhChung(mc: MinhChung, taiVe = false): Promise<strin
 export async function taiNoiDungMinhChung(mc: MinhChung): Promise<Uint8Array> {
   if (!supabase) throw new Error('Chưa kết nối máy chủ lưu trữ')
   const { data, error } = await supabase.storage.from(BUCKET_MINH_CHUNG).download(mc.path)
-  if (error || !data) throw new Error(error?.message ?? 'lỗi không rõ')
+  if (error || !data) throw new Error(lyDoKhongMo(error?.message))
   return new Uint8Array(await data.arrayBuffer())
 }

@@ -39,7 +39,10 @@ export function raSoatTaiKhoan(users: User[], donVis: DonVi[], vienChucs: VienCh
     if (at && !x) canXem.push('Chưa có mật khẩu trên máy chủ')
     if (x && !x.dang_nhap_cuoi) canXem.push('Chưa đăng nhập lần nào')
     else if (x?.dang_nhap_cuoi && dayjs().diff(x.dang_nhap_cuoi, 'day') > SO_NGAY_BO_KHONG) canXem.push(`Hơn ${SO_NGAY_BO_KHONG} ngày không đăng nhập`)
-    if (x && !x.hai_lop && can(u, 'admin', 'admin')) canXem.push('Quản trị chưa bật hai lớp')
+    if (x && !x.hai_lop) {
+      if (at?.han_hai_lop) canXem.push('Chưa bật hai lớp')
+      else if (can(u, 'admin', 'admin')) canXem.push('Quản trị chưa bật hai lớp')
+    }
     return { user: u, donViTen: u.donViId ? d?.ten ?? u.donViId : 'Toàn phường', at: x, canXem }
   }).sort((a, b) => Number(b.canXem.length > 0) - Number(a.canXem.length > 0))
 }

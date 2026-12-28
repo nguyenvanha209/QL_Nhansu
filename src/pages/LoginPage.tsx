@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Form, Input, Button, Typography, Alert, Spin } from 'antd'
 import { UserOutlined, LockOutlined } from '@ant-design/icons'
@@ -6,12 +6,13 @@ import { useAuthStore } from '@/store/authStore'
 import { useUserStore } from '@/store/userStore'
 import { logAction } from '@/utils/auditLogger'
 import {
-  dangNhap, dangXuatMayChu, dangXuatVaDonMay, doiMatKhau, layDangDonMay, layTrangThaiPhien, ngheDangDonMay, nhapMaHaiLop,
+  dangNhap, dangXuatMayChu, dangXuatVaDonMay, doiMatKhau, layDangDonMay, layTrangThaiPhien, ngheDangDonMay, nhapMaHaiLop, phienConThieu,
 } from '@/lib/auth'
 import type { LyDoDoiMatKhau } from '@/lib/auth'
 import { luatMatKhau, QUY_TAC_MAT_KHAU } from '@/utils/matKhau'
 import { syncFromSupabase } from '@/lib/syncFromSupabase'
 import { initSeedData } from '@/utils/seed'
+import BatHaiLop from './account/BatHaiLop'
 
 const { Title, Text } = Typography
 
@@ -25,10 +26,11 @@ export default function LoginPage() {
   const [form] = Form.useForm()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [buoc, setBuoc] = useState<'DANG_NHAP' | 'MA' | LyDoDoiMatKhau>('DANG_NHAP')
+  const [buoc, setBuoc] = useState<'DANG_NHAP' | 'MA' | 'BAT_HAI_LOP' | LyDoDoiMatKhau>('DANG_NHAP')
   const [ma, setMa] = useState('')
   // Giữ trong bộ nhớ tới khi vào xong: bước đổi mật khẩu cần mật khẩu vừa nhập
   const [nhap, setNhap] = useState({ username: '', password: '' })
+  const vuaBatHaiLop = useRef(false)
   const login = useAuthStore((s) => s.login)
   const users = useUserStore((s) => s.users)
   const navigate = useNavigate()
@@ -71,7 +73,7 @@ export default function LoginPage() {
     await buocKeTiep(username)
   }
 
-  /** Đã đúng mật khẩu: còn thiếu mã hai lớp hay đổi mật khẩu thì hỏi tiếp, đủ rồi thì vào phần mềm */
+  /** Đã đúng mật khẩu: còn thiếu mã hai lớp, đổi mật khẩu hay chưa bật hai lớp thì hỏi tiếp, đủ rồi thì vào phần mềm */
   const buocKeTiep = async (username: string) => {
     setLoading(true)
     const tt = await layTrangThaiPhien()
@@ -82,9 +84,9 @@ export default function LoginPage() {
       setLoading(false)
       return
     }
-    if (tt !== 'CHUA_CO' && (tt.can_ma || tt.ly_do_doi)) {
+    if (tt !== 'CHUA_CO' && phienConThieu(tt)) {
       setMa(''); setError('')
-      setBuoc(tt.can_ma ? 'MA' : tt.ly_do_doi!)
+      setBuoc(tt.can_ma ? 'MA' : tt.ly_do_doi ?? 'BAT_HAI_LOP')
       setLoading(false)
       return
     }
@@ -137,6 +139,9 @@ export default function LoginPage() {
       moTa: `Đăng nhập: ${user.username}`,
       donViId: user.donViId ?? undefined,
     })
+    if (vuaBatHaiLop.current) {
+      logAction(user.id, user.fullName, 'PASSWORD', 'User', { entityId: user.id, moTa: `Bật xác thực hai lớp: ${user.username}`, donViId: user.donViId ?? undefined })
+    }
     navigate('/dashboard')
   }
 
@@ -178,7 +183,7 @@ export default function LoginPage() {
           padding: '40px 48px', overflow: 'auto',
         }}>
           <div style={{ width: '100%', maxWidth: 520 }}>
-            <Title level={3} style={{ margin: '0 0 24px', fontWeight: 600 }}>{buoc === 'DANG_NHAP' ? 'Đăng nhập' : buoc === 'MA' ? 'Nhập mã trên điện thoại' : 'Đặt mật khẩu mới'}</Title>
+            <Title level={3} style={{ margin: '0 0 24px', fontWeight: 600 }}>{buoc === 'DANG_NHAP' ? 'Đăng nhập' : buoc === 'MA' ? 'Nhập mã trên điện thoại' : buoc === 'BAT_HAI_LOP' ? 'Bật xác thực hai lớp' : 'Đặt mật khẩu mới'}</Title>
 
             {error && <Alert type="error" title={error} showIcon style={{ marginBottom: 16, borderRadius: 8 }} />}
 
@@ -191,7 +196,15 @@ export default function LoginPage() {
               </div>
             )}
 
-            {buoc !== 'MA' && buoc !== 'DANG_NHAP' && (
+            {buoc === 'BAT_HAI_LOP' && (
+              <div style={{ marginBottom: 16 }}>
+                <Alert type="info" showIcon title="Mọi tài khoản phải bật xác thực hai lớp. Chỉ làm một lần, những lần sau chỉ cần nhập mã 6 số." style={{ marginBottom: 16, borderRadius: 8 }} />
+                {loading ? <Spin /> : <BatHaiLop nut="Đã cài, hiện mã QR" onXong={() => { vuaBatHaiLop.current = true; void buocKeTiep(nhap.username) }} />}
+                <Button style={{ marginTop: 16 }} onClick={dangXuatVaDonMay} disabled={loading}>Quay lại đăng nhập</Button>
+              </div>
+            )}
+
+            {buoc !== 'MA' && buoc !== 'DANG_NHAP' && buoc !== 'BAT_HAI_LOP' && (
               <Form onFinish={guiMatKhauMoi} size="large" layout="vertical">
                 <Alert type="info" showIcon title={LY_DO_DOI[buoc]} style={{ marginBottom: 16, borderRadius: 8 }} />
                 <Form.Item name="moi" label="Mật khẩu mới" extra={QUY_TAC_MAT_KHAU} validateFirst rules={[
@@ -206,7 +219,7 @@ export default function LoginPage() {
                 ]}>
                   <Input.Password prefix={<LockOutlined style={{ color: '#94a3b8' }} />} autoComplete="new-password" style={{ borderRadius: 8, height: 44 }} />
                 </Form.Item>
-                <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 44, borderRadius: 8, fontWeight: 600, marginBottom: 12 }}>Đổi mật khẩu và vào phần mềm</Button>
+                <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 44, borderRadius: 8, fontWeight: 600, marginBottom: 12 }}>Đổi mật khẩu và tiếp tục</Button>
                 <Button block onClick={dangXuatVaDonMay} disabled={loading}>Quay lại đăng nhập</Button>
               </Form>
             )}

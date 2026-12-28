@@ -37,8 +37,10 @@ export default function HuongDanPage() {
     <>
       <Viec ten="Đăng nhập và đổi mật khẩu" buoc={[
         <>Đăng nhập bằng tên và mật khẩu do Phòng Văn hóa - Xã hội cấp.</>,
-        <>Lần đầu: bấm tên mình ở góc trên bên phải → <M>Thông tin tài khoản</M> → <N>Đổi mật khẩu</N> (ít nhất 8 ký tự).</>,
-      ]} luuY="Nhập sai mật khẩu 10 lần, tài khoản tạm khoá 15 phút. Không dùng chung tài khoản." />
+        <>Lần đầu, phần mềm yêu cầu đặt mật khẩu mới: từ 14 ký tự, đủ chữ hoa, chữ thường, số và ký tự đặc biệt.</>,
+        <>Tiếp theo bật xác thực hai lớp: cài <b>Google Authenticator</b> hoặc <b>Microsoft Authenticator</b> trên điện thoại, bấm <N>Đã cài, hiện mã QR</N>, quét mã rồi nhập 6 số.</>,
+        <>Những lần sau: nhập mật khẩu, rồi nhập mã 6 số đang hiện trên điện thoại.</>,
+      ]} luuY="Nhập sai mật khẩu 5 lần, tài khoản tạm khóa 15 phút. Mất điện thoại thì báo Phòng Văn hóa - Xã hội gỡ giúp; đổi điện thoại thì vào Thông tin tài khoản, bấm Đổi điện thoại. Không dùng chung tài khoản." />
       <Viec ten="Làm quen màn hình" buoc={[
         <>Menu bên trái chia theo nhóm việc. <Tag color="red" style={{ marginInlineEnd: 0 }}>Số đỏ</Tag> cạnh mục menu là việc đang chờ bạn xử lý.</>,
         <>Trang <M>Tổng quan</M> có khung <b>Việc cần làm</b>: bấm nút ở từng dòng để tới đúng chỗ cần làm.</>,
@@ -218,7 +220,7 @@ export default function HuongDanPage() {
       <Viec ten="Sáu việc mỗi người dùng cần giữ" buoc={[
         <>Mỗi người dùng tài khoản của mình, <b>không cho mượn, không dùng chung</b>. Nhật ký ghi mọi thao tác theo tên tài khoản.</>,
         <>Mật khẩu được cấp ban đầu phải đổi ở lần đăng nhập đầu; muốn đổi thêm thì bấm tên ở góc phải → <M>Thông tin tài khoản</M>. Mật khẩu từ <b>14 ký tự</b>, đủ chữ hoa, chữ thường, số và ký tự đặc biệt.</>,
-        <>Nên bật <b>xác thực hai lớp</b> ở trang Thông tin tài khoản: mỗi lần đăng nhập nhập thêm mã 6 số trên điện thoại, người khác biết mật khẩu cũng không vào được.</>,
+        <>Mọi tài khoản phải bật <b>xác thực hai lớp</b>: mỗi lần đăng nhập nhập thêm mã 6 số trên điện thoại, người khác biết mật khẩu cũng không vào được.</>,
         <>Làm xong bấm <N>Đăng xuất</N>, nhất là ở máy dùng chung. Tệp Excel, Word đã tải về vẫn nằm trong máy, dùng xong thì xóa hoặc cất nơi an toàn.</>,
         <>Không nhập, không đính kèm nội dung, tài liệu có dấu <b>MẬT, TỐI MẬT, TUYỆT MẬT</b>.</>,
         <>Nghi lộ mật khẩu, thấy phiếu hoặc hồ sơ bị sửa lạ: đổi mật khẩu và báo ngay Phòng Văn hóa - Xã hội.</>,

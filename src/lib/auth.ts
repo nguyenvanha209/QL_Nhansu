@@ -184,6 +184,9 @@ export type LyDoDoiMatKhau = 'DUOC_CAP' | 'CHUA_DAT_CHUAN' | 'QUA_60_NGAY'
 export interface TrangThaiPhien {
   can_ma: boolean
   hai_lop: boolean
+  /** Đã tới ngày bắt buộc mà chưa bật hai lớp (tools/sql/16; máy chủ chưa chạy thì không có) */
+  phai_bat?: boolean
+  han_hai_lop?: string | null
   ly_do_doi: LyDoDoiMatKhau | null
   dat_chuan: boolean
   la_admin: boolean
@@ -191,6 +194,9 @@ export interface TrangThaiPhien {
   /** Ngày bắt buộc mật khẩu đạt chuẩn (YYYY-MM-DD); null = chưa bắt buộc */
   han: string | null
 }
+
+/** Phiên còn thiếu một bước (nhập mã, đổi mật khẩu, bật hai lớp): máy chủ đang không cho xem, sửa dữ liệu */
+export const phienConThieu = (t: TrangThaiPhien | 'CHUA_CO' | 'LOI') => typeof t === 'object' && !!(t.can_ma || t.ly_do_doi || t.phai_bat)
 
 const chuaCoHam = (e: { code?: string }) => e.code === 'PGRST202' || e.code === '42883'
 
@@ -244,6 +250,8 @@ export async function tatHaiLop(): Promise<boolean> {
 
 export interface AnToanTaiKhoan {
   han: string | null
+  /** undefined = máy chủ chưa chạy tools/sql/16 */
+  han_hai_lop?: string | null
   ra_soat_cuoi: string | null
   ds: {
     username: string; dang_nhap_cuoi: string | null; doi_luc: string; phai_doi: boolean
@@ -269,6 +277,10 @@ async function thaoTacQuanTri(ham: string, thamSo: Record<string, unknown>): Pro
 /** Đặt ngày bắt buộc mật khẩu đạt chuẩn (null = bỏ). Trả về null khi xong, câu báo lỗi khi không được */
 export const datHanMatKhau = (admin: string, mkAdmin: string, han: string | null) =>
   thaoTacQuanTri('admin_dat_han_mat_khau', { p_admin: admin, p_admin_pass: mkAdmin, p_han: han })
+
+/** Đặt ngày mọi tài khoản phải bật hai lớp (null = bỏ) */
+export const datHanHaiLop = (admin: string, mkAdmin: string, han: string | null) =>
+  thaoTacQuanTri('admin_dat_han_hai_lop', { p_admin: admin, p_admin_pass: mkAdmin, p_han: han })
 
 /** Gỡ hai lớp cho người mất điện thoại */
 export const goHaiLop = (admin: string, mkAdmin: string, username: string) =>

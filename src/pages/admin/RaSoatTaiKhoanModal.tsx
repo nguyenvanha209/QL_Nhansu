@@ -7,7 +7,7 @@ import { useVienChucStore } from '@/store/vienChucStore'
 import { useAuth } from '@/hooks/useAuth'
 import { ROLE_LABELS } from '@/types/auth'
 import type { UserRole } from '@/types/auth'
-import { datHanMatKhau, goHaiLop, layAnToanTaiKhoan } from '@/lib/auth'
+import { datHanHaiLop, datHanMatKhau, goHaiLop, layAnToanTaiKhoan } from '@/lib/auth'
 import type { AnToanTaiKhoan } from '@/lib/auth'
 import { guiNhatKy } from '@/lib/nhatKyMayChu'
 import { logAction } from '@/utils/auditLogger'
@@ -30,16 +30,18 @@ export default function RaSoatTaiKhoanModal({ open, onClose }: { open: boolean; 
   const [dangTai, setDangTai] = useState(true)
   const [loc, setLoc] = useState<'CAN' | 'TAT_CA'>('CAN')
   const [han, setHan] = useState<dayjs.Dayjs | null>(null)
+  const [hanHL, setHanHL] = useState<dayjs.Dayjs | null>(null)
   const [viec, setViec] = useState<ViecCanMatKhau | null>(null)
   const [mk, setMk] = useState('')
   const [dangLam, setDangLam] = useState(false)
 
-  const tai = () => layAnToanTaiKhoan().then((x) => { setAt(x); setHan(x?.han ? dayjs(x.han) : null); setDangTai(false) })
+  const tai = () => layAnToanTaiKhoan().then((x) => { setAt(x); setHan(x?.han ? dayjs(x.han) : null); setHanHL(x?.han_hai_lop ? dayjs(x.han_hai_lop) : null); setDangTai(false) })
   useEffect(() => { if (open) void tai() }, [open])
 
   const ds = useMemo(() => raSoatTaiKhoan(users, donVis, vienChucs, at), [users, donVis, vienChucs, at])
   const canXem = ds.filter((r) => r.canXem.length)
   const chuaDat = ds.filter((r) => r.at && !r.at.dat_chuan).length
+  const chuaBat = ds.filter((r) => r.at && !r.at.hai_lop).length
   const lanCuoi = at?.ra_soat_cuoi ? dayjs(at.ra_soat_cuoi) : null
   const denKy = !!at && (!lanCuoi || lanCuoi.add(6, 'month').isBefore(dayjs()))
 
@@ -61,6 +63,7 @@ export default function RaSoatTaiKhoanModal({ open, onClose }: { open: boolean; 
     void tai()
   }
   const hanMoi = han?.format('YYYY-MM-DD') ?? null
+  const hanHLMoi = hanHL?.format('YYYY-MM-DD') ?? null
 
   return (
     <Modal open={open} onCancel={onClose} title="Rà soát quyền, bảo mật tài khoản" width={1140} destroyOnHidden
@@ -86,6 +89,18 @@ export default function RaSoatTaiKhoanModal({ open, onClose }: { open: boolean; 
             lam: (m) => datHanMatKhau(currentUser?.username ?? '', m, hanMoi),
           })}>Lưu ngày</Button>
           <Text type="secondary">{ds.length - chuaDat}/{ds.length} tài khoản đã đạt chuẩn</Text>
+        </Space>
+      )}
+      {at && at.han_hai_lop !== undefined && (
+        <Space wrap style={{ marginBottom: 12 }}>
+          <Text>Ngày bắt buộc xác thực hai lớp:</Text>
+          <DatePicker format="DD/MM/YYYY" value={hanHL} onChange={setHanHL} placeholder="Chưa bắt buộc" />
+          <Button disabled={hanHLMoi === at.han_hai_lop} onClick={() => setViec({
+            ten: hanHLMoi ? `Bắt buộc hai lớp từ ${hanHL!.format('DD/MM/YYYY')}` : 'Bỏ bắt buộc hai lớp',
+            moTa: hanHLMoi ? `Từ ngày này, ${chuaBat} tài khoản chưa bật phải bật hai lớp ngay khi đăng nhập mới xem được dữ liệu.` : 'Mọi người tự chọn bật hoặc tắt hai lớp.',
+            lam: (m) => datHanHaiLop(currentUser?.username ?? '', m, hanHLMoi),
+          })}>Lưu ngày</Button>
+          <Text type="secondary">{ds.length - chuaBat}/{ds.length} tài khoản đã bật</Text>
         </Space>
       )}
       <div style={{ marginBottom: 12 }}>

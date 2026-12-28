@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Modal, Button, Progress, Space, Typography } from 'antd'
-import { ClockCircleOutlined, ReloadOutlined } from '@ant-design/icons'
+import { ClockCircleOutlined, ReloadOutlined, SafetyOutlined } from '@ant-design/icons'
 import { useIdleTimeout } from '@/hooks/useIdleTimeout'
 import { useXungDotDongBo } from '@/hooks/useXungDotDongBo'
+import { useAuthStore } from '@/store/authStore'
+import { dangXuatVaDonMay, layTrangThaiPhien, phienConThieu } from '@/lib/auth'
 
 const { Text, Paragraph } = Typography
 
@@ -54,8 +56,43 @@ export default function LopBaoVePhien() {
     }
   }, [])
 
+  // Tới ngày bắt buộc đổi mật khẩu, bật hai lớp khi đang làm việc: máy chủ đã ngừng nhận dữ liệu của phiên này,
+  // phải báo ngay kẻo người dùng nhập tiếp mà không lưu được
+  const dangDung = useAuthStore((s) => !!s.currentUser)
+  const [phaiVaoLai, setPhaiVaoLai] = useState(false)
+  useEffect(() => {
+    if (!dangDung) return
+    let huy = false
+    const kiemTra = async () => {
+      if (document.visibilityState === 'hidden') return
+      if (phienConThieu(await layTrangThaiPhien()) && !huy) setPhaiVaoLai(true)
+    }
+    const dinhKy = window.setInterval(kiemTra, NHIP_KIEM_PHIEN_BAN)
+    document.addEventListener('visibilitychange', kiemTra)
+    return () => {
+      huy = true
+      window.clearInterval(dinhKy)
+      document.removeEventListener('visibilitychange', kiemTra)
+      setPhaiVaoLai(false)
+    }
+  }, [dangDung])
+
   return (
     <>
+      <Modal
+        open={phaiVaoLai}
+        closable={false}
+        mask={{ closable: false }}
+        width={440}
+        title={<Space><SafetyOutlined style={{ color: '#1677ff' }} />Cần đăng nhập lại</Space>}
+        footer={<Button type="primary" onClick={dangXuatVaDonMay}>Đăng nhập lại</Button>}
+      >
+        <Paragraph>
+          Tài khoản còn thiếu một bước bảo mật (đổi mật khẩu, bật hoặc nhập mã xác thực hai lớp).
+          Đăng nhập lại để làm nốt; trước đó máy chủ không nhận thêm thay đổi nào.
+        </Paragraph>
+      </Modal>
+
       <Modal
         open={giayConLai !== null}
         closable={false}

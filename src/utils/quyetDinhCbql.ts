@@ -1,5 +1,5 @@
 import type { DongThongBao, ThongBaoKetQua } from '@/types/thongBao'
-import { CAN_CU_CHUNG, CAN_CU_LUONG, CAN_CU_ND_259, CAN_CU_PCTN, CAN_CU_TTH, CAN_CU_VUOT_KHUNG, canCuQdHp, noiDungThongBao } from './thongBaoKetQua'
+import { CAN_CU_CHUNG, CAN_CU_LUONG, CAN_CU_ND_259, CAN_CU_PCTN, CAN_CU_VUOT_KHUNG, canCuQdHp, canCuTth, noiDungThongBao } from './thongBaoKetQua'
 import { taiDocx, taiZipDocx, type DoanVan, type VanBanWord } from './vanBanWord'
 import { vietHoaDauTu } from './helpers'
 
@@ -12,7 +12,7 @@ import { vietHoaDauTu } from './helpers'
  * - Nâng PCTN nhà giáo, PCTN lần đầu: NĐ 77/2021.
  * - Nâng bậc lương thường xuyên: NĐ 204/2004 (sửa đổi NĐ 07/2026), TT 08/2013 (sửa đổi TT 03/2021).
  * - Phụ cấp thâm niên vượt khung: NĐ 204/2004 (sửa đổi NĐ 07/2026), TT 04/2005 (sửa đổi TT 03/2021).
- * - Nâng bậc lương trước thời hạn: như nâng bậc thường xuyên và Quy định của UBND phường (QĐ 1720/QĐ-UBND).
+ * - Nâng bậc lương trước thời hạn: như nâng bậc thường xuyên và Quy định của UBND phường (QĐ 1720/QĐ-UBND, sửa đổi tại QĐ 3112/QĐ-UBND).
  * Căn cứ cập nhật văn bản còn hiệu lực: phân cấp quản lý viên chức theo QĐ 101/2026/QĐ-UBND của UBND thành phố
  * (thay QĐ 62/2022, QĐ 36/2024 từ 01/12/2026); Luật Tổ chức chính quyền địa phương 2025, Luật Viên chức 2025.
  */
@@ -51,7 +51,7 @@ export function docNhoQd(tb: ThongBaoKetQua): DaNhoQd | undefined {
 export function canCuMacDinh(tb: ThongBaoKetQua, ngayQd?: string, vuotKhung = false): string[] {
   const tieuDe = noiDungThongBao(tb).tieuDe.replace(/^Về\s+/i, '')
   const veViec = tieuDe.charAt(0).toLowerCase() + tieuDe.slice(1)
-  const theoLoai = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'PCTN_NANG' ? [CAN_CU_PCTN] : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, CAN_CU_TTH] : vuotKhung ? CAN_CU_VUOT_KHUNG : CAN_CU_LUONG
+  const theoLoai = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'PCTN_NANG' ? [CAN_CU_PCTN] : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, canCuTth(ngayQd)] : vuotKhung ? CAN_CU_VUOT_KHUNG : CAN_CU_LUONG
   return [
     ...CAN_CU_CHUNG,
     CAN_CU_ND_259,

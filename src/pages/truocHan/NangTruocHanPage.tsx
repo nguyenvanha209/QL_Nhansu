@@ -130,7 +130,7 @@ export default function NangTruocHanPage({ nhung }: { nhung?: boolean } = {}) {
     <>
       {!nhung && <Title level={4} style={{ marginBottom: 0 }}>{TEN_CHUC_NANG_TRUOC_HAN}</Title>}
       <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-        Nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ - Thông tư 08/2013/TT-BNV, Thông tư 03/2021/TT-BNV; Quy định kèm Quyết định 1720/QĐ-UBND ngày 25/11/2025 của UBND phường.
+        Nâng bậc lương trước thời hạn do lập thành tích xuất sắc trong thực hiện nhiệm vụ - Thông tư 08/2013/TT-BNV, Thông tư 03/2021/TT-BNV; Quy định kèm Quyết định 1720/QĐ-UBND ngày 25/11/2025 của UBND phường, được sửa đổi, bổ sung bởi Quyết định 3112/QĐ-UBND ngày 22/12/2026.
       </Text>
       <Tabs
         activeKey={the}

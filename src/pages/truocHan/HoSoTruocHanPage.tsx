@@ -380,7 +380,7 @@ export default function HoSoTruocHanPage() {
       <Title level={4} style={{ marginBottom: 0 }}>{editId ? 'Sửa hồ sơ' : 'Lập hồ sơ'} nâng bậc lương trước thời hạn</Title>
       {dxSua && <ThongBaoTraLai dx={dxSua} style={{ margin: '8px 0' }} />}
       <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-        Do lập thành tích xuất sắc trong thực hiện nhiệm vụ - Thông tư 08/2013/TT-BNV, Thông tư 03/2021/TT-BNV; Quy định kèm Quyết định 1720/QĐ-UBND ngày 25/11/2025 của UBND phường.
+        Do lập thành tích xuất sắc trong thực hiện nhiệm vụ - Thông tư 08/2013/TT-BNV, Thông tư 03/2021/TT-BNV; Quy định kèm Quyết định 1720/QĐ-UBND ngày 25/11/2025 của UBND phường, được sửa đổi, bổ sung bởi Quyết định 3112/QĐ-UBND ngày 22/12/2026.
       </Text>
 
       <Row gutter={16}>

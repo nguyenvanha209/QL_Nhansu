@@ -429,7 +429,11 @@ export const CAN_CU_VUOT_KHUNG = [
   'Căn cứ Thông tư số 04/2005/TT-BNV ngày 05/01/2005 của Bộ Nội vụ hướng dẫn thực hiện chế độ phụ cấp thâm niên vượt khung đối với cán bộ, công chức, viên chức, được sửa đổi, bổ sung bởi Thông tư số 03/2021/TT-BNV ngày 29/6/2021 của Bộ Nội vụ;',
 ]
 export const CAN_CU_PCTN = 'Căn cứ Nghị định số 77/2021/NĐ-CP ngày 01/8/2021 của Chính phủ quy định chế độ phụ cấp thâm niên nhà giáo;'
-export const CAN_CU_TTH = 'Căn cứ Quyết định số 1720/QĐ-UBND ngày 25/11/2025 của UBND phường Gia Viên ban hành Quy định nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động lập thành tích xuất sắc trong thực hiện nhiệm vụ;'
+// Quy định nâng bậc lương trước thời hạn của phường: QĐ 1720/QĐ-UBND ngày 25/11/2025, được QĐ 3112/QĐ-UBND ngày 22/12/2026 sửa đổi, bổ sung.
+// Văn bản ghi ngày trước 22/12/2026 chỉ dẫn QĐ 1720 cho đúng thời điểm.
+const CAN_CU_TTH_CU = 'Căn cứ Quyết định số 1720/QĐ-UBND ngày 25/11/2025 của UBND phường Gia Viên ban hành Quy định nâng bậc lương trước thời hạn đối với cán bộ, công chức, viên chức và người lao động lập thành tích xuất sắc trong thực hiện nhiệm vụ;'
+const CAN_CU_TTH_MOI = CAN_CU_TTH_CU.replace(/;$/, ', được sửa đổi, bổ sung bởi Quyết định số 3112/QĐ-UBND ngày 22/12/2026 của UBND phường Gia Viên;')
+export const canCuTth = (ngay?: string) => ((ngay || new Date().toISOString().slice(0, 10)) >= '2026-12-22' ? CAN_CU_TTH_MOI : CAN_CU_TTH_CU)
 // Phân cấp quản lý viên chức của UBND thành phố: QĐ 101/2026/QĐ-UBND ngày 23/11/2026 (hiệu lực 01/12/2026) thay QĐ 62/2022
 // và QĐ 36/2024. Thông báo ban hành trước 01/12/2026 giữ căn cứ cũ cho đúng thời điểm.
 const CAN_CU_QD_HP_CU = 'Căn cứ Quyết định số 62/2022/QĐ-UBND ngày 02/11/2022 của Uỷ ban nhân dân thành phố Hải Phòng về việc ban hành quy định một số nội dung về quản lý tổ chức bộ máy, quản lý viên chức và lao động hợp đồng trong các đơn vị sự nghiệp công lập thuộc thành phố Hải Phòng, Quyết định số 36/2024/QĐ-UBND ngày 31/10/2024 của Uỷ ban nhân dân thành phố Hải Phòng sửa đổi, bổ sung một số điều của Quy định ban hành kèm theo Quyết định số 62/2022/QĐ-UBND;'
@@ -439,12 +443,12 @@ export const canCuQdHp = (ngay?: string) => ((ngay || new Date().toISOString().s
 /**
  * Căn cứ thực hiện của thông báo, cùng bộ căn cứ với quyết định CBQL (QĐ 3027/QĐ-UBND): luật, NĐ 259/2026 (từ 01/7/2026),
  * văn bản theo việc (NĐ 77/2021 cho PCTN; NĐ 204/2004, TT 08/2013 cho nâng lương, thêm TT 04/2005 khi có người hưởng
- * thâm niên vượt khung, thêm QĐ 1720 cho nâng trước hạn), phân cấp của thành phố theo ngày thông báo
+ * thâm niên vượt khung, thêm quy định của phường cho nâng trước hạn, xem canCuTth), phân cấp của thành phố theo ngày thông báo
  */
 export function canCuThongBao(tb: ThongBaoKetQua): string[] {
   const ngay = tb.ngayThongBao || new Date().toISOString().slice(0, 10)
   const theoLoai = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'PCTN_NANG' ? [CAN_CU_PCTN]
-    : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, CAN_CU_TTH]
+    : tb.loai === 'NANG_TRUOC_HAN' ? [...CAN_CU_LUONG, canCuTth(ngay)]
       : tb.dong.some((d) => d.laVuotKhung) ? [...CAN_CU_LUONG, CAN_CU_VUOT_KHUNG[1]] : CAN_CU_LUONG
   return [...CAN_CU_CHUNG, ...(ngay >= '2026-07-01' ? [CAN_CU_ND_259] : []), ...theoLoai, canCuQdHp(ngay)]
 }

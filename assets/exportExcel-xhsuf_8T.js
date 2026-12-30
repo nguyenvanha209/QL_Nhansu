@@ -1,1 +1,0 @@
-import{l as e,u as t}from"./excelA4-D_K3JwZ7.js";function n(n,r,i=`Dữ liệu`,a){return t(r,[e(n,i,{tieuDe:a})]).catch(e=>{console.error(`[xuat excel]`,e),alert(`Không xuất được file Excel. Tải lại trang rồi thử lại.`)})}export{n as t};

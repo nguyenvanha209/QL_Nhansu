@@ -1,1 +1,0 @@
-import{C as e,t}from"./authStore-CV5mQ39o.js";function n(n){let r=t.getState().currentUser;r&&e(r.id,r.fullName,`EXPORT`,`TepKetXuat`,{donViId:r.donViId??void 0,moTa:`Tải tệp về máy: ${n}`})}export{n as t};

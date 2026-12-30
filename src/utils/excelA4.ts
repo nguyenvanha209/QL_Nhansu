@@ -367,7 +367,7 @@ const DIEM_DEN = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6
 const anhDiemDen = new WeakMap<Workbook, number>()
 const PX_CM = 96 / 2.54
 const EMU_PX = 9525
-/** Độ rộng cột Excel (đơn vị ký tự) ra điểm ảnh, phông mặc định Calibri 11 (chữ số rộng 7 px) */
+/** Độ rộng cột Excel (đơn vị ký tự) ra điểm ảnh, phông mặc định Times New Roman 11 (chữ số rộng 7 px, như Calibri 11) */
 const pxCot = (w: number) => Math.trunc(((256 * w + Math.trunc(128 / 7)) / 256) * 7)
 const chuO = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
@@ -401,7 +401,7 @@ function keDauVanBan(wb: Workbook, ws: Worksheet, t: TrangA4, rong: number[], so
       cCq = dong.findIndex((v, c) => c < vTn.c1 && chuO(v))
     } else {
       // Biểu mẫu không có quốc hiệu (VD Mẫu 1b): tên đơn vị ngay dưới dòng "UBND ..." ở đầu trang
-      cCq = r > 0 && r <= 2 && chuO(dong[0]) && /^UBND\s/.test(chuO(t.dong[r - 1]?.[0])) ? 0 : -1
+      cCq = r > 0 && r <= 2 && chuO(dong[0]) && /^(UBND\s|ỦY BAN NHÂN DÂN$)/.test(chuO(t.dong[r - 1]?.[0])) ? 0 : -1
     }
     if (cCq < 0) return
     const co = coChuO(r, cCq)
@@ -424,7 +424,20 @@ export async function taoFileExcelA4(trangs: TrangA4[]) {
   wb.creator = 'QLVC&LĐ phường Gia Viên'
   wb.created = new Date()
   for (const t of trangs) dungTrang(wb, t)
-  return wb.xlsx.writeBuffer()
+  return doiPhongMacDinh(new Uint8Array(await wb.xlsx.writeBuffer()))
+}
+
+/**
+ * exceljs luôn đặt phông mặc định của tệp là Calibri: chữ gõ thêm vào ô trống sẽ lệch phông với biểu.
+ * Đổi phông mặc định (kiểu Normal) sang Times New Roman; độ rộng cột, chiều cao dòng không đổi.
+ */
+async function doiPhongMacDinh(tep: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  const { unzipSync, zipSync, strFromU8, strToU8 } = await import('fflate')
+  const z = unzipSync(tep)
+  const KIEU = 'xl/styles.xml'
+  z[KIEU] = strToU8(strFromU8(z[KIEU]).replace(/<font>(?:(?!<\/font>)[\s\S])*?Calibri(?:(?!<\/font>)[\s\S])*?<\/font>/g,
+    `<font><sz val="11"/><color theme="1"/><name val="${FONT}"/><family val="1"/></font>`))
+  return new Uint8Array(zipSync(z, { level: 6 }))
 }
 
 /** Xuất một hoặc nhiều trang A4 thành file .xlsx và tải về */

@@ -10,7 +10,7 @@ import type { LoaiThongBaoKQ, ThongBaoKetQua } from '@/types/thongBao'
 import type { VienChuc } from '@/types/vienChuc'
 import { nenZip, taiBlob, taoDocx } from './vanBanWord'
 import { taoFileExcelA4, trangTuDanhSach } from './excelA4'
-import { tenTepDanhSach, trangDanhSachThongBao, vanBanThongBao } from './thongBaoKetQua'
+import { tenTepDanhSach, theoThuTuTruong, trangDanhSachThongBao, vanBanThongBao } from './thongBaoKetQua'
 import { canCuMacDinh, coVuotKhung, docNhoQd, dongCbql, KY_QD, NOI_NHAN_QD, tenFileQd, vanBanQuyetDinh, type ThongTinQd } from './quyetDinhCbql'
 
 export const LOAI_TB_CUA_PHIEU: Partial<Record<LoaiDeXuat, LoaiThongBaoKQ>> = {
@@ -87,6 +87,7 @@ export async function taiGoiHoSoDaDuyet(d: DauVaoGoi): Promise<KetQuaGoi> {
   const idPhieu = new Set(d.phieu.map((p) => p.id))
   const loaiTb = LOAI_TB_CUA_PHIEU[d.loai]
   const tbs = d.thongBaos.filter((tb) => tb.loai === loaiTb && tb.dong.some((x) => idPhieu.has(x.deXuatId)))
+    .map((tb) => theoThuTuTruong(tb, d.phieu))
   const thuMucTb = (tb: ThongBaoKetQua) => `${PHUONG}/${sach(`Thông báo ${tb.trangThai === 'DA_BAN_HANH' ? `số ${tb.soThongBao || '....'}` : 'bản nháp'} - ${tb.ky} ${tb.nam}`)}`
   for (const tb of tbs) xep(thuMucTb(tb), tb.fileKySo, 'Bản ký số - ')
 
@@ -118,7 +119,7 @@ export async function taiGoiHoSoDaDuyet(d: DauVaoGoi): Promise<KetQuaGoi> {
     const tm = thuMucTb(tb)
     const { vb, tenFile } = vanBanThongBao(tb)
     them(tm, tenFile, taoDocx(vb))
-    them(tm, `${tenTepDanhSach(tb)}.xlsx`, new Uint8Array(await taoFileExcelA4(trangDanhSachThongBao(tb)) as ArrayBuffer))
+    them(tm, `${tenTepDanhSach(tb)}.xlsx`, await taoFileExcelA4(trangDanhSachThongBao(tb)))
     try {
       const { taoPdfThongBao } = await import('./pdfThongBao')
       them(tm, `${tenTepDanhSach(tb)}.pdf`, new Uint8Array((await taoPdfThongBao(tb)).output('arraybuffer')))
@@ -137,9 +138,9 @@ export async function taiGoiHoSoDaDuyet(d: DauVaoGoi): Promise<KetQuaGoi> {
     }
   }
   if (d.dongTongHop.length) {
-    them(PHUONG, 'Tổng hợp hồ sơ đã phê duyệt.xlsx', new Uint8Array(await taoFileExcelA4([trangTuDanhSach(d.dongTongHop, 'Tổng hợp', {
+    them(PHUONG, 'Tổng hợp hồ sơ đã phê duyệt.xlsx', await taoFileExcelA4([trangTuDanhSach(d.dongTongHop, 'Tổng hợp', {
       tieuDe: [`TỔNG HỢP HỒ SƠ ${tenLoai.toUpperCase()} ĐÃ PHÊ DUYỆT NĂM ${d.nam}`, `(${d.dongTongHop.length} người, ${d.phieu.length} phiếu, ${truongIds.length} đơn vị)`],
-    })]) as ArrayBuffer))
+    })]))
   }
 
   // 5. Mục lục

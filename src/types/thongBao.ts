@@ -99,6 +99,8 @@ export interface DongThongBao {
   /** Thành tích: hình thức khen, số và ngày quyết định */
   thanhTich?: string
   soThangTruocHan?: number
+  /** Thứ tự của người này trong danh sách trường đưa lên - danh sách kèm thông báo giữ đúng thứ tự đó */
+  thuTu?: number
   /** Ngày đến hạn nâng bậc thường xuyên (trước khi nâng trước hạn) */
   ngayDenHan?: string
 }

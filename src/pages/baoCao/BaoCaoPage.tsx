@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useSalaryAlerts } from '@/hooks/useSalaryAlerts'
 import { exportToExcel } from '@/utils/exportExcel'
 import { exportToPdf } from '@/utils/exportPdf'
+import { laTimesNewRoman, NHAC_CHO_PHEP_PHONG } from '@/utils/phongPdf'
 import { formatDate } from '@/utils/helpers'
 import { laTruongHoc } from '@/types/donVi'
 import ThongKeTrinhDoTab from './ThongKeTrinhDoTab'
@@ -100,7 +101,7 @@ export default function BaoCaoPage() {
   const exportVCPdf = async () => {
     setDangXuatPdf(true)
     try {
-      await exportToPdf(
+      const phong = await exportToPdf(
         'BÁO CÁO TỔNG HỢP NHÂN SỰ',
         ['Mã hồ sơ', 'Họ và tên', 'Ngày sinh', 'Giới tính', 'Đơn vị', 'Chức danh', 'Bậc', 'Hệ số'],
         enriched.map((r) => [
@@ -110,6 +111,7 @@ export default function BaoCaoPage() {
         'BaoCao_NhanSu',
         `${filterDonVi ? donVis.find((d) => d.id === filterDonVi)?.ten ?? '' : 'Toàn phường'} - ${enriched.length} người`,
       )
+      if (!laTimesNewRoman(phong)) message.info(NHAC_CHO_PHEP_PHONG, 8)
     } catch (e) {
       message.warning(e instanceof Error ? e.message : 'Xuất PDF gặp sự cố')
     } finally {

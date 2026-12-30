@@ -18,8 +18,9 @@ import {
   type CapHocTB, type DongThongBao, type KyXet, type LoaiThongBaoKQ, type ThongBaoKetQua,
   LOAI_THONG_BAO_KQ, TEN_CAP_TB, idThongBao, khoangKy, tenKy,
 } from '@/types/thongBao'
-import { demTheoNhom, ghiChuTheoThamQuyen, noiDungThongBao, sapXepDong, taiWordThongBao, tongHopDanhSach, xuatExcelThongBao } from '@/utils/thongBaoKetQua'
+import { demTheoNhom, ghiChuTheoThamQuyen, noiDungThongBao, sapXepDong, taiWordThongBao, theoThuTuTruong, tongHopDanhSach, xuatExcelThongBao } from '@/utils/thongBaoKetQua'
 import { formatDate, formatDatetime } from '@/utils/helpers'
+import { laTimesNewRoman, NHAC_CHO_PHEP_PHONG } from '@/utils/phongPdf'
 import { danhDauDaXem, daXemThongBao } from '@/utils/thongBaoDaXem'
 import QuyetDinhCbqlModal from '@/components/QuyetDinhCbqlModal'
 import MinhChungField, { DanhSachMinhChung } from '@/components/MinhChungField'
@@ -142,7 +143,7 @@ function QuanLyThongBao() {
 
 function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky: KyXet }) {
   const { message, modal } = App.useApp()
-  const taiPdf = (tb: ThongBaoKetQua) => xuatPdf(tb).catch((e) => message.error(`Không xuất được PDF: ${e instanceof Error ? e.message : e}`))
+  const taiPdf = (tb: ThongBaoKetQua) => xuatPdf(tb).then((p) => { if (!laTimesNewRoman(p)) message.info(NHAC_CHO_PHEP_PHONG, 8) }).catch((e) => message.error(`Không xuất được PDF: ${e instanceof Error ? e.message : e}`))
   const { currentUser, hasPermission } = useAuth()
   const coSoan = hasPermission('thongBao', 'write')
   const coBanHanh = hasPermission('thongBao', 'approve')
@@ -159,7 +160,8 @@ function LapThongBao({ loai, nam, ky }: { loai: LoaiThongBaoKQ; nam: number; ky:
 
   const daLuu = thongBaos.find((t) => t.id === id)
   const nguoiKyTruoc = [...thongBaos].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).find((t) => t.nguoiKy)?.nguoiKy ?? ''
-  const [ban, setBan] = useState<ThongBaoKetQua | undefined>(daLuu)
+  const [banSua, setBan] = useState<ThongBaoKetQua | undefined>(daLuu)
+  const ban = useMemo(() => banSua && theoThuTuTruong(banSua, deXuats), [banSua, deXuats])
   useEffect(() => { setBan(daLuu) }, [daLuu?.updatedAt])
   const daBanHanh = ban?.trangThai === 'DA_BAN_HANH'
   const [moQd, setMoQd] = useState(false)
@@ -348,12 +350,14 @@ function BangDanhSach({ tb, sua, onDoi, onXoa, chiCap, truongMinh }: {
   chiCap?: CapHocTB; truongMinh?: string
 }) {
   const data: DongBang[] = []
+  // Nâng trước thời hạn: một biểu chung, số thứ tự chạy suốt các cấp như tệp xuất ra
+  const sttChung = tb.loai === 'NANG_TRUOC_HAN' ? new Map(sapXepDong(tb.dong).map((d, i) => [d.key, i + 1])) : undefined
   for (const cap of CAC_CAP) {
     if (chiCap && cap !== chiCap) continue
     const ds = sapXepDong(tb.dong.filter((d) => d.cap === cap))
     if (!ds.length) continue
     data.push({ key: `nhom-${cap}`, loaiDong: 'nhom', ten: TEN_CAP_TB[cap].danhSach, so: ds.length })
-    ds.forEach((d, i) => data.push({ ...d, loaiDong: 'dong', stt: i + 1 }))
+    ds.forEach((d, i) => data.push({ ...d, loaiDong: 'dong', stt: sttChung?.get(d.key) ?? i + 1 }))
   }
   if (!data.length) return <Empty description="Danh sách trống" />
 
@@ -482,7 +486,7 @@ function BangDanhSach({ tb, sua, onDoi, onXoa, chiCap, truongMinh }: {
 
 function XemThongBao() {
   const { message } = App.useApp()
-  const taiPdf = (tb: ThongBaoKetQua, chiCap?: CapHocTB) => xuatPdf(tb, chiCap).catch((e) => message.error(`Không xuất được PDF: ${e instanceof Error ? e.message : e}`))
+  const taiPdf = (tb: ThongBaoKetQua, chiCap?: CapHocTB) => xuatPdf(tb, chiCap).then((p) => { if (!laTimesNewRoman(p)) message.info(NHAC_CHO_PHEP_PHONG, 8) }).catch((e) => message.error(`Không xuất được PDF: ${e instanceof Error ? e.message : e}`))
   const { currentUser, scopeDonViId } = useAuth()
   const thongBaos = useThongBaoStore((s) => s.thongBaos)
   const donVis = useDanhMucStore((s) => s.donVis)
@@ -497,7 +501,9 @@ function XemThongBao() {
     [thongBaos, scopeDonViId, capTruong],
   )
   const [chon, setChon] = useState<string | undefined>()
-  const tb = dsBanHanh.find((t) => t.id === chon) ?? dsBanHanh[0]
+  const deXuats = useDeXuatStore((s) => s.deXuats)
+  const tbChon = dsBanHanh.find((t) => t.id === chon) ?? dsBanHanh[0]
+  const tb = useMemo(() => tbChon && theoThuTuTruong(tbChon, deXuats), [tbChon, deXuats])
   const [daXem, setDaXem] = useState(() => daXemThongBao(currentUser?.id))
 
   useEffect(() => {

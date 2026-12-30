@@ -1,17 +1,13 @@
 import jsPDF from 'jspdf'
 import autoTable, { type CellDef } from 'jspdf-autotable'
 import type { CapHocTB, LoaiThongBaoKQ, ThongBaoKetQua } from '@/types/thongBao'
-import { nhungPhong } from './exportPdf'
+import { nhungPhongVanBan } from './phongPdf'
 import { ghiKetXuat } from '@/utils/nhatKyKetXuat'
-import { dongKemTheoTb, khoiDanhSach, tenTepDanhSach, type KhoiDanhSach } from './thongBaoKetQua'
+import { COT_HE_SO, dongKemTheoTb, khoiDanhSach, tenTepDanhSach, type KhoiDanhSach } from './thongBaoKetQua'
 
 // Danh sách kèm thông báo kết quả ra PDF: cùng khối, cùng tiêu đề cột với bản Excel, A4 ngang.
 // Tải riêng (import động) khi bấm xuất nên jsPDF và phông không nằm trong gói của trang thông báo.
-// Phông Tinos (SIL OFL 1.1, trong public/fonts): có chân, cùng độ rộng chữ với Times New Roman, đủ chữ Việt.
-// Times New Roman của Windows không được phép đưa lên web.
-
-const PHONG = 'Tinos'
-const TEP_PHONG = { normal: 'Tinos-Regular.ttf', bold: 'Tinos-Bold.ttf', italic: 'Tinos-Italic.ttf' }
+// Phông Times New Roman, xem phongPdf.ts.
 
 const TY_LE_COT: Record<LoaiThongBaoKQ, number[]> = {
   NANG_LUONG_TX: [8, 36, 17, 16, 18, 17, 7, 10, 7, 10, 10, 17, 9, 7, 10, 7, 10, 10, 9, 17, 20],
@@ -44,9 +40,10 @@ function dauBang(k: KhoiDanhSach): CellDef[][] {
 }
 
 /** Số thập phân viết dấu phẩy như bản Excel hiển thị */
-const chu = (v: string | number) => (typeof v === 'number' ? String(v).replace('.', ',') : v)
+const chu = (v: string | number, laHeSo = false) => (typeof v === 'number'
+  ? (laHeSo && Number.isInteger(Math.round(v * 1000) / 10) ? v.toFixed(2) : String(v)).replace('.', ',') : v)
 
-function veKhoi(doc: jsPDF, tb: ThongBaoKetQua, k: KhoiDanhSach) {
+function veKhoi(doc: jsPDF, tb: ThongBaoKetQua, k: KhoiDanhSach, PHONG: string) {
   const rong = doc.internal.pageSize.getWidth()
   const vung = rong - LE.trai - LE.phai
   // Phần đầu: tên cơ quan bên trái, tên danh sách bên phải (như bản Excel)
@@ -73,9 +70,11 @@ function veKhoi(doc: jsPDF, tb: ThongBaoKetQua, k: KhoiDanhSach) {
   const coChu = k.bang.soCot > 15 ? 8.5 : 10
   autoTable(doc, {
     head: dauBang(k),
-    body: k.than.map((r) => r.map(chu)),
+    body: k.than.map((r, i): CellDef[] => (k.dongTongHop?.includes(i)
+      ? [{ content: String(r[0]), styles: { fontStyle: 'bold' } }, { content: String(r[1]), colSpan: r.length - 1, styles: { fontStyle: 'bold', halign: 'left' } }]
+      : r.map((v, c) => ({ content: chu(v, COT_HE_SO[tb.loai].includes(c)) })))),
     startY: y,
-    margin: { left: LE.trai, right: LE.phai, top: LE.tren, bottom: LE.duoi },
+    margin: { left: LE.trai, right: LE.phai, top: LE.tren + 4, bottom: LE.duoi },
     tableWidth: vung,
     theme: 'grid',
     rowPageBreak: 'avoid',
@@ -84,10 +83,11 @@ function veKhoi(doc: jsPDF, tb: ThongBaoKetQua, k: KhoiDanhSach) {
     columnStyles: Object.fromEntries(tyLe.map((t, c) => [c, { cellWidth: (t / tong) * vung, halign: trai.includes(c) ? 'left' : 'center' }])),
     // Dòng đánh số cột (A, B, 1, 2...) của nâng lương in nghiêng, không đậm như mẫu
     didParseCell: (d) => {
-      if (d.section === 'head' && d.row.index === k.tieuDe.length - 1 && /^[A-Z0-9]{1,2}$/.test(String(d.cell.raw ?? ''))) d.cell.styles.fontStyle = 'italic'
+      if (d.section === 'head' && d.row.index === k.tieuDe.length - 1 && /^[A-Z0-9]{1,2}$/.test(d.cell.text.join(''))) d.cell.styles.fontStyle = 'italic'
     },
   })
   const cuoi = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY
+  if (k.dongTongHop) return // biểu chung đã có dòng tổng số ở đầu bảng
   let yTong = cuoi + 7
   if (yTong > doc.internal.pageSize.getHeight() - LE.duoi) { doc.addPage(); yTong = LE.tren + 5 }
   doc.setFont(PHONG, 'bold').setFontSize(12)
@@ -97,19 +97,25 @@ function veKhoi(doc: jsPDF, tb: ThongBaoKetQua, k: KhoiDanhSach) {
 /** Xuất danh sách kèm thông báo ra PDF (mỗi khối bắt đầu trang mới). `chiCap` để trường chỉ lấy cấp của mình. */
 export async function taoPdfThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB): Promise<jsPDF> {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
-  await nhungPhong(doc, PHONG, TEP_PHONG)
+  const phong = await nhungPhongVanBan(doc)
   const khois = khoiDanhSach(tb, chiCap)
   khois.forEach((k, i) => {
     if (i) doc.addPage()
-    veKhoi(doc, tb, k)
+    veKhoi(doc, tb, k, phong)
   })
   if (!khois.length) doc.setFontSize(12).text('Không có viên chức trong danh sách', LE.trai, LE.tren + 10)
+  // Số trang theo NĐ 30/2020: giữa phần lề trên, cỡ 13, không ghi ở trang thứ nhất
+  for (let p = 2; p <= doc.getNumberOfPages(); p++) {
+    doc.setPage(p)
+    doc.setFont(phong, 'normal').setFontSize(13).text(String(p), doc.internal.pageSize.getWidth() / 2, 9, { align: 'center' })
+  }
   return doc
 }
 
-export async function xuatPdfThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB) {
+export async function xuatPdfThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB): Promise<string> {
   const ten = `${tenTepDanhSach(tb, chiCap)}.pdf`
   const doc = await taoPdfThongBao(tb, chiCap)
   doc.save(ten)
   ghiKetXuat(ten)
+  return doc.getFont().fontName
 }

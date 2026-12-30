@@ -151,16 +151,35 @@ export function tongHopDanhSach(loai: LoaiThongBaoKQ, nam: number, ky: KyXet, ng
       ra.push(dong)
     }
   }
-  return sapXepDong(ra)
+  return loai === 'NANG_TRUOC_HAN' ? ganThuTuTruong(ra, nguon.deXuats) : sapXepDong(ra)
 }
 
-/** Theo cấp học → trường → CBQL trước (HT, Phó HT), giáo viên, nhân viên → tên */
+/** Đánh số từng người theo vị trí trong phiếu của trường (trường có nhiều phiếu: phiếu lập trước đứng trước) rồi xếp lại */
+function ganThuTuTruong(ds: DongThongBao[], deXuats: NguonDuLieu['deXuats']): DongThongBao[] {
+  const can = new Set(ds.map((d) => d.deXuatId))
+  const viTri = new Map<string, number>()
+  deXuats.filter((dx) => can.has(dx.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .forEach((dx, p) => dx.chiTiet.forEach((ct, i) => viTri.set(`${dx.id}__${ct.vienChucId}`, p * 1000 + i + 1)))
+  // Phiếu không đọc được (tài khoản trường không thấy phiếu trường khác) thì dùng số đã lưu trong thông báo
+  return sapXepDong(ds.map((d) => ({ ...d, thuTu: viTri.get(d.key) ?? d.thuTu })))
+}
+
+/** Thông báo nâng trước thời hạn lập từ trước còn xếp theo tên: đưa về đúng thứ tự trường đã trình. Loại khác giữ nguyên */
+export const theoThuTuTruong = (tb: ThongBaoKetQua, deXuats: NguonDuLieu['deXuats']): ThongBaoKetQua =>
+  (tb.loai === 'NANG_TRUOC_HAN' ? { ...tb, dong: ganThuTuTruong(tb.dong, deXuats) } : tb)
+
+/**
+ * Theo cấp học → trường, trong trường:
+ * - Nâng trước thời hạn: đúng thứ tự trường đưa lên (anh Hạ chốt 30/12/2026)
+ * - Loại khác: CBQL trước (HT, Phó HT), giáo viên, nhân viên → tên
+ */
 export function sapXepDong(ds: DongThongBao[]): DongThongBao[] {
   const thuTuNhom = { CBQL: 0, GIAO_VIEN: 1, NHAN_VIEN: 2 }
   const ten = (h: string) => h.split(' ').at(-1) ?? h
   return [...ds].sort((a, b) =>
     TEN_CAP_TB[a.cap].thuTu - TEN_CAP_TB[b.cap].thuTu
     || a.donViNgan.localeCompare(b.donViNgan, 'vi', { numeric: true })
+    || (a.thuTu ?? 1e9) - (b.thuTu ?? 1e9)
     || (a.laCBQL === b.laCBQL ? 0 : a.laCBQL ? -1 : 1)
     || (a.chucVu === 'Hiệu trưởng' ? -1 : b.chucVu === 'Hiệu trưởng' ? 1 : 0)
     || thuTuNhom[a.nhom] - thuTuNhom[b.nhom]
@@ -256,6 +275,8 @@ function cauTrucBang(loai: LoaiThongBaoKQ, cap: CapHocTB): { tieuDe: (string | n
 const CAP_HOC: CapHocTB[] = ['MAM_NON', 'TIEU_HOC', 'THCS']
 const TEN_SHEET: Record<CapHocTB, string> = { MAM_NON: 'Mầm non', TIEU_HOC: 'Tiểu học', THCS: 'THCS' }
 
+const SO_LA_MA = ['I', 'II', 'III']
+
 /** Một khối danh sách kèm thông báo (một trang tính Excel, một phần của bản PDF) */
 export interface KhoiDanhSach {
   ten: string
@@ -266,6 +287,8 @@ export interface KhoiDanhSach {
   bang: ReturnType<typeof cauTrucBang>
   tieuDe: (string | null)[][]
   than: (string | number)[][]
+  /** Dòng tổng số, dòng tổng hợp từng cấp nằm trong `than` (biểu chung) - ô chữ gộp suốt các cột */
+  dongTongHop?: number[]
 }
 
 /**
@@ -276,6 +299,31 @@ export function khoiDanhSach(tb: ThongBaoKetQua, chiCap?: CapHocTB): KhoiDanhSac
   const loaiInfo = LOAI_THONG_BAO_KQ[tb.loai]
   const tieuDeDs = tb.loai === 'PCTN_LAN_DAU' || tb.loai === 'NANG_TRUOC_HAN' ? `${loaiInfo.tieuDeDs} - Năm ${tb.nam}` : `${loaiInfo.tieuDeDs} ${tenKy(tb.ky, tb.nam)}`
   const capCo = CAP_HOC.filter((c) => (!chiCap || c === chiCap) && tb.dong.some((d) => d.cap === c))
+  // Nâng trước thời hạn (anh Hạ chốt 30/12/2026): một biểu chung cho cả phường; dòng tổng số đứng đầu, mỗi cấp học một dòng
+  // tổng hợp đứng trên người của cấp. Số thứ tự chạy suốt biểu; trường tải riêng cấp mình vẫn giữ đúng số thứ tự của biểu chung
+  if (tb.loai === 'NANG_TRUOC_HAN' && capCo.length) {
+    const bang = cauTrucBang(tb.loai, capCo[0])
+    const tieuDe = bang.tieuDe.map((r) => r.map((c) => (c === TEN_CAP_TB[capCo[0]].cot ? 'Trường' : c)))
+    const chung = sapXepDong(tb.dong)
+    const stt = new Map(chung.map((d, i) => [d.key, i]))
+    const dongTong = (so: string, ten: string, ds: DongThongBao[]) => {
+      const n = demTheoNhom(ds)
+      const coCau = [n.cbql && `${n.cbql} cán bộ quản lý`, n.gv && `${n.gv} giáo viên`, n.nv && `${n.nv} nhân viên`].filter(Boolean).join(', ')
+      return [so, `${ten}: ${String(n.tong).padStart(2, '0')} người (${coCau})`, ...Array<string>(bang.soCot - 2).fill('')]
+    }
+    const trong = chung.filter((d) => capCo.includes(d.cap))
+    const than: (string | number)[][] = []
+    const dongTongHop: number[] = []
+    if (capCo.length > 1) { dongTongHop.push(than.length); than.push(dongTong('', 'Tổng số', trong)) }
+    capCo.forEach((cap, i) => {
+      const ds = trong.filter((d) => d.cap === cap)
+      dongTongHop.push(than.length)
+      than.push(dongTong(capCo.length > 1 ? SO_LA_MA[i] : '', TEN_CAP_TB[cap].danhSach, ds))
+      ds.forEach((d) => than.push(bang.dong(d, stt.get(d.key) ?? 0)))
+    })
+    const phamVi = capCo.length === 1 ? TEN_CAP_TB[capCo[0]].danhSach : `Các trường ${capCo.map((c) => TEN_CAP_TB[c].danhSach.replace('Các trường ', '')).join(', ')}`
+    return [{ ten: 'Danh sách', phamVi, tieuDeDs, soNguoi: trong.length, bang, tieuDe, than, dongTongHop }]
+  }
   const nhom: { ten: string; phamVi: string; cap: CapHocTB; ds: DongThongBao[] }[] = tb.loai === 'PCTN_LAN_DAU' && capCo.length > 1
     ? [{ ten: 'Danh sách', phamVi: 'Các trường mầm non, tiểu học, THCS', cap: capCo[0], ds: tb.dong.filter((d) => capCo.includes(d.cap)) }]
     : capCo.map((cap) => ({ ten: TEN_SHEET[cap], phamVi: TEN_CAP_TB[cap].danhSach, cap, ds: tb.dong.filter((d) => d.cap === cap) }))
@@ -285,6 +333,14 @@ export function khoiDanhSach(tb: ThongBaoKetQua, chiCap?: CapHocTB): KhoiDanhSac
     const than = ds.flatMap((d, i) => [bang.dong(d, i), ...(bang.dongPhu?.(d) ?? [])])
     return { ten, phamVi, tieuDeDs, soNguoi: ds.length, bang, tieuDe, than }
   })
+}
+
+/** Cột hệ số trong danh sách: luôn hiện ít nhất 2 số lẻ (3 → 3,00) */
+export const COT_HE_SO: Record<LoaiThongBaoKQ, number[]> = {
+  NANG_LUONG_TX: [7, 9, 10, 12, 14, 16, 17, 18],
+  NANG_TRUOC_HAN: [7, 12],
+  PCTN_LAN_DAU: [],
+  PCTN_NANG: [],
 }
 
 /** Dòng "(Kèm theo Thông báo số ...)" của danh sách */
@@ -297,7 +353,7 @@ export const tenTepDanhSach = (tb: ThongBaoKetQua, chiCap?: CapHocTB) =>
 export function trangDanhSachThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB): TrangA4[] {
   const trangs: TrangA4[] = []
   const khois = khoiDanhSach(tb, chiCap)
-  for (const { ten, phamVi, tieuDeDs, soNguoi, bang, tieuDe, than } of khois) {
+  for (const { ten, phamVi, tieuDeDs, soNguoi, bang, tieuDe, than, dongTongHop } of khois) {
     const dau: (string | number | null)[][] = [
       ['ỦY BAN NHÂN DÂN', null, null, null, null, 'DANH SÁCH'],
       ['PHƯỜNG GIA VIÊN', null, null, null, null, tieuDeDs],
@@ -305,11 +361,13 @@ export function trangDanhSachThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB): Tr
       [null, null, null, null, null, dongKemTheoTb(tb)],
       [],
     ]
-    const aoa: O[][] = [...dau, ...tieuDe, ...than, [], [`Tổng số: ${String(soNguoi).padStart(2, '0')} người`]]
+    const aoa: O[][] = [...dau, ...tieuDe, ...than, ...(dongTongHop ? [] : [[], [`Tổng số: ${String(soNguoi).padStart(2, '0')} người`]])]
     const lech = dau.length
+    const rTongHop = (dongTongHop ?? []).map((i) => lech + tieuDe.length + i)
     // Nâng lương thường xuyên: tỷ lệ TNVK lưu dạng số (Excel hiển thị 5%), PC TNVK hệ số = hệ số × tỷ lệ,
     // tổng hệ số lương = hệ số + PC TNVK - đều bằng công thức (cũ: cột 7-10, mới: cột 14-17)
     const dinhDangO: Record<string, string> = {}
+    than.forEach((_, i) => { for (const c of COT_HE_SO[tb.loai]) dinhDangO[`${lech + tieuDe.length + i}:${c}`] = '0.00#' })
     if (tb.loai === 'NANG_LUONG_TX') {
       const dongDl = than.map((_, i) => lech + tieuDe.length + i)
       for (const r of dongDl) for (const c of [8, 15]) {
@@ -330,14 +388,18 @@ export function trangDanhSachThongBao(tb: ThongBaoKetQua, chiCap?: CapHocTB): Tr
         ...bang.merges.map((r) => g(r.s.r + lech, r.s.c, r.e.r + lech, r.e.c)),
         ...[0, 1, 2, 3].map((r) => g(r, 5, r, bang.soCot - 1)),
         g(0, 0, 0, 3), g(1, 0, 1, 3),
+        ...rTongHop.map((r) => g(r, 1, r, bang.soCot - 1)),
       ],
-      rongCot: Array.from({ length: bang.soCot }, (_, c) => (c === 1 ? 24 : c === 0 ? 5 : 11)),
+      nen: Object.fromEntries(rTongHop.map((r) => [r, 'FFF1F5F9'])),
+      rongCot: tb.loai === 'NANG_TRUOC_HAN'
+        ? [5, 24, 11, 12, 14, 11, 5.5, 7.5, 11.5, 36, 8, 5.5, 7.5, 11.5, 14]
+        : Array.from({ length: bang.soCot }, (_, c) => (c === 1 ? 24 : c === 0 ? 5 : 11)),
       bang: [{ tu: lech, den: lech + tieuDe.length + than.length - 1, soDongTieuDe: tieuDe.length, soCot: bang.soCot }],
       tieuDe: [0, 1, 2],
       giua: [3],
       nghieng: [3],
-      dam: [aoa.length - 1],
-      cotGiua: [0, 2],
+      dam: dongTongHop ? rTongHop : [aoa.length - 1],
+      cotGiua: tb.loai === 'NANG_TRUOC_HAN' ? [0, 2, 5, 6, 7, 8, 10, 11, 12, 13] : [0, 2],
       huong: 'ngang',
     })
   }
